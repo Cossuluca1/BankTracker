@@ -1,0 +1,608 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../models/transaction_item.dart';
+import '../providers/bank_tracker_provider.dart';
+import '../services/reminder_planner.dart';
+import '../theme/app_theme.dart';
+import '../widgets/multiplier_stepper.dart';
+
+class AddTransactionScreen extends StatefulWidget {
+  final bool initialIsExpense;
+  final TransactionItem? initialTransaction;
+
+  const AddTransactionScreen({
+    super.key,
+    this.initialIsExpense = true,
+    this.initialTransaction,
+  });
+
+  @override
+  State<AddTransactionScreen> createState() => _AddTransactionScreenState();
+}
+
+class _AddTransactionScreenState extends State<AddTransactionScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late bool _isExpense;
+  late TextEditingController _amountCtrl;
+  late TextEditingController _titleCtrl;
+  late TextEditingController _notesCtrl;
+  late String _categoryId;
+  late DateTime _selectedDate;
+  late bool _isFixed;
+
+  // 2-mode fixed expense options
+  bool _isInstallment = false;
+  int _totalInstallments = 3;
+  bool _reserveAllRemaining = true;
+  bool _alreadyPaidThisMonth = true;
+
+  // Optional advance reminder for one-off future non-fixed expenses
+  bool _enableFutureReminder = true;
+  int _futureRemindDays = 2;
+
+  bool get _isEditing => widget.initialTransaction != null;
+
+  bool get _isFutureDate {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final selected = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day);
+    return selected.isAfter(today);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final tx = widget.initialTransaction;
+    if (tx != null) {
+      _isExpense = tx.isExpense;
+      _amountCtrl = TextEditingController(text: tx.amount.toStringAsFixed(2));
+      _titleCtrl = TextEditingController(text: tx.title);
+      _notesCtrl = TextEditingController(text: tx.notes ?? '');
+      _categoryId = tx.categoryId;
+      _selectedDate = tx.date;
+      _isFixed = tx.isFixed;
+      _enableFutureReminder = tx.remindDaysBefore != null;
+      _futureRemindDays = tx.remindDaysBefore ?? 2;
+      final linkedRec =
+          context.read<BankTrackerProvider>().recurringById(tx.recurringExpenseId);
+      if (linkedRec != null) {
+        _isInstallment = linkedRec.isInstallment;
+        _totalInstallments = linkedRec.totalInstallments ?? 3;
+        _reserveAllRemaining = linkedRec.reserveAllRemaining;
+      }
+    } else {
+      _isExpense = widget.initialIsExpense;
+      _amountCtrl = TextEditingController();
+      _titleCtrl = TextEditingController();
+      _notesCtrl = TextEditingController();
+      _categoryId = _isExpense ? 'spesa' : 'stipendio';
+      _selectedDate = DateTime.now();
+      _isFixed = false;
+      _enableFutureReminder = true;
+    }
+  }
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    _titleCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final provider = context.watch<BankTrackerProvider>();
+    final categories = _isExpense ? provider.expenseCategories : provider.incomeCategories;
+    final validCat = categories.any((c) => c.id == _categoryId)
+        ? _categoryId
+        : (categories.isNotEmpty ? categories.first.id : 'altro');
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          _isEditing
+              ? (_isExpense ? 'Modifica Spesa' : 'Modifica Entrata')
+              : (_isExpense ? 'Nuova Spesa' : 'Nuova Entrata'),
+        ),
+        actions: [
+          if (_isEditing)
+            IconButton(
+              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.expense),
+              onPressed: _delete,
+            ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(
+                        value: true,
+                        label: Text('Uscita'),
+                        icon: Icon(Icons.arrow_upward_rounded, color: AppColors.expense),
+                      ),
+                      ButtonSegment(
+                        value: false,
+                        label: Text('Entrata'),
+                        icon: Icon(Icons.arrow_downward_rounded, color: AppColors.income),
+                      ),
+                    ],
+                    selected: {_isExpense},
+                    onSelectionChanged: (sel) {
+                      setState(() {
+                        _isExpense = sel.first;
+                        _categoryId = _isExpense ? 'spesa' : 'stipendio';
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  TextFormField(
+                    controller: _amountCtrl,
+                    autofocus: !_isEditing,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),
+                    ],
+                    style: MoneyFormatter.tabular(
+                      theme.textTheme.displaySmall?.copyWith(
+                        fontWeight: FontWeight.w900,
+                        color: _isExpense ? AppColors.expense : AppColors.income,
+                      ),
+                    ),
+                    decoration: InputDecoration(
+                      labelText: (_isExpense && _isFixed && _isInstallment)
+                          ? 'Importo singola rata (€) *'
+                          : 'Importo (€) *',
+                      hintText: '0.00',
+                      prefixIcon: const Icon(Icons.euro_rounded),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    validator: (v) {
+                      final parsed = double.tryParse((v ?? '').replaceAll(',', '.'));
+                      if (parsed == null || parsed <= 0) {
+                        return 'Inserisci un importo maggiore di 0';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _titleCtrl,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      labelText: 'Titolo / Esercente *',
+                      hintText: _isExpense
+                          ? 'Es. Conad, Affitto, PayPal 3 rate'
+                          : 'Es. Stipendio, Rimborso',
+                      prefixIcon: const Icon(Icons.storefront_outlined),
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Inserisci un titolo'
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Categoria',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: categories.map((cat) {
+                      final selected = cat.id == validCat;
+                      return ChoiceChip(
+                        avatar: Icon(
+                          cat.icon,
+                          size: 16,
+                          color: selected ? Colors.white : cat.color,
+                        ),
+                        label: Text(cat.name),
+                        selected: selected,
+                        selectedColor: cat.color,
+                        labelStyle: TextStyle(
+                          color: selected ? Colors.white : null,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                          fontSize: 12.5,
+                        ),
+                        onSelected: (_) => setState(() => _categoryId = cat.id),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 16),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _selectedDate,
+                        firstDate: DateTime(2015),
+                        lastDate: DateTime(2100),
+                      );
+                      if (picked != null) {
+                        setState(() => _selectedDate = picked);
+                      }
+                    },
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'Data',
+                        prefixIcon: Icon(Icons.calendar_today_rounded),
+                      ),
+                      child: Text(DateFormat('EEEE d MMMM yyyy', 'it_IT').format(_selectedDate)),
+                    ),
+                  ),
+                  if (_isExpense) ...[
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Spesa fissa / A rate', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                        _isEditing
+                            ? 'Contrassegna come spesa fissa'
+                            : 'Ricorrente ogni mese oppure divisa in N rate',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      value: _isFixed,
+                      onChanged: (v) => setState(() => _isFixed = v),
+                    ),
+                    if (!_isFixed && _isFutureDate) ...[
+                      Builder(
+                        builder: (context) {
+                          final effectiveTime =
+                              ReminderPlanner.computeOneOffScheduleTime(
+                            dueDate: _selectedDate,
+                            remindDaysBefore: _futureRemindDays,
+                            now: DateTime.now(),
+                            reminderHour: provider.reminderHour,
+                            reminderMinute: provider.reminderMinute,
+                          );
+                          final subtitleText = !_enableFutureReminder
+                              ? 'Nessun avviso prima della data scelta'
+                              : effectiveTime != null
+                                  ? 'Notifica il ${DateFormat('dd/MM/yyyy').format(effectiveTime)} alle ${effectiveTime.hour.toString().padLeft(2, '0')}:${effectiveTime.minute.toString().padLeft(2, '0')} + avviso in Home'
+                                  : 'Avviso visibile nella schermata Home';
+
+                          return Container(
+                            padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                            decoration: BoxDecoration(
+                              color: AppColors.warning.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: AppColors.warning.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  secondary: const Icon(
+                                    Icons.notifications_active_outlined,
+                                    color: AppColors.warning,
+                                  ),
+                                  title: const Text(
+                                    'Notifica promemoria spesa futura',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    subtitleText,
+                                    style: const TextStyle(fontSize: 11.5),
+                                  ),
+                                  value: _enableFutureReminder,
+                                  onChanged: (v) =>
+                                      setState(() => _enableFutureReminder = v),
+                                ),
+                                if (_enableFutureReminder) ...[
+                                  const SizedBox(height: 6),
+                                  DropdownButtonFormField<int>(
+                                    initialValue: const [0, 1, 2, 3, 5, 7]
+                                            .contains(_futureRemindDays)
+                                        ? _futureRemindDays
+                                        : 2,
+                                    isExpanded: true,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Anticipo notifica',
+                                      isDense: true,
+                                    ),
+                                    items: const [
+                                      DropdownMenuItem(
+                                        value: 0,
+                                        child: Text('Il giorno stesso'),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 1,
+                                        child: Text('1 giorno prima'),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 2,
+                                        child: Text('2 giorni prima'),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 3,
+                                        child: Text('3 giorni prima'),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 5,
+                                        child: Text('5 giorni prima'),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 7,
+                                        child: Text('7 giorni prima'),
+                                      ),
+                                    ],
+                                    onChanged: (v) {
+                                      if (v != null) {
+                                        setState(() => _futureRemindDays = v);
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (_isFixed) ...[
+                      Builder(
+                        builder: (context) {
+                          final enteredAmount =
+                              double.tryParse(_amountCtrl.text.replaceAll(',', '.')) ?? 0.0;
+                          final totalPlan = enteredAmount * _totalInstallments;
+                          return Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: AppColors.fixedAccent.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: AppColors.fixedAccent.withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SegmentedButton<bool>(
+                                  segments: const [
+                                    ButtonSegment(
+                                      value: false,
+                                      label: Text('Ogni mese', style: TextStyle(fontSize: 12)),
+                                      icon: Icon(Icons.all_inclusive_rounded, size: 16),
+                                    ),
+                                    ButtonSegment(
+                                      value: true,
+                                      label: Text('A Rate (N mesi)', style: TextStyle(fontSize: 12)),
+                                      icon: Icon(Icons.layers_rounded, size: 16),
+                                    ),
+                                  ],
+                                  selected: {_isInstallment},
+                                  onSelectionChanged: (sel) =>
+                                      setState(() => _isInstallment = sel.first),
+                                ),
+                                if (_isInstallment) ...[
+                                  const SizedBox(height: 12),
+                                  Row(
+                                    children: [
+                                      const Expanded(
+                                        child: Text(
+                                          'Numero totale di rate',
+                                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                        ),
+                                      ),
+                                      MultiplierStepper(
+                                        value: _totalInstallments,
+                                        min: 2,
+                                        max: 60,
+                                        suffix: 'rate',
+                                        onChanged: (v) => setState(() => _totalInstallments = v),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    enteredAmount > 0
+                                        ? 'Totale: ${MoneyFormatter.format(totalPlan)} ($_totalInstallments rate da ${MoneyFormatter.format(enteredAmount)}). Al pagamento dell\'ultima rata si chiude da sola.'
+                                        : 'Dura esattamente $_totalInstallments mesi e si chiude da sola al termine.',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  SwitchListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    dense: true,
+                                    title: const Text(
+                                      'Blocca tutte le rate residue dal Saldo Spendibile',
+                                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                                    ),
+                                    subtitle: Text(
+                                      _reserveAllRemaining
+                                          ? 'Impegna subito tutte le rate residue sul saldo disponibile'
+                                          : 'Scala solo la rata del mese corrente',
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
+                                    value: _reserveAllRemaining,
+                                    onChanged: (v) =>
+                                        setState(() => _reserveAllRemaining = v),
+                                  ),
+                                ] else ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Si ripeterà ogni mese il giorno ${_selectedDate.day} finché non la disattivi.',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                                if (!_isEditing) ...[
+                                  const Divider(height: 16),
+                                  SwitchListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    dense: true,
+                                    title: Text(
+                                      _isInstallment
+                                          ? '1ª rata già pagata questo mese'
+                                          : 'Già pagata questo mese',
+                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                                    ),
+                                    subtitle: Text(
+                                      _alreadyPaidThisMonth
+                                          ? 'Registra subito il pagamento sul conto'
+                                          : 'La mette in attesa nella tab Fisse per questo mese',
+                                      style: const TextStyle(fontSize: 11.5),
+                                    ),
+                                    value: _alreadyPaidThisMonth,
+                                    onChanged: (v) =>
+                                        setState(() => _alreadyPaidThisMonth = v),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ],
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _notesCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Note (opzionale)',
+                      prefixIcon: Icon(Icons.notes_rounded),
+                    ),
+                    maxLines: 2,
+                  ),
+                  const SizedBox(height: 24),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    icon: const Icon(Icons.check_rounded),
+                    label: Text(
+                      _isEditing
+                          ? 'Salva Modifiche'
+                          : (_isExpense ? 'Salva Spesa' : 'Salva Entrata'),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                    onPressed: () => _save(validCat),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _save(String categoryId) async {
+    if (!_formKey.currentState!.validate()) return;
+    final provider = context.read<BankTrackerProvider>();
+    final amount = double.parse(_amountCtrl.text.replaceAll(',', '.'));
+    final title = _titleCtrl.text.trim();
+    final notes = _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim();
+
+    final int? oneOffRemindDays =
+        (_isExpense && !_isFixed && _isFutureDate && _enableFutureReminder)
+            ? _futureRemindDays
+            : null;
+
+    if (_isEditing) {
+      final original = widget.initialTransaction!;
+      await provider.updateTransaction(
+        original.copyWith(
+          title: title,
+          amount: amount,
+          type: _isExpense ? TransactionType.expense : TransactionType.income,
+          categoryId: categoryId,
+          date: _selectedDate,
+          isFixed: _isExpense ? _isFixed : false,
+          notes: notes,
+          remindDaysBefore: oneOffRemindDays,
+          clearReminder: oneOffRemindDays == null,
+        ),
+      );
+      if (_isExpense && _isFixed) {
+        final linkedRec = provider.recurringById(original.recurringExpenseId);
+        if (linkedRec != null) {
+          await provider.saveRecurringExpense(
+            linkedRec.copyWith(
+              totalInstallments: _isInstallment ? _totalInstallments : null,
+              clearInstallments: !_isInstallment,
+              reserveAllRemaining: _reserveAllRemaining,
+            ),
+          );
+        }
+      }
+    } else if (_isExpense && _isFixed) {
+      await provider.createFixedExpenseFromTransaction(
+        title: title,
+        amount: amount,
+        categoryId: categoryId,
+        date: _selectedDate,
+        totalInstallments: _isInstallment ? _totalInstallments : null,
+        reserveAllRemaining: _reserveAllRemaining,
+        alreadyPaidThisMonth: _alreadyPaidThisMonth,
+        notes: notes,
+      );
+    } else {
+      await provider.addTransaction(
+        title: title,
+        amount: amount,
+        type: _isExpense ? TransactionType.expense : TransactionType.income,
+        categoryId: categoryId,
+        date: _selectedDate,
+        isFixed: false,
+        notes: notes,
+        remindDaysBefore: oneOffRemindDays,
+      );
+    }
+
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _delete() async {
+    final tx = widget.initialTransaction;
+    if (tx == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Elimina movimento'),
+        content: Text('Vuoi eliminare "${tx.title}"?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Annulla')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.expense),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Elimina'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      await context.read<BankTrackerProvider>().deleteTransaction(tx.id);
+      if (mounted) Navigator.of(context).pop();
+    }
+  }
+}

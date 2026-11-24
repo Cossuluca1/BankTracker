@@ -1,0 +1,1158 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
+import '../models/analytics_models.dart';
+import '../models/bank_source_app.dart';
+import '../models/category_item.dart';
+import '../models/merchant_rule.dart';
+import '../models/pending_notification_item.dart';
+import '../models/recurring_expense.dart';
+import '../models/savings_pot.dart';
+import '../models/transaction_item.dart';
+import '../services/bank_notification_parser.dart';
+import '../services/database_helper.dart';
+import '../services/finance_engine.dart';
+import '../services/import_export_service.dart';
+import '../services/lan_sync_service.dart';
+import '../services/native_bridge_service.dart';
+import '../services/notification_service.dart';
+import '../services/reminder_planner.dart';
+
+class BankTrackerProvider extends ChangeNotifier {
+  final DatabaseHelper _db;
+  final NotificationService _notifications;
+  final NativeBridgeService _native;
+  final _uuid = const Uuid();
+
+  StreamSubscription<RawBankNotification>? _liveNotifSub;
+
+  DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  bool _isLoading = true;
+
+  // Settings
+  String _accountName = 'Conto Principale';
+  double _initialBalance = 0.0;
+  ThemeMode _themeMode = ThemeMode.system;
+  bool _discreetMode = false;
+  bool _bankSyncEnabled = true;
+  bool _hasAndroidBankSync = false;
+  bool _androidListenerGranted = false;
+  Set<String> _monitoredPackages = BankSourceApp.defaultMonitoredPackages;
+  String _lastSyncHost = '';
+  DateTime? _lastSyncedAt;
+  int _reminderHour = 9;
+  int _reminderMinute = 0;
+
+  // Data
+  List<CategoryItem> _categories = List.of(CategoryItem.defaultCategories);
+  List<SavingsPot> _savingsPots = [];
+  List<RecurringExpense> _recurringExpenses = [];
+  List<TransactionItem> _allTransactions = [];
+  List<PendingNotificationItem> _pendingNotifications = [];
+  List<MerchantRule> _merchantRules = [];
+
+  // Analytics period (6 or 12 months)
+  int _analyticsMonths = 6;
+
+  BankTrackerProvider({
+    DatabaseHelper? db,
+    NotificationService? notifications,
+    NativeBridgeService? native,
+    bool autoInit = true,
+  })  : _db = db ?? DatabaseHelper.instance,
+        _notifications = notifications ?? NotificationService.instance,
+        _native = native ?? NativeBridgeService.instance {
+    if (autoInit) {
+      init();
+    }
+  }
+
+  // --- GETTERS ---
+
+  DateTime get selectedMonth => _selectedMonth;
+  int get selectedYear => _selectedMonth.year;
+  int get selectedMonthNumber => _selectedMonth.month;
+  bool get isLoading => _isLoading;
+
+  String get accountName => _accountName;
+  double get initialBalance => _initialBalance;
+  ThemeMode get themeMode => _themeMode;
+  bool get discreetMode => _discreetMode;
+  bool get bankSyncEnabled => _bankSyncEnabled;
+  bool get androidListenerGranted => _androidListenerGranted;
+  bool get supportsAndroidBankSync => _hasAndroidBankSync;
+  Set<String> get monitoredPackages => Set.unmodifiable(_monitoredPackages);
+  String get lastSyncHost => _lastSyncHost;
+  DateTime? get lastSyncedAt => _lastSyncedAt;
+  int get reminderHour => _reminderHour;
+  int get reminderMinute => _reminderMinute;
+  TimeOfDay get reminderTime =>
+      TimeOfDay(hour: _reminderHour, minute: _reminderMinute);
+  int get analyticsMonths => _analyticsMonths;
+
+  List<CategoryItem> get categories => _categories;
+  List<CategoryItem> get expenseCategories =>
+      _categories.where((c) => !c.isIncome && c.id != 'risparmi').toList();
+  List<CategoryItem> get incomeCategories =>
+      _categories.where((c) => c.isIncome || c.id == 'altro').toList();
+  List<SavingsPot> get savingsPots => _savingsPots;
+  List<RecurringExpense> get recurringExpenses => _recurringExpenses;
+  List<TransactionItem> get allTransactions => _allTransactions;
+  List<PendingNotificationItem> get pendingNotifications => _pendingNotifications;
+  List<MerchantRule> get merchantRules => _merchantRules;
+
+  CategoryItem categoryById(String id) {
+    for (final c in _categories) {
+      if (c.id == id) return c;
+    }
+    return CategoryItem.fallback;
+  }
+
+  RecurringExpense? recurringById(String? id) {
+    if (id == null) return null;
+    for (final r in _recurringExpenses) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
+
+  // --- COMPUTED FINANCIAL METRICS ---
+
+  /// Real continuous main account balance across all time.
+  double get currentMainBalance => FinanceEngine.computeMainBalance(
+        initialBalance: _initialBalance,
+        allTransactions: _allTransactions,
+      );
+
+  /// Paid recurring expense IDs in the CURRENT real calendar month (for live spendable balance).
+  Set<String> get paidRecurringIdsCurrentMonth {
+    final now = DateTime.now();
+    return FinanceEngine.paidRecurringIdsForMonth(_allTransactions, now.year, now.month);
+  }
+
+  /// Paid recurring expense IDs in the SELECTED calendar month (for viewing any month).
+  Set<String> get paidRecurringIdsSelectedMonth =>
+      FinanceEngine.paidRecurringIdsForMonth(
+        _allTransactions,
+        selectedYear,
+        selectedMonthNumber,
+      );
+
+  /// Count of linked transactions per recurringExpenseId across all time (for installment progress).
+  Map<String, int> get linkedInstallmentCounts =>
+      FinanceEngine.countLinkedTransactionsByRecurringId(_allTransactions);
+
+  /// Upcoming unpaid fixed expenses + future one-off expenses with reminders due within their advance window.
+  List<DueSoonAlert> dueSoonAlerts({DateTime? now}) {
+    final ref = now ?? DateTime.now();
+    final nextMonth = DateTime(ref.year, ref.month + 1, 1);
+    return ReminderPlanner.findDueSoon(
+      expenses: _recurringExpenses,
+      futureTransactions: _allTransactions,
+      paidRecurringIdsInCurrentMonth:
+          FinanceEngine.paidRecurringIdsForMonth(_allTransactions, ref.year, ref.month),
+      paidRecurringIdsInNextMonth: FinanceEngine.paidRecurringIdsForMonth(
+        _allTransactions,
+        nextMonth.year,
+        nextMonth.month,
+      ),
+      linkedInstallmentCounts: linkedInstallmentCounts,
+      now: ref,
+    );
+  }
+
+  /// Live reserve breakdown (current month pending + future installment reserves).
+  RecurringReserveBreakdown get liveRecurringReserve =>
+      FinanceEngine.computeRecurringReserve(
+        recurringExpenses: _recurringExpenses,
+        paidRecurringIds: paidRecurringIdsCurrentMonth,
+        linkedCountsByRecurringId: linkedInstallmentCounts,
+      );
+
+  /// Selected month reserve breakdown.
+  RecurringReserveBreakdown get selectedMonthRecurringReserve =>
+      FinanceEngine.computeRecurringReserve(
+        recurringExpenses: _recurringExpenses,
+        paidRecurringIds: paidRecurringIdsSelectedMonth,
+        linkedCountsByRecurringId: linkedInstallmentCounts,
+      );
+
+  /// Real disposable spendable money right now!
+  double get spendableBalance => FinanceEngine.computeSpendableBalance(
+        currentMainBalance: currentMainBalance,
+        recurringReserve: liveRecurringReserve,
+      );
+
+  double get totalSavings => FinanceEngine.computeTotalSavings(_savingsPots);
+
+  double get totalNetWorth => currentMainBalance + totalSavings;
+
+  List<TransactionItem> get selectedMonthTransactions =>
+      FinanceEngine.filterByMonth(
+        _allTransactions,
+        selectedYear,
+        selectedMonthNumber,
+      );
+
+  MonthFinancialSummary get selectedMonthSummary {
+    final now = DateTime.now();
+    final isPastMonth = selectedYear < now.year ||
+        (selectedYear == now.year && selectedMonthNumber < now.month);
+    return FinanceEngine.computeMonthSummary(
+      monthTransactions: selectedMonthTransactions,
+      recurringExpenses: _recurringExpenses,
+      paidRecurringIdsInMonth: paidRecurringIdsSelectedMonth,
+      includePendingFixed: !isPastMonth,
+      linkedCountsByRecurringId: linkedInstallmentCounts,
+    );
+  }
+
+  List<MonthlyCashFlow> get cashFlowHistory => FinanceEngine.computeMonthlyCashFlows(
+        allTransactions: _allTransactions,
+        initialBalance: _initialBalance,
+        currentTotalSavings: totalSavings,
+        monthsCount: _analyticsMonths,
+        anchorDate: DateTime.now(),
+      );
+
+  List<CategoryStat> get selectedMonthCategoryStats =>
+      FinanceEngine.computeCategoryStats(
+        allTransactions: _allTransactions,
+        categories: _categories,
+        year: selectedYear,
+        month: selectedMonthNumber,
+        now: DateTime.now(),
+      );
+
+  List<MerchantStat> get selectedMonthTopMerchants =>
+      FinanceEngine.computeTopMerchants(
+        transactions: selectedMonthTransactions,
+        limit: 8,
+      );
+
+  MonthComparison get selectedMonthComparison =>
+      FinanceEngine.computeMonthComparison(
+        allTransactions: _allTransactions,
+        year: selectedYear,
+        month: selectedMonthNumber,
+        now: DateTime.now(),
+      );
+
+  // --- LIFECYCLE & INITIALIZATION ---
+
+  Future<void> init() async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      await _notifications.init();
+      await reloadAll();
+      await checkAndApplyAutoRecurring();
+      await syncNativeNotificationListener();
+      await drainBackgroundBankNotifications();
+
+      _liveNotifSub?.cancel();
+      _liveNotifSub = _native.liveNotifications.listen((raw) {
+        ingestRawBankNotification(raw);
+      });
+    } catch (e) {
+      debugPrint('BankTrackerProvider init error: $e');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> onAppResumed() async {
+    await refreshAndroidPermissionState();
+    await drainBackgroundBankNotifications();
+    await checkAndApplyAutoRecurring();
+  }
+
+  @override
+  void dispose() {
+    _liveNotifSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> reloadAll() async {
+    final settings = await _db.getAllSettings();
+    _accountName = settings['account_name'] ?? 'Conto Principale';
+    _initialBalance = double.tryParse(settings['initial_balance'] ?? '0') ?? 0.0;
+    _discreetMode = settings['discreet_mode'] == 'true';
+    _bankSyncEnabled = settings['bank_sync_enabled'] != 'false';
+    _lastSyncHost = settings['last_sync_host'] ?? '';
+    _lastSyncedAt = DateTime.tryParse(settings['last_synced_at'] ?? '');
+    _reminderHour = int.tryParse(settings['reminder_hour'] ?? '9') ?? 9;
+    _reminderMinute = int.tryParse(settings['reminder_minute'] ?? '0') ?? 0;
+    _themeMode = switch (settings['theme_mode']) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+
+    final savedPkgs = settings['monitored_packages'];
+    if (savedPkgs != null && savedPkgs.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(savedPkgs);
+        if (decoded is List) {
+          _monitoredPackages = decoded.map((e) => e.toString()).toSet();
+        }
+      } catch (_) {}
+    }
+
+    _categories = await _db.getCategories();
+    _savingsPots = await _db.getSavingsPots();
+    _recurringExpenses = await _db.getRecurringExpenses();
+    _allTransactions = await _db.getAllTransactions();
+    _pendingNotifications = await _db.getPendingNotifications();
+    _merchantRules = await _db.getMerchantRules();
+
+    if (_native.supportsBankNotificationListener) {
+      _hasAndroidBankSync = await _native.hasNotificationListenerFeature();
+      _androidListenerGranted = _hasAndroidBankSync
+          ? await _native.isNotificationListenerEnabled()
+          : false;
+    }
+
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  // --- NAVIGATION & UI PREFERENCES ---
+
+  void setSelectedMonth(DateTime date) {
+    _selectedMonth = DateTime(date.year, date.month, 1);
+    notifyListeners();
+  }
+
+  void previousMonth() {
+    _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month - 1, 1);
+    notifyListeners();
+  }
+
+  void nextMonth() {
+    _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month + 1, 1);
+    notifyListeners();
+  }
+
+  void setAnalyticsMonths(int months) {
+    _analyticsMonths = months;
+    notifyListeners();
+  }
+
+  Future<void> toggleDiscreetMode() async {
+    _discreetMode = !_discreetMode;
+    await _db.setSetting('discreet_mode', _discreetMode.toString());
+    notifyListeners();
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _themeMode = mode;
+    final val = switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    };
+    await _db.setSetting('theme_mode', val);
+    notifyListeners();
+  }
+
+  Future<void> setAccountName(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    _accountName = trimmed;
+    await _db.setSetting('account_name', trimmed);
+    await _db.touchLastModified();
+    notifyListeners();
+  }
+
+  Future<void> setInitialBalance(double value) async {
+    _initialBalance = value;
+    await _db.setSetting('initial_balance', value.toString());
+    await _db.touchLastModified();
+    notifyListeners();
+  }
+
+  Future<void> setReminderTime(TimeOfDay time) async {
+    _reminderHour = time.hour;
+    _reminderMinute = time.minute;
+    await _db.setSetting('reminder_hour', time.hour.toString());
+    await _db.setSetting('reminder_minute', time.minute.toString());
+    await _syncActiveReminders();
+    notifyListeners();
+  }
+
+  // --- WI-FI LAN SYNC ---
+
+  Future<void> saveLastSyncHost(String host) async {
+    _lastSyncHost = host.trim();
+    await _db.setSetting('last_sync_host', _lastSyncHost);
+    notifyListeners();
+  }
+
+  Future<Map<String, dynamic>> exportSyncSnapshot() {
+    return _db.exportSyncSnapshot();
+  }
+
+  Future<SyncResult> mergeSyncSnapshot(Map<String, dynamic> incoming) async {
+    final result = await _db.mergeSyncSnapshot(incoming);
+    await reloadAll();
+    await _syncActiveReminders();
+    return result;
+  }
+
+  Future<void> setCurrentMainBalance(double desiredCurrent) async {
+    final newInitial = FinanceEngine.solveInitialBalanceForCurrent(
+      desiredCurrentBalance: desiredCurrent,
+      allTransactions: _allTransactions,
+    );
+    await setInitialBalance(newInitial);
+  }
+
+  // --- TRANSACTIONS ---
+
+  Future<void> addTransaction({
+    required String title,
+    required double amount,
+    required TransactionType type,
+    required String categoryId,
+    required DateTime date,
+    bool isFixed = false,
+    String? recurringExpenseId,
+    TransactionSource source = TransactionSource.manual,
+    String? sourceApp,
+    String? notes,
+    String? externalHash,
+    int? remindDaysBefore,
+  }) async {
+    final item = TransactionItem(
+      id: _uuid.v4(),
+      title: title.trim(),
+      amount: amount,
+      type: type,
+      categoryId: categoryId,
+      date: date,
+      isFixed: isFixed,
+      recurringExpenseId: recurringExpenseId,
+      source: source,
+      sourceApp: sourceApp,
+      notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
+      externalHash: externalHash,
+      remindDaysBefore: remindDaysBefore,
+    );
+    await _db.insertTransaction(item);
+    await reloadAll();
+    if (recurringExpenseId != null || remindDaysBefore != null) {
+      await _syncActiveReminders();
+    }
+  }
+
+  Future<void> updateTransaction(TransactionItem item) async {
+    await _db.updateTransaction(item);
+    await reloadAll();
+    await _syncActiveReminders();
+  }
+
+  Future<void> dismissOneOffReminder(TransactionItem item) async {
+    await _db.updateTransaction(item.copyWith(clearReminder: true));
+    await reloadAll();
+    await _syncActiveReminders();
+  }
+
+  Future<void> deleteTransaction(String id) async {
+    await _db.deleteTransaction(id);
+    await reloadAll();
+    await _syncActiveReminders();
+  }
+
+  // --- RECURRING EXPENSES ---
+
+  Future<void> checkAndApplyAutoRecurring() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final linked = linkedInstallmentCounts;
+    bool changed = false;
+
+    for (final rec in _recurringExpenses) {
+      if (!rec.isActive || !rec.autoInsert) continue;
+      if (rec.isCompleted(linked[rec.id] ?? 0)) continue;
+      final dueDate = rec.dueDateForMonth(now.year, now.month);
+      if (today.isBefore(dueDate)) continue;
+
+      final alreadyPaid = await _db.isRecurringRegisteredForMonth(
+        rec.id,
+        now.year,
+        now.month,
+      );
+      if (alreadyPaid) continue;
+
+      final autoTx = TransactionItem(
+        id: _uuid.v4(),
+        title: rec.title,
+        amount: rec.amount,
+        type: TransactionType.expense,
+        categoryId: rec.categoryId,
+        date: dueDate,
+        recurringExpenseId: rec.id,
+        isFixed: true,
+        source: TransactionSource.autoRecurring,
+        sourceApp: rec.isInstallment ? 'Rata Fissa' : 'Spesa Fissa',
+        notes: 'Inserimento automatico (giorno ${rec.dayOfMonth})',
+      );
+      await _db.insertTransaction(autoTx);
+      changed = true;
+    }
+
+    if (changed) {
+      await reloadAll();
+    }
+    await _syncActiveReminders();
+  }
+
+  Future<void> _syncActiveReminders() async {
+    await _notifications.syncRecurringReminders(
+      expenses: _recurringExpenses,
+      futureTransactions: _allTransactions,
+      paidRecurringIdsInCurrentMonth: paidRecurringIdsCurrentMonth,
+      linkedInstallmentCounts: linkedInstallmentCounts,
+      reminderHour: _reminderHour,
+      reminderMinute: _reminderMinute,
+    );
+  }
+
+  Future<void> registerRecurringManually(
+    RecurringExpense rec, {
+    int? year,
+    int? month,
+  }) async {
+    final linked = linkedInstallmentCounts[rec.id] ?? 0;
+    if (rec.isCompleted(linked)) return;
+
+    final y = year ?? selectedYear;
+    final m = month ?? selectedMonthNumber;
+    final alreadyPaid = await _db.isRecurringRegisteredForMonth(rec.id, y, m);
+    if (alreadyPaid) return;
+
+    final dueDate = rec.dueDateForMonth(y, m);
+    await addTransaction(
+      title: rec.title,
+      amount: rec.amount,
+      type: TransactionType.expense,
+      categoryId: rec.categoryId,
+      date: dueDate,
+      isFixed: true,
+      recurringExpenseId: rec.id,
+      source: TransactionSource.manual,
+      sourceApp: rec.isInstallment ? 'Rata Fissa' : 'Spesa Fissa',
+      notes: rec.isInstallment
+          ? 'Rata ${rec.paidCount(linked) + 1}/${rec.totalInstallments}'
+          : 'Registrata manualmente da Spese Fisse',
+    );
+    await _syncActiveReminders();
+  }
+
+  Future<void> saveRecurringExpense(RecurringExpense item, {bool isNew = false}) async {
+    final toSave = isNew
+        ? item.copyWith(id: _uuid.v4())
+        : item;
+    await _db.upsertRecurringExpense(toSave);
+    await reloadAll();
+    await checkAndApplyAutoRecurring();
+  }
+
+  Future<void> updateRecurringInstallments(
+    RecurringExpense item,
+    int? totalInstallments,
+  ) async {
+    final updated = (totalInstallments == null || totalInstallments < 2)
+        ? item.copyWith(clearInstallments: true)
+        : item.copyWith(totalInstallments: totalInstallments.clamp(2, 60));
+    await _db.upsertRecurringExpense(updated);
+    await reloadAll();
+    await _syncActiveReminders();
+  }
+
+  Future<void> toggleRecurringReserveAll(
+    RecurringExpense item,
+    bool reserveAll,
+  ) async {
+    await _db.upsertRecurringExpense(item.copyWith(reserveAllRemaining: reserveAll));
+    await reloadAll();
+  }
+
+  /// Creates a recurring fixed expense (infinite or finite installments) from "Nuova Spesa".
+  Future<void> createFixedExpenseFromTransaction({
+    required String title,
+    required double amount,
+    required String categoryId,
+    required DateTime date,
+    int? totalInstallments,
+    int initialPaidInstallments = 0,
+    bool reserveAllRemaining = true,
+    required bool alreadyPaidThisMonth,
+    String? notes,
+  }) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final selectedDayOnly = DateTime(date.year, date.month, date.day);
+    final recId = _uuid.v4();
+
+    final shouldAutoInsert =
+        alreadyPaidThisMonth || selectedDayOnly.isAfter(today);
+
+    final rec = RecurringExpense(
+      id: recId,
+      title: title.trim(),
+      amount: amount,
+      categoryId: categoryId,
+      dayOfMonth: date.day,
+      totalInstallments: totalInstallments,
+      initialPaidInstallments: initialPaidInstallments,
+      reserveAllRemaining: reserveAllRemaining,
+      autoInsert: shouldAutoInsert,
+      enableNotification: true,
+      notifyDaysBefore: 2,
+      notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
+    );
+    await _db.upsertRecurringExpense(rec);
+
+    if (alreadyPaidThisMonth) {
+      final tx = TransactionItem(
+        id: _uuid.v4(),
+        title: title.trim(),
+        amount: amount,
+        type: TransactionType.expense,
+        categoryId: categoryId,
+        date: date,
+        isFixed: true,
+        recurringExpenseId: recId,
+        source: TransactionSource.manual,
+        sourceApp: rec.isInstallment ? 'Rata Fissa' : 'Spesa Fissa',
+        notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
+      );
+      await _db.insertTransaction(tx);
+    }
+
+    await reloadAll();
+    await _syncActiveReminders();
+  }
+
+  Future<void> toggleRecurringActive(RecurringExpense item) async {
+    await _db.upsertRecurringExpense(item.copyWith(isActive: !item.isActive));
+    await reloadAll();
+    await _syncActiveReminders();
+  }
+
+  Future<void> deleteRecurringExpense(String id) async {
+    await _db.deleteRecurringExpense(id);
+    await reloadAll();
+    await _syncActiveReminders();
+  }
+
+  // --- SAVINGS POTS (Separate accounts from Main Account) ---
+
+  Future<void> saveSavingsPot(SavingsPot pot, {bool isNew = false}) async {
+    final toSave = isNew ? pot.copyWith(id: _uuid.v4()) : pot;
+    await _db.upsertSavingsPot(toSave);
+    await reloadAll();
+  }
+
+  Future<void> deleteSavingsPot(String id) async {
+    await _db.deleteSavingsPot(id);
+    await reloadAll();
+  }
+
+  /// Transfers money from Main Account -> Savings Pot (reduces main balance, adds to pot).
+  Future<void> depositToSavingsPot({
+    required SavingsPot pot,
+    required double amount,
+    DateTime? date,
+    String? notes,
+  }) async {
+    final tx = TransactionItem(
+      id: _uuid.v4(),
+      title: 'Versamento: ${pot.name}',
+      amount: amount,
+      type: TransactionType.savingsDeposit,
+      categoryId: 'risparmi',
+      date: date ?? DateTime.now(),
+      savingsPotId: pot.id,
+      source: TransactionSource.manual,
+      sourceApp: pot.name,
+      notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
+    );
+    await _db.executeSavingsTransfer(pot: pot, transferTx: tx);
+    await reloadAll();
+  }
+
+  /// Transfers money from Savings Pot -> Main Account (reduces pot, increases main balance).
+  Future<void> withdrawFromSavingsPot({
+    required SavingsPot pot,
+    required double amount,
+    DateTime? date,
+    String? notes,
+  }) async {
+    final tx = TransactionItem(
+      id: _uuid.v4(),
+      title: 'Prelievo: ${pot.name}',
+      amount: amount,
+      type: TransactionType.savingsWithdrawal,
+      categoryId: 'risparmi',
+      date: date ?? DateTime.now(),
+      savingsPotId: pot.id,
+      source: TransactionSource.manual,
+      sourceApp: pot.name,
+      notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
+    );
+    await _db.executeSavingsTransfer(pot: pot, transferTx: tx);
+    await reloadAll();
+  }
+
+  // --- UNIVERSAL BANK NOTIFICATIONS & HYBRID INBOX ---
+
+  Future<void> refreshAndroidPermissionState() async {
+    if (!_native.supportsBankNotificationListener) return;
+    _androidListenerGranted = await _native.isNotificationListenerEnabled();
+    notifyListeners();
+  }
+
+  Future<void> openNotificationListenerSettings() async {
+    await _native.openNotificationListenerSettings();
+  }
+
+  Future<void> setBankSyncEnabled(bool enabled) async {
+    _bankSyncEnabled = enabled;
+    await _db.setSetting('bank_sync_enabled', enabled.toString());
+    await syncNativeNotificationListener();
+    notifyListeners();
+  }
+
+  Future<void> toggleMonitoredPackage(String packageName, bool enabled) async {
+    final updated = Set<String>.from(_monitoredPackages);
+    if (enabled) {
+      updated.add(packageName);
+    } else {
+      updated.remove(packageName);
+    }
+    _monitoredPackages = updated;
+    await _db.setSetting('monitored_packages', jsonEncode(updated.toList()));
+    await syncNativeNotificationListener();
+    notifyListeners();
+  }
+
+  Future<void> syncNativeNotificationListener() async {
+    if (!_native.supportsBankNotificationListener) return;
+    await _native.syncNotificationConfig(
+      enabled: _bankSyncEnabled,
+      monitoredPackages: _monitoredPackages,
+    );
+  }
+
+  Future<List<InstalledAppInfo>> loadInstalledAndroidApps() {
+    return _native.getInstalledApps();
+  }
+
+  Future<int> drainBackgroundBankNotifications() async {
+    if (!_native.supportsBankNotificationListener || !_bankSyncEnabled) return 0;
+    final rawList = await _native.drainPendingNotifications();
+    int processed = 0;
+    for (final raw in rawList) {
+      final ok = await ingestRawBankNotification(raw);
+      if (ok) processed++;
+    }
+    return processed;
+  }
+
+  /// Processes a raw bank/wallet notification (real Android event or Settings simulator).
+  /// Returns true if a transaction was auto-saved or queued in Inbox.
+  Future<bool> ingestRawBankNotification(RawBankNotification raw) async {
+    final paidInMonth = FinanceEngine.paidRecurringIdsForMonth(
+      _allTransactions,
+      raw.timestamp.year,
+      raw.timestamp.month,
+    );
+
+    final linked = linkedInstallmentCounts;
+    final parsed = BankNotificationParser.parse(
+      packageName: raw.packageName,
+      appName: raw.appName,
+      title: raw.title,
+      body: raw.body,
+      receivedAt: raw.timestamp,
+      rules: _merchantRules,
+      activeRecurring: _recurringExpenses
+          .where((r) => r.isActive && !r.isCompleted(linked[r.id] ?? 0))
+          .toList(),
+      paidRecurringIdsThisMonth: paidInMonth,
+    );
+
+    if (parsed == null) return false;
+
+    final minuteKey = raw.timestamp.millisecondsSinceEpoch ~/ 60000;
+    final extHash = 'notif|${raw.packageName}|${parsed.amount.toStringAsFixed(2)}|$minuteKey';
+    if (await _db.hasTransactionWithExternalHash(extHash)) {
+      return false;
+    }
+
+    if (parsed.shouldAutoSave) {
+      await addTransaction(
+        title: parsed.merchant,
+        amount: parsed.amount,
+        type: parsed.isExpense ? TransactionType.expense : TransactionType.income,
+        categoryId: parsed.suggestedCategoryId,
+        date: raw.timestamp,
+        isFixed: parsed.matchedRecurringId != null,
+        recurringExpenseId: parsed.matchedRecurringId,
+        source: TransactionSource.notification,
+        sourceApp: parsed.sourceApp,
+        notes: 'Sincronizzato da ${parsed.sourceApp}',
+        externalHash: extHash,
+      );
+      return true;
+    }
+
+    // Queue in Inbox "Da confermare"
+    final pending = PendingNotificationItem(
+      id: _uuid.v4(),
+      packageName: raw.packageName,
+      appName: parsed.sourceApp,
+      rawTitle: raw.title,
+      rawBody: raw.body,
+      parsedAmount: parsed.amount,
+      parsedMerchant: parsed.merchant,
+      suggestedCategoryId: parsed.suggestedCategoryId,
+      isExpense: parsed.isExpense,
+      matchedRecurringId: parsed.matchedRecurringId,
+      receivedAt: raw.timestamp,
+    );
+    await _db.insertPendingNotification(pending);
+    await reloadAll();
+    return true;
+  }
+
+  /// Confirms an Inbox notification, creates the transaction, and optionally teaches the app
+  /// so future notifications from the same merchant are auto-saved!
+  Future<void> confirmPendingNotification({
+    required PendingNotificationItem item,
+    required String title,
+    required double amount,
+    required String categoryId,
+    required bool isExpense,
+    bool learnRuleForAutoSave = true,
+  }) async {
+    final isFixed = item.matchedRecurringId != null;
+    await addTransaction(
+      title: title,
+      amount: amount,
+      type: isExpense ? TransactionType.expense : TransactionType.income,
+      categoryId: categoryId,
+      date: item.receivedAt,
+      isFixed: isFixed,
+      recurringExpenseId: item.matchedRecurringId,
+      source: TransactionSource.notification,
+      sourceApp: item.appName,
+      notes: 'Confermato da ${item.appName}',
+    );
+
+    await _db.updatePendingNotificationStatus(
+      item.id,
+      PendingNotificationStatus.confirmed,
+    );
+
+    if (learnRuleForAutoSave && item.matchedRecurringId == null) {
+      final pattern = TransactionItem.normalizeMerchantKey(item.parsedMerchant);
+      if (pattern.length >= 3 && pattern != 'altro') {
+        final existing = _merchantRules.where((r) => r.merchantPattern == pattern).firstOrNull;
+        final rule = MerchantRule(
+          id: existing?.id ?? _uuid.v4(),
+          merchantPattern: pattern,
+          displayName: title.trim(),
+          categoryId: categoryId,
+          isExpense: isExpense,
+          autoSave: true,
+        );
+        await _db.upsertMerchantRule(rule);
+      }
+    }
+
+    await reloadAll();
+  }
+
+  Future<void> dismissPendingNotification(String id) async {
+    await _db.updatePendingNotificationStatus(
+      id,
+      PendingNotificationStatus.dismissed,
+    );
+    await reloadAll();
+  }
+
+  Future<void> saveMerchantRule(MerchantRule rule, {bool isNew = false}) async {
+    final toSave = isNew
+        ? MerchantRule(
+            id: _uuid.v4(),
+            merchantPattern: rule.merchantPattern,
+            displayName: rule.displayName,
+            categoryId: rule.categoryId,
+            isExpense: rule.isExpense,
+            autoSave: rule.autoSave,
+          )
+        : rule;
+    await _db.upsertMerchantRule(toSave);
+    await reloadAll();
+  }
+
+  Future<void> deleteMerchantRule(String id) async {
+    await _db.deleteMerchantRule(id);
+    await reloadAll();
+  }
+
+  // --- CATEGORIES ---
+
+  Future<void> saveCategory(CategoryItem cat, {bool isNew = false}) async {
+    final toSave = isNew
+        ? cat.copyWith(id: 'cat_${_uuid.v4().substring(0, 8)}', isSystem: false)
+        : cat;
+    await _db.upsertCategory(toSave);
+    await reloadAll();
+  }
+
+  Future<void> deleteCategory(String id) async {
+    await _db.deleteCategory(id);
+    await reloadAll();
+  }
+
+  // --- IMPORT CSV / EXPORT CSV / BACKUP JSON ---
+
+  Future<CsvImportPreview?> pickAndPreviewCsv() async {
+    final content = await _native.pickTextFile(dialogTitle: 'Seleziona estratto conto CSV');
+    if (content == null || content.trim().isEmpty) return null;
+    final existingHashes = await _db.getExistingExternalHashes();
+    return ImportExportService.parseBankCsv(
+      csvContent: content,
+      existingHashes: existingHashes,
+      rules: _merchantRules,
+    );
+  }
+
+  Future<int> commitCsvImport(List<TransactionItem> items) async {
+    if (items.isEmpty) return 0;
+    await _db.insertTransactionsBatch(items);
+    await reloadAll();
+    return items.length;
+  }
+
+  Future<String?> exportCsvFile() async {
+    final catMap = {for (final c in _categories) c.id: c.name};
+    final csv = ImportExportService.exportTransactionsToCsv(
+      transactions: _allTransactions,
+      categoryNamesById: catMap,
+    );
+    final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+    return _native.saveTextFile(
+      fileName: 'BankTracker_Movimenti_$stamp.csv',
+      mimeType: 'text/csv',
+      content: csv,
+    );
+  }
+
+  Future<String?> exportJsonBackupFile() async {
+    final map = await _db.exportFullBackup();
+    final json = ImportExportService.encodeBackupJson(map);
+    final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+    return _native.saveTextFile(
+      fileName: 'BankTracker_Backup_$stamp.json',
+      mimeType: 'application/json',
+      content: json,
+    );
+  }
+
+  Future<bool> pickAndRestoreJsonBackup() async {
+    final content = await _native.pickTextFile(dialogTitle: 'Seleziona backup JSON BankTracker');
+    if (content == null || content.trim().isEmpty) return false;
+    final decoded = ImportExportService.decodeBackupJson(content);
+    if (decoded == null) return false;
+    await _db.restoreFullBackup(decoded);
+    await reloadAll();
+    await syncNativeNotificationListener();
+    await _syncActiveReminders();
+    return true;
+  }
+
+  Future<void> resetAllData() async {
+    await _db.resetAllData();
+    await reloadAll();
+    await _syncActiveReminders();
+  }
+
+  /// Loads clean realistic demo data so the user can test every screen immediately.
+  Future<void> loadDemoData() async {
+    final now = DateTime.now();
+    await setInitialBalance(2400.0);
+
+    await saveRecurringExpense(
+      RecurringExpense(
+        id: '',
+        title: 'Affitto Casa',
+        merchantPattern: 'affitto',
+        amount: 650.0,
+        categoryId: 'casa',
+        dayOfMonth: 5,
+        autoInsert: true,
+        enableNotification: true,
+        notifyDaysBefore: 2,
+      ),
+      isNew: true,
+    );
+
+    await saveRecurringExpense(
+      RecurringExpense(
+        id: '',
+        title: 'Acquisto Tech (PayPal 3 Rate)',
+        merchantPattern: 'paypal',
+        amount: 120.0,
+        categoryId: 'shopping',
+        dayOfMonth: 18,
+        totalInstallments: 3,
+        reserveAllRemaining: true,
+        autoInsert: true,
+        enableNotification: true,
+        notifyDaysBefore: 1,
+      ),
+      isNew: true,
+    );
+
+    await saveRecurringExpense(
+      RecurringExpense(
+        id: '',
+        title: 'Fibra & Luce',
+        merchantPattern: 'enel',
+        amount: 65.0,
+        categoryId: 'utenze',
+        dayOfMonth: 15,
+        autoInsert: true,
+        enableNotification: true,
+        notifyDaysBefore: 1,
+      ),
+      isNew: true,
+    );
+
+    await saveRecurringExpense(
+      RecurringExpense(
+        id: '',
+        title: 'Netflix & Spotify',
+        merchantPattern: 'netflix',
+        amount: 23.98,
+        categoryId: 'abbonamenti',
+        dayOfMonth: 27,
+        autoInsert: true,
+        enableNotification: true,
+        notifyDaysBefore: 1,
+      ),
+      isNew: true,
+    );
+
+    // Savings pots
+    final emergencyPot = SavingsPot(
+      id: _uuid.v4(),
+      name: 'Fondo Emergenze',
+      iconKey: 'shield',
+      colorValue: 0xFF059669,
+      balance: 3500.0,
+      targetAmount: 5000.0,
+    );
+    final travelPot = SavingsPot(
+      id: _uuid.v4(),
+      name: 'Vacanze Estate',
+      iconKey: 'beach_access',
+      colorValue: 0xFF0284C7,
+      balance: 620.0,
+      targetAmount: 1500.0,
+    );
+    await _db.upsertSavingsPot(emergencyPot);
+    await _db.upsertSavingsPot(travelPot);
+
+    // Current & previous month transactions for rich analytics
+    final demoTxs = [
+      TransactionItem(
+        id: _uuid.v4(),
+        title: 'Stipendio',
+        amount: 2100.0,
+        type: TransactionType.income,
+        categoryId: 'stipendio',
+        date: DateTime(now.year, now.month, 1),
+        source: TransactionSource.notification,
+        sourceApp: 'BPER Banca',
+      ),
+      TransactionItem(
+        id: _uuid.v4(),
+        title: 'Conad Superstore',
+        amount: 84.50,
+        type: TransactionType.expense,
+        categoryId: 'spesa',
+        date: DateTime(now.year, now.month, now.day > 3 ? now.day - 2 : 1),
+        source: TransactionSource.notification,
+        sourceApp: 'Google Wallet',
+      ),
+      TransactionItem(
+        id: _uuid.v4(),
+        title: 'Q8 Carburante',
+        amount: 55.00,
+        type: TransactionType.expense,
+        categoryId: 'trasporti',
+        date: DateTime(now.year, now.month, now.day > 5 ? now.day - 4 : 1),
+        source: TransactionSource.notification,
+        sourceApp: 'BPER Banca',
+      ),
+      TransactionItem(
+        id: _uuid.v4(),
+        title: 'Pizzeria Da Ciro',
+        amount: 34.00,
+        type: TransactionType.expense,
+        categoryId: 'ristoranti',
+        date: DateTime(now.year, now.month, now.day > 2 ? now.day - 1 : 1),
+        source: TransactionSource.manual,
+      ),
+      // Previous month data
+      TransactionItem(
+        id: _uuid.v4(),
+        title: 'Stipendio',
+        amount: 2100.0,
+        type: TransactionType.income,
+        categoryId: 'stipendio',
+        date: DateTime(now.year, now.month - 1, 1),
+      ),
+      TransactionItem(
+        id: _uuid.v4(),
+        title: 'Affitto Casa',
+        amount: 650.0,
+        type: TransactionType.expense,
+        categoryId: 'casa',
+        isFixed: true,
+        date: DateTime(now.year, now.month - 1, 5),
+      ),
+      TransactionItem(
+        id: _uuid.v4(),
+        title: 'Conad Superstore',
+        amount: 245.0,
+        type: TransactionType.expense,
+        categoryId: 'spesa',
+        date: DateTime(now.year, now.month - 1, 14),
+      ),
+      TransactionItem(
+        id: _uuid.v4(),
+        title: 'Amazon',
+        amount: 79.90,
+        type: TransactionType.expense,
+        categoryId: 'shopping',
+        date: DateTime(now.year, now.month - 1, 19),
+      ),
+    ];
+
+    await _db.insertTransactionsBatch(demoTxs);
+    await reloadAll();
+    await checkAndApplyAutoRecurring();
+  }
+}

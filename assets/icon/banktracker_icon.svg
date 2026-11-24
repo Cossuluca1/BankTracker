@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F8FAFC"/>
+    </linearGradient>
+    <linearGradient id="emeraldCard" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="midnightWallet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="3.5" stdDeviation="3.5" flood-color="#0F172A" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+
+  <!-- Pure minimalist white background -->
+  <rect x="0" y="0" width="108" height="108" fill="url(#bgGrad)"/>
+
+  <g filter="url(#softShadow)">
+    <!-- Back Emerald Card peeking out cleanly at top -->
+    <rect x="27" y="25" width="52" height="28" rx="7" fill="url(#emeraldCard)" transform="rotate(-7 53 39)"/>
+
+    <!-- Main Midnight Slate Fintech Wallet Body -->
+    <rect x="21" y="36" width="64" height="45" rx="11" fill="url(#midnightWallet)"/>
+
+    <!-- Right-side Wallet Clasp Pill -->
+    <rect x="65" y="51" width="22" height="15" rx="7.5" fill="#1E293B" stroke="#FFFFFF" stroke-width="2.2"/>
+    <circle cx="72.5" cy="58.5" r="3.4" fill="#10B981"/>
+
+    <!-- Minimalist Upward Balance Trend Line inside the wallet -->
+    <path d="M 31 67 L 40 58.5 L 47 63.5 L 58 51.5"
+          fill="none"
+          stroke="#34D399"
+          stroke-width="3.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"/>
+    <!-- Peak accent dot -->
+    <circle cx="58" cy="51.5" r="2.6" fill="#FFFFFF"/>
+  </g>
+</svg>

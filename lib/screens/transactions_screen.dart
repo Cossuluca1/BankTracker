@@ -1,0 +1,288 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../models/transaction_item.dart';
+import '../providers/bank_tracker_provider.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_bar_actions.dart';
+import '../widgets/month_selector.dart';
+import '../widgets/pending_inbox_sheet.dart';
+import '../widgets/transaction_tile.dart';
+import 'add_transaction_screen.dart';
+
+enum _TxFilter { all, expenses, variable, fixed, income, savings }
+
+class TransactionsScreen extends StatefulWidget {
+  const TransactionsScreen({super.key});
+
+  @override
+  State<TransactionsScreen> createState() => _TransactionsScreenState();
+}
+
+class _TransactionsScreenState extends State<TransactionsScreen> {
+  _TxFilter _filter = _TxFilter.all;
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final provider = context.watch<BankTrackerProvider>();
+    final discreet = provider.discreetMode;
+    final pendingCount = provider.pendingNotifications.length;
+
+    final filtered = provider.selectedMonthTransactions.where((t) {
+      if (_query.isNotEmpty) {
+        final q = _query.toLowerCase();
+        final catName = provider.categoryById(t.categoryId).name.toLowerCase();
+        if (!t.title.toLowerCase().contains(q) && !catName.contains(q)) {
+          return false;
+        }
+      }
+      return switch (_filter) {
+        _TxFilter.all => true,
+        _TxFilter.expenses => t.isExpense,
+        _TxFilter.variable => t.isExpense && !t.isFixed,
+        _TxFilter.fixed => t.isExpense && t.isFixed,
+        _TxFilter.income => t.isIncome,
+        _TxFilter.savings => t.isSavingsTransfer,
+      };
+    }).toList();
+
+    final grouped = _groupByDate(filtered);
+    final totalFiltered = filtered.fold<double>(
+      0.0,
+      (sum, t) => sum + t.mainAccountDelta,
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Movimenti'),
+        actions: buildGlobalAppBarActions(
+          context,
+          extra: [
+            IconButton(
+              icon: Badge(
+                isLabelVisible: pendingCount > 0,
+                label: Text('$pendingCount'),
+                child: const Icon(Icons.inbox_outlined),
+              ),
+              tooltip: 'Inbox notifiche bancarie',
+              onPressed: () => showPendingInboxSheet(context),
+            ),
+            IconButton(
+              icon: const Icon(Icons.upload_file_outlined),
+              tooltip: 'Importa estratto conto CSV',
+              onPressed: () => _importCsv(context),
+            ),
+          ],
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'fab_transactions',
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AddTransactionScreen()),
+          );
+        },
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Nuovo'),
+      ),
+      body: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 6, 16, 8),
+            child: MonthSelector(),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TextField(
+              decoration: const InputDecoration(
+                hintText: 'Cerca esercente o categoria...',
+                prefixIcon: Icon(Icons.search_rounded, size: 20),
+                isDense: true,
+              ),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Row(
+              children: [
+                _chip(_TxFilter.all, 'Tutti'),
+                const SizedBox(width: 6),
+                _chip(_TxFilter.expenses, 'Uscite'),
+                const SizedBox(width: 6),
+                _chip(_TxFilter.variable, 'Variabili'),
+                const SizedBox(width: 6),
+                _chip(_TxFilter.fixed, 'Fisse'),
+                const SizedBox(width: 6),
+                _chip(_TxFilter.income, 'Entrate'),
+                const SizedBox(width: 6),
+                _chip(_TxFilter.savings, 'Salvadanai'),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '${filtered.length} moviment${filtered.length == 1 ? "o" : "i"}',
+                  style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                ),
+                Text(
+                  'Netto: ${MoneyFormatter.format(totalFiltered, discreet: discreet, showPlus: true)}',
+                  style: MoneyFormatter.tabular(TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: totalFiltered >= 0 ? AppColors.income : AppColors.expense,
+                  )),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: filtered.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.receipt_long_rounded,
+                          size: 48,
+                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Nessun movimento in questo mese',
+                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
+                    itemCount: grouped.length,
+                    itemBuilder: (_, idx) {
+                      final entry = grouped[idx];
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+                            child: Text(
+                              entry.$1,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          Card(
+                            child: ListView.separated(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: entry.$2.length,
+                              separatorBuilder: (_, _) => const Divider(height: 1),
+                              itemBuilder: (_, i) =>
+                                  TransactionTile(transaction: entry.$2[i]),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(_TxFilter filter, String label) {
+    return FilterChip(
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      selected: _filter == filter,
+      visualDensity: VisualDensity.compact,
+      onSelected: (_) => setState(() => _filter = filter),
+    );
+  }
+
+  List<(String, List<TransactionItem>)> _groupByDate(List<TransactionItem> list) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final df = DateFormat('EEEE d MMMM', 'it_IT');
+
+    final map = <String, List<TransactionItem>>{};
+    for (final tx in list) {
+      final d = DateTime(tx.date.year, tx.date.month, tx.date.day);
+      final String key;
+      if (d == today) {
+        key = 'Oggi';
+      } else if (d == yesterday) {
+        key = 'Ieri';
+      } else {
+        final raw = df.format(d);
+        key = raw.isNotEmpty ? '${raw[0].toUpperCase()}${raw.substring(1)}' : raw;
+      }
+      map.putIfAbsent(key, () => []).add(tx);
+    }
+    return map.entries.map((e) => (e.key, e.value)).toList();
+  }
+
+  Future<void> _importCsv(BuildContext context) async {
+    final provider = context.read<BankTrackerProvider>();
+    final preview = await provider.pickAndPreviewCsv();
+    if (!context.mounted) return;
+    if (preview == null) return;
+
+    if (preview.newTransactions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            preview.duplicateCount > 0
+                ? 'Tutti i ${preview.duplicateCount} movimenti risultano già importati!'
+                : 'Nessun movimento valido trovato nel file CSV.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Conferma Importazione CSV'),
+        content: Text(
+          'Trovati ${preview.newTransactions.length} nuovi movimenti da importare.\n'
+          'Duplicati saltati: ${preview.duplicateCount}\n'
+          'Righe ignorate: ${preview.skippedInvalidRows}',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Annulla')),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Importa'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true && context.mounted) {
+      final count = await provider.commitCsvImport(preview.newTransactions);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$count movimenti importati con successo!'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+}

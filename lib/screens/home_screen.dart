@@ -1,0 +1,736 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../providers/bank_tracker_provider.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_bar_actions.dart';
+import '../widgets/balance_edit_dialog.dart';
+import '../widgets/bank_tracker_logo.dart';
+import '../widgets/pending_inbox_sheet.dart';
+import '../widgets/transaction_tile.dart';
+import 'add_transaction_screen.dart';
+
+class HomeScreen extends StatelessWidget {
+  final ValueChanged<int> onGoToTab;
+
+  const HomeScreen({super.key, required this.onGoToTab});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final provider = context.watch<BankTrackerProvider>();
+    final discreet = provider.discreetMode;
+    final now = DateTime.now();
+
+    final reserve = provider.liveRecurringReserve;
+    final spendable = provider.spendableBalance;
+    final currentBalance = provider.currentMainBalance;
+    final monthSummary = provider.selectedMonthSummary;
+    final pendingNotifs = provider.pendingNotifications;
+    final dueSoonAlerts = provider.dueSoonAlerts();
+
+    final paidIdsNow = provider.paidRecurringIdsCurrentMonth;
+    final linkedCounts = provider.linkedInstallmentCounts;
+    final upcomingFixed = provider.recurringExpenses
+        .where((r) =>
+            r.isActive &&
+            !r.isCompleted(linkedCounts[r.id] ?? 0) &&
+            !paidIdsNow.contains(r.id))
+        .toList()
+      ..sort((a, b) => a.dayOfMonth.compareTo(b.dayOfMonth));
+
+    final recentTxs = provider.allTransactions.take(5).toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            BankTrackerLogo(size: 32),
+            SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'BankTracker',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        actions: buildGlobalAppBarActions(context),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'fab_home',
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AddTransactionScreen()),
+          );
+        },
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Nuova Spesa'),
+      ),
+      body: provider.isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: () async {
+                await provider.onAppResumed();
+                await provider.reloadAll();
+              },
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                children: [
+                  // HERO FINTECH CARD
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF0F172A), Color(0xFF064E3B)],
+                      ),
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () => showDialog(
+                                  context: context,
+                                  builder: (_) => const BalanceEditDialog(),
+                                ),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.account_balance_outlined,
+                                        size: 14,
+                                        color: Colors.white70,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          '${provider.accountName}: ${MoneyFormatter.format(currentBalance, discreet: discreet)}',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: MoneyFormatter.tabular(const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          )),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      const Icon(
+                                        Icons.edit_outlined,
+                                        size: 12,
+                                        color: Colors.white70,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: (spendable >= 0
+                                        ? AppColors.emeraldLight
+                                        : AppColors.expense)
+                                    .withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                spendable >= 0 ? 'Disponibile' : 'Sotto riserva',
+                                style: TextStyle(
+                                  color: spendable >= 0
+                                      ? const Color(0xFF6EE7B7)
+                                      : const Color(0xFFFCA5A5),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Saldo Spendibile Reale',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            MoneyFormatter.format(spendable, discreet: discreet),
+                            style: MoneyFormatter.tabular(const TextStyle(
+                              color: Colors.white,
+                              fontSize: 36,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -1.0,
+                            )),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          reserve.futureMultiplierReserve > 0
+                              ? 'Al netto di fisse in attesa (${MoneyFormatter.format(reserve.pendingThisMonth, discreet: discreet)}) e rate future bloccate (${MoneyFormatter.format(reserve.futureMultiplierReserve, discreet: discreet)})'
+                              : 'Al netto delle spese fisse ancora in attesa questo mese (${MoneyFormatter.format(reserve.pendingThisMonth, discreet: discreet)})',
+                          style: const TextStyle(color: Colors.white60, fontSize: 11.5),
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: _HeroMetric(
+                                  label: 'Entrate mese',
+                                  value: MoneyFormatter.format(
+                                    monthSummary.income,
+                                    discreet: discreet,
+                                  ),
+                                  valueColor: const Color(0xFF6EE7B7),
+                                ),
+                              ),
+                              Container(width: 1, height: 28, color: Colors.white12),
+                              Expanded(
+                                child: _HeroMetric(
+                                  label: 'Spese mese',
+                                  value: MoneyFormatter.format(
+                                    monthSummary.totalRealExpenses,
+                                    discreet: discreet,
+                                  ),
+                                  valueColor: const Color(0xFFFCA5A5),
+                                ),
+                              ),
+                              Container(width: 1, height: 28, color: Colors.white12),
+                              Expanded(
+                                child: _HeroMetric(
+                                  label: 'Avanzo mese',
+                                  value: MoneyFormatter.format(
+                                    monthSummary.projectedNet,
+                                    discreet: discreet,
+                                    showPlus: true,
+                                  ),
+                                  valueColor: monthSummary.isSurplus
+                                      ? const Color(0xFF6EE7B7)
+                                      : const Color(0xFFFCA5A5),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // PATRIMONIO & SALVADANAI STRIP
+                  Card(
+                    child: InkWell(
+                      onTap: () => onGoToTab(3),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: AppColors.info.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.savings_rounded,
+                                color: AppColors.info,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Patrimonio Totale',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    MoneyFormatter.format(
+                                      provider.totalNetWorth,
+                                      discreet: discreet,
+                                    ),
+                                    style: MoneyFormatter.tabular(const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                    )),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  'Salvadanai (${provider.savingsPots.length})',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                Text(
+                                  MoneyFormatter.format(
+                                    provider.totalSavings,
+                                    discreet: discreet,
+                                  ),
+                                  style: MoneyFormatter.tabular(const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.info,
+                                  )),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // DUE-SOON FIXED EXPENSE ALERT BANNER (<= notifyDaysBefore, default 2 days)
+                  if (dueSoonAlerts.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Card(
+                      color: AppColors.warning.withValues(alpha: 0.10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: BorderSide(
+                          color: AppColors.warning.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(7),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.warning.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(
+                                    Icons.notifications_active_rounded,
+                                    color: AppColors.warning,
+                                    size: 18,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'In scadenza a breve',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${dueSoonAlerts.length} spes${dueSoonAlerts.length == 1 ? "a" : "e"} in arrivo nei prossimi giorni',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: theme.colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            ...dueSoonAlerts.map((alert) {
+                              final isOneOff = alert.isOneOffTransaction;
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: theme.cardTheme.color,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              alert.title,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 13.5,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            Text(
+                                              isOneOff
+                                                  ? '${alert.urgencyLabel} • Programmata'
+                                                  : alert.urgencyLabel,
+                                              style: const TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.warning,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        MoneyFormatter.format(
+                                          alert.amount,
+                                          discreet: discreet,
+                                        ),
+                                        style: MoneyFormatter.tabular(const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13.5,
+                                        )),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      FilledButton.tonal(
+                                        style: FilledButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        ),
+                                        onPressed: () {
+                                          if (isOneOff && alert.transaction != null) {
+                                            provider.dismissOneOffReminder(alert.transaction!);
+                                          } else if (alert.expense != null) {
+                                            provider.registerRecurringManually(
+                                              alert.expense!,
+                                              year: alert.dueDate.year,
+                                              month: alert.dueDate.month,
+                                            );
+                                          }
+                                        },
+                                        child: Text(
+                                          isOneOff ? 'OK' : 'Segna pagata',
+                                          style: const TextStyle(fontSize: 11.5),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+
+                  // PENDING BANK NOTIFICATIONS BANNER
+                  if (pendingNotifs.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Card(
+                      color: AppColors.emerald.withValues(alpha: 0.10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(
+                          color: AppColors.emerald.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: ListTile(
+                        leading: const CircleAvatar(
+                          backgroundColor: AppColors.emerald,
+                          child: Icon(
+                            Icons.notifications_active_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                        title: Text(
+                          '${pendingNotifs.length} moviment${pendingNotifs.length == 1 ? "o" : "i"} da confermare',
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                        ),
+                        subtitle: const Text(
+                          'Intercettati dalle notifiche bancarie — conferma con 1 tocco',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        trailing: FilledButton(
+                          onPressed: () => showPendingInboxSheet(context),
+                          child: const Text('Rivedi'),
+                        ),
+                      ),
+                    ),
+                  ],
+
+                  const SizedBox(height: 16),
+
+                  // PROSSIME SCADENZE FISSE
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Prossime Spese Fisse',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => onGoToTab(1),
+                        child: const Text('Gestisci'),
+                      ),
+                    ],
+                  ),
+                  if (upcomingFixed.isEmpty)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.check_circle_rounded,
+                              color: AppColors.emerald,
+                              size: 22,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                provider.recurringExpenses.isEmpty
+                                    ? 'Nessuna spesa fissa impostata. Aggiungile nella tab Fisse per proteggere il saldo reale.'
+                                    : 'Tutte le spese fisse di questo mese sono già state saldate!',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    Card(
+                      child: Column(
+                        children: upcomingFixed.take(3).map((rec) {
+                          final cat = provider.categoryById(rec.categoryId);
+                          final due = rec.dueDateForMonth(now.year, now.month);
+                          return ListTile(
+                            leading: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: cat.color.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(cat.icon, color: cat.color, size: 19),
+                            ),
+                            title: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    rec.title,
+                                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (rec.isInstallment)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.fixedAccent.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      '${rec.paidCount(linkedCounts[rec.id] ?? 0)}/${rec.totalInstallments}',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.fixedAccent,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            subtitle: Text(
+                              'Scadenza ${DateFormat('d MMMM', 'it_IT').format(due)}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  MoneyFormatter.format(rec.amount, discreet: discreet),
+                                  style: MoneyFormatter.tabular(const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 14,
+                                  )),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.check_circle_outline_rounded),
+                                  color: AppColors.emerald,
+                                  tooltip: 'Segna come pagata ora',
+                                  onPressed: () {
+                                    provider.registerRecurringManually(
+                                      rec,
+                                      year: now.year,
+                                      month: now.month,
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+
+                  const SizedBox(height: 16),
+
+                  // RECENT TRANSACTIONS
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Ultimi Movimenti',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      ),
+                      if (recentTxs.isNotEmpty)
+                        TextButton(
+                          onPressed: () => onGoToTab(2),
+                          child: const Text('Vedi tutti'),
+                        ),
+                    ],
+                  ),
+                  if (recentTxs.isEmpty)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.receipt_long_rounded,
+                              size: 42,
+                              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Nessun movimento registrato',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Aggiungi la prima spesa o attiva la sincronizzazione notifiche bancarie nelle Impostazioni.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    Card(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: recentTxs.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (_, idx) =>
+                            TransactionTile(transaction: recentTxs[idx]),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class _HeroMetric extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color valueColor;
+
+  const _HeroMetric({
+    required this.label,
+    required this.value,
+    required this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white60, fontSize: 10.5),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: MoneyFormatter.tabular(TextStyle(
+                color: valueColor,
+                fontWeight: FontWeight.w800,
+                fontSize: 13.5,
+              )),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

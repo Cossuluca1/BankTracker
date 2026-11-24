@@ -1,0 +1,851 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../models/bank_source_app.dart';
+import '../models/category_item.dart';
+import '../models/icon_catalog.dart';
+import '../providers/bank_tracker_provider.dart';
+import '../services/native_bridge_service.dart';
+import '../services/notification_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/balance_edit_dialog.dart';
+import '../widgets/pending_inbox_sheet.dart';
+import 'wifi_sync_screen.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final provider = context.watch<BankTrackerProvider>();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Impostazioni')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
+            children: [
+              // 1. MAIN ACCOUNT
+              const _SectionHeader('Conto Principale'),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.account_balance_outlined),
+                      title: Text(provider.accountName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                        'Saldo attuale: ${MoneyFormatter.format(provider.currentMainBalance, discreet: provider.discreetMode)}',
+                      ),
+                      trailing: const Icon(Icons.edit_outlined, size: 20),
+                      onTap: () => showDialog(
+                        context: context,
+                        builder: (_) => const BalanceEditDialog(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // 2. UNIVERSAL BANK NOTIFICATION SYNC
+              const _SectionHeader('Sincronizzazione Notifiche Bancarie (Universale)'),
+              Card(
+                child: Column(
+                  children: [
+                    if (provider.supportsAndroidBankSync)
+                      ListTile(
+                        leading: Icon(
+                          provider.androidListenerGranted
+                              ? Icons.verified_user_rounded
+                              : Icons.warning_amber_rounded,
+                          color: provider.androidListenerGranted
+                              ? AppColors.emerald
+                              : AppColors.warning,
+                        ),
+                        title: Text(
+                          provider.androidListenerGranted
+                              ? 'Accesso notifiche Android attivo'
+                              : 'Permesso notifiche bancarie non attivo',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          provider.androidListenerGranted
+                              ? 'BankTracker ascolta in locale le notifiche delle app selezionate.'
+                              : 'Tocca per abilitare BankTracker nelle impostazioni Android.',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        trailing: FilledButton.tonal(
+                          onPressed: () async {
+                            await provider.openNotificationListenerSettings();
+                          },
+                          child: Text(provider.androidListenerGranted ? 'Gestisci' : 'Attiva'),
+                        ),
+                      )
+                    else
+                      const ListTile(
+                        leading: Icon(Icons.verified_outlined, color: AppColors.info),
+                        title: Text('Edizione Pubblica / Desktop', style: TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text(
+                          'Questa edizione non richiede il permesso sensibile di lettura notifiche (così si installa senza blocchi Play Protect). Puoi usare Import CSV, Sync Wi-Fi Locale e il Simulatore Parser.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: const Text('Cattura automatica notifiche bancarie'),
+                      subtitle: const Text(
+                        'Riconosce sia pagamenti (uscite) sia accrediti/bonifici (entrate) da qualsiasi banca o wallet',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      value: provider.bankSyncEnabled,
+                      onChanged: provider.setBankSyncEnabled,
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.apps_rounded),
+                      title: const Text('App bancarie e wallet monitorate'),
+                      subtitle: Text(
+                        '${provider.monitoredPackages.length} app selezionate (BPER, Intesa, Revolut, PostePay, Wallet...)',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const _MonitoredAppsScreen()),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.auto_awesome_outlined),
+                      title: const Text('Regole esercenti apprese'),
+                      subtitle: Text(
+                        '${provider.merchantRules.length} esercenti registrati in automatico',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const _MerchantRulesScreen()),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.science_outlined, color: AppColors.emerald),
+                      title: const Text('Simula / Testa lettura notifica'),
+                      subtitle: const Text(
+                        'Incolla un testo di notifica della tua banca per verificarne il riconoscimento',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.play_arrow_rounded),
+                      onTap: () => _openNotificationSimulator(context),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // 3. CUSTOM CATEGORIES
+              const _SectionHeader('Categorie'),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.category_outlined),
+                  title: const Text('Gestisci categorie personalizzate'),
+                  subtitle: Text(
+                    '${provider.categories.length} categorie attive (crea, modifica o elimina)',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const _CategoriesScreen()),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // 4. APPEARANCE & PRIVACY
+              const _SectionHeader('Aspetto, Privacy & Promemoria'),
+              Card(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Tema app', style: TextStyle(fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<ThemeMode>(
+                              segments: const [
+                                ButtonSegment(value: ThemeMode.system, label: Text('Sistema')),
+                                ButtonSegment(value: ThemeMode.light, label: Text('Chiaro')),
+                                ButtonSegment(value: ThemeMode.dark, label: Text('Scuro')),
+                              ],
+                              selected: {provider.themeMode},
+                              onSelectionChanged: (s) => provider.setThemeMode(s.first),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: const Text('Modalità discreta'),
+                      subtitle: const Text('Oscura gli importi in € in tutta l\'app', style: TextStyle(fontSize: 12)),
+                      value: provider.discreetMode,
+                      onChanged: (_) => provider.toggleDiscreetMode(),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.schedule_rounded),
+                      title: const Text('Orario notifiche promemoria'),
+                      subtitle: Text(
+                        'Spese fisse e future alle ${provider.reminderHour.toString().padLeft(2, '0')}:${provider.reminderMinute.toString().padLeft(2, '0')}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.edit_outlined, size: 18),
+                      onTap: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: provider.reminderTime,
+                        );
+                        if (picked != null) {
+                          await provider.setReminderTime(picked);
+                        }
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.notifications_active_outlined),
+                      title: const Text('Invia notifica promemoria di prova'),
+                      onTap: () async {
+                        await NotificationService.instance.showTestNotification();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Notifica di prova inviata!'),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // 5. OFFLINE BACKUP, EXPORT & DATA
+              const _SectionHeader('Sync Wi-Fi Locale & Backup Offline'),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.wifi_tethering_rounded, color: AppColors.emerald),
+                      title: const Text(
+                        'Sincronizza via Wi-Fi Locale (Android ↔ Linux)',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: const Text(
+                        'Collega telefono e PC sullo stesso Wi-Fi con PIN a 6 cifre (0 cloud)',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const WifiSyncScreen()),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.backup_outlined, color: AppColors.emerald),
+                      title: const Text('Esporta Backup Completo (JSON)'),
+                      subtitle: const Text(
+                        'Salva tutto per spostare i dati tra Android e PC Linux',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      onTap: () async {
+                        final saved = await provider.exportJsonBackupFile();
+                        if (context.mounted && saved != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Backup salvato: $saved'),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.restore_rounded, color: AppColors.info),
+                      title: const Text('Ripristina Backup Completo (JSON)'),
+                      subtitle: const Text(
+                        'Sostituisce i dati correnti con un file di backup BankTracker',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      onTap: () async {
+                        final ok = await provider.pickAndRestoreJsonBackup();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                ok
+                                    ? 'Backup ripristinato con successo!'
+                                    : 'Nessun backup valido selezionato.',
+                              ),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.table_view_outlined),
+                      title: const Text('Esporta Movimenti in CSV'),
+                      subtitle: const Text('Compatibile con Excel e LibreOffice Calc', style: TextStyle(fontSize: 12)),
+                      onTap: () async {
+                        final saved = await provider.exportCsvFile();
+                        if (context.mounted && saved != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('CSV esportato: $saved'),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.auto_fix_high_outlined),
+                      title: const Text('Carica dati dimostrativi'),
+                      subtitle: const Text('Popola conti, fisse con 2x, salvadanai e grafici di prova', style: TextStyle(fontSize: 12)),
+                      onTap: () async {
+                        await provider.loadDemoData();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Dati demo caricati!'),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.delete_forever_outlined, color: AppColors.expense),
+                      title: Text(
+                        'Azzera tutti i dati',
+                        style: TextStyle(color: AppColors.expense, fontWeight: FontWeight.w700),
+                      ),
+                      onTap: () => _confirmReset(context),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Center(
+                child: Text(
+                  'BankTracker • 100% Offline & Privato',
+                  style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openNotificationSimulator(BuildContext context) async {
+    final titleCtrl = TextEditingController(text: 'BPER Banca');
+    final bodyCtrl = TextEditingController(
+      text: 'Pagamento autorizzato di € 24,90 presso CONAD SUPERSTORE con carta ****1234',
+    );
+    String pkg = 'it.bper.smartbanking';
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Simulatore Notifica Bancaria'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    ActionChip(
+                      label: const Text('BPER Carta', style: TextStyle(fontSize: 11)),
+                      onPressed: () => setState(() {
+                        pkg = 'it.bper.smartbanking';
+                        titleCtrl.text = 'BPER Banca';
+                        bodyCtrl.text =
+                            'Pagamento autorizzato di € 24,90 presso CONAD SUPERSTORE con carta ****1234';
+                      }),
+                    ),
+                    ActionChip(
+                      label: const Text('Revolut', style: TextStyle(fontSize: 11)),
+                      onPressed: () => setState(() {
+                        pkg = 'com.revolut.revolut';
+                        titleCtrl.text = 'Amazon.it';
+                        bodyCtrl.text = 'Hai speso €39,99 presso Amazon.it';
+                      }),
+                    ),
+                    ActionChip(
+                      label: const Text('Bonifico Entrata', style: TextStyle(fontSize: 11)),
+                      onPressed: () => setState(() {
+                        pkg = 'com.latuabancaperandroid';
+                        titleCtrl.text = 'Intesa Sanpaolo';
+                        bodyCtrl.text = 'Bonifico ricevuto di +1.950,00 EUR da Azienda SRL';
+                      }),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(labelText: 'Titolo notifica', isDense: true),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: bodyCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Testo notifica', isDense: true),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Chiudi')),
+            FilledButton(
+              onPressed: () async {
+                final provider = context.read<BankTrackerProvider>();
+                final ok = await provider.ingestRawBankNotification(
+                  RawBankNotification(
+                    packageName: pkg,
+                    appName: BankSourceApp.resolveAppName(pkg),
+                    title: titleCtrl.text.trim(),
+                    body: bodyCtrl.text.trim(),
+                    timestamp: DateTime.now(),
+                  ),
+                );
+                if (!ctx.mounted) return;
+                Navigator.of(ctx).pop();
+                if (ok && context.mounted) {
+                  if (provider.pendingNotifications.isNotEmpty) {
+                    showPendingInboxSheet(context);
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Riconosciuta e registrata automaticamente!'),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                } else if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Nessun importo valido riconosciuto nella notifica.'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              },
+              child: const Text('Elabora ora'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmReset(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Azzera tutti i dati?'),
+        content: const Text(
+          'Verranno eliminati definitivamente movimenti, spese fisse, salvadanai e regole. Fai prima un backup JSON se vuoi conservarli.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Annulla')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.expense),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Azzera tutto'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && context.mounted) {
+      await context.read<BankTrackerProvider>().resetAllData();
+    }
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  const _SectionHeader(this.title);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w800,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          letterSpacing: 0.2,
+        ),
+      ),
+    );
+  }
+}
+
+// --- SUB-SCREEN: MONITORED BANK & WALLET APPS ---
+
+class _MonitoredAppsScreen extends StatefulWidget {
+  const _MonitoredAppsScreen();
+
+  @override
+  State<_MonitoredAppsScreen> createState() => _MonitoredAppsScreenState();
+}
+
+class _MonitoredAppsScreenState extends State<_MonitoredAppsScreen> {
+  String _search = '';
+  List<InstalledAppInfo>? _installedApps;
+  bool _loadingInstalled = false;
+
+  Future<void> _loadInstalled() async {
+    setState(() => _loadingInstalled = true);
+    final apps = await context.read<BankTrackerProvider>().loadInstalledAndroidApps();
+    if (mounted) {
+      setState(() {
+        _installedApps = apps;
+        _loadingInstalled = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<BankTrackerProvider>();
+    final monitored = provider.monitoredPackages;
+    final q = _search.toLowerCase();
+
+    final knownFiltered = BankSourceApp.knownApps.where((a) {
+      if (q.isEmpty) return true;
+      return a.displayName.toLowerCase().contains(q) ||
+          a.packageName.toLowerCase().contains(q);
+    }).toList();
+
+    final installedFiltered = (_installedApps ?? []).where((a) {
+      if (BankSourceApp.knownApps.any((k) => k.packageName == a.packageName)) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      return a.appName.toLowerCase().contains(q) ||
+          a.packageName.toLowerCase().contains(q);
+    }).toList();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('App Bancarie Monitorate')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: TextField(
+              decoration: const InputDecoration(
+                hintText: 'Cerca banca, wallet o app...',
+                prefixIcon: Icon(Icons.search_rounded, size: 20),
+                isDense: true,
+              ),
+              onChanged: (v) => setState(() => _search = v),
+            ),
+          ),
+          if (provider.supportsAndroidBankSync && _installedApps == null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: OutlinedButton.icon(
+                onPressed: _loadingInstalled ? null : _loadInstalled,
+                icon: _loadingInstalled
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.phone_android_rounded),
+                label: const Text('Carica tutte le app installate sul telefono'),
+              ),
+            ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+              children: [
+                const _SectionHeader('Banche & Wallet preconfigurati'),
+                Card(
+                  child: Column(
+                    children: knownFiltered.map((app) {
+                      final enabled = monitored.contains(app.packageName);
+                      return SwitchListTile(
+                        title: Text(app.displayName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                        subtitle: Text('${app.group} • ${app.packageName}', style: const TextStyle(fontSize: 11)),
+                        value: enabled,
+                        onChanged: (v) => provider.toggleMonitoredPackage(app.packageName, v),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                if (installedFiltered.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  const _SectionHeader('Altre app installate sul telefono'),
+                  Card(
+                    child: Column(
+                      children: installedFiltered.map((app) {
+                        final enabled = monitored.contains(app.packageName);
+                        return SwitchListTile(
+                          title: Text(app.appName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                          subtitle: Text(app.packageName, style: const TextStyle(fontSize: 11)),
+                          value: enabled,
+                          onChanged: (v) => provider.toggleMonitoredPackage(app.packageName, v),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// --- SUB-SCREEN: LEARNED MERCHANT RULES ---
+
+class _MerchantRulesScreen extends StatelessWidget {
+  const _MerchantRulesScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<BankTrackerProvider>();
+    final rules = provider.merchantRules;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Regole Esercenti')),
+      body: rules.isEmpty
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Quando confermi una notifica bancaria dall\'Inbox, BankTracker memorizza l\'esercente qui per registrarlo in automatico la volta successiva.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: rules.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (_, idx) {
+                final r = rules[idx];
+                final cat = provider.categoryById(r.categoryId);
+                return Card(
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: cat.color.withValues(alpha: 0.14),
+                      child: Icon(cat.icon, color: cat.color, size: 18),
+                    ),
+                    title: Text(r.displayName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(
+                      'Match: "${r.merchantPattern}" → ${cat.name} • ${r.autoSave ? "Auto-salva" : "Inbox"}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline_rounded, color: AppColors.expense),
+                      onPressed: () => provider.deleteMerchantRule(r.id),
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+// --- SUB-SCREEN: CUSTOM CATEGORIES CRUD ---
+
+class _CategoriesScreen extends StatelessWidget {
+  const _CategoriesScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<BankTrackerProvider>();
+    final cats = provider.categories.where((c) => c.id != 'risparmi').toList();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Categorie')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _openCategoryDialog(context),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Nuova Categoria'),
+      ),
+      body: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        itemCount: cats.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        itemBuilder: (_, idx) {
+          final c = cats[idx];
+          return Card(
+            child: ListTile(
+              leading: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: c.color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(c.icon, color: c.color, size: 20),
+              ),
+              title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(c.isIncome ? 'Entrata' : 'Uscita', style: const TextStyle(fontSize: 12)),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    onPressed: () => _openCategoryDialog(context, initial: c),
+                  ),
+                  if (!c.isSystem)
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.expense),
+                      onPressed: () => provider.deleteCategory(c.id),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openCategoryDialog(BuildContext context, {CategoryItem? initial}) async {
+    final nameCtrl = TextEditingController(text: initial?.name ?? '');
+    String iconKey = initial?.iconKey ?? 'shopping_cart';
+    int colorVal = initial?.colorValue ?? IconCatalog.palette.first;
+    bool isIncome = initial?.isIncome ?? false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: Text(initial == null ? 'Nuova Categoria' : 'Modifica Categoria'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Nome *', isDense: true),
+                ),
+                const SizedBox(height: 10),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Categoria di entrata', style: TextStyle(fontSize: 13)),
+                  value: isIncome,
+                  onChanged: (v) => setState(() => isIncome = v),
+                ),
+                const Text('Icona', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: IconCatalog.icons.keys.map((k) {
+                    final sel = iconKey == k;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => setState(() => iconKey = k),
+                      child: Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: sel ? Color(colorVal).withValues(alpha: 0.2) : null,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: sel ? Color(colorVal) : Colors.grey.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Icon(IconCatalog.getIcon(k), size: 18, color: Color(colorVal)),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                const Text('Colore', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: IconCatalog.palette.map((c) {
+                    final sel = colorVal == c;
+                    return GestureDetector(
+                      onTap: () => setState(() => colorVal = c),
+                      child: Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: Color(c),
+                          shape: BoxShape.circle,
+                          border: sel ? Border.all(color: Colors.white, width: 2.5) : null,
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Annulla')),
+            FilledButton(
+              onPressed: () async {
+                final name = nameCtrl.text.trim();
+                if (name.isEmpty) return;
+                final cat = CategoryItem(
+                  id: initial?.id ?? '',
+                  name: name,
+                  iconKey: iconKey,
+                  colorValue: colorVal,
+                  isIncome: isIncome,
+                  isSystem: initial?.isSystem ?? false,
+                  sortOrder: initial?.sortOrder ?? 50,
+                );
+                await context.read<BankTrackerProvider>().saveCategory(
+                      cat,
+                      isNew: initial == null,
+                    );
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: const Text('Salva'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
