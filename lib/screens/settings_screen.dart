@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/bank_source_app.dart';
@@ -18,6 +20,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final isIOS = !kIsWeb && Platform.isIOS;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Impostazioni')),
@@ -50,99 +53,117 @@ class SettingsScreen extends StatelessWidget {
 
               const SizedBox(height: 16),
 
-              // 2. UNIVERSAL BANK NOTIFICATION SYNC
-              const _SectionHeader('Sincronizzazione Notifiche Bancarie (Universale)'),
-              Card(
-                child: Column(
-                  children: [
-                    if (provider.supportsAndroidBankSync)
-                      ListTile(
-                        leading: Icon(
-                          provider.androidListenerGranted
-                              ? Icons.verified_user_rounded
-                              : Icons.warning_amber_rounded,
-                          color: provider.androidListenerGranted
-                              ? AppColors.emerald
-                              : AppColors.warning,
+              // 2. UNIVERSAL BANK NOTIFICATION SYNC (Android/Desktop) or MERCHANT RULES (iOS)
+              if (isIOS) ...[
+                const _SectionHeader('Automazioni & Regole CSV'),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.auto_awesome_outlined),
+                    title: const Text('Regole esercenti apprese'),
+                    subtitle: Text(
+                      '${provider.merchantRules.length} regole usate per categorizzare in automatico gli estratti conto CSV',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const _MerchantRulesScreen()),
+                    ),
+                  ),
+                ),
+              ] else ...[
+                const _SectionHeader('Sincronizzazione Notifiche Bancarie (Universale)'),
+                Card(
+                  child: Column(
+                    children: [
+                      if (provider.supportsAndroidBankSync)
+                        ListTile(
+                          leading: Icon(
+                            provider.androidListenerGranted
+                                ? Icons.verified_user_rounded
+                                : Icons.warning_amber_rounded,
+                            color: provider.androidListenerGranted
+                                ? AppColors.emerald
+                                : AppColors.warning,
+                          ),
+                          title: Text(
+                            provider.androidListenerGranted
+                                ? 'Accesso notifiche Android attivo'
+                                : 'Permesso notifiche bancarie non attivo',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            provider.androidListenerGranted
+                                ? 'BankTracker ascolta in locale le notifiche delle app selezionate.'
+                                : 'Tocca per abilitare BankTracker nelle impostazioni Android.',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          trailing: FilledButton.tonal(
+                            onPressed: () async {
+                              await provider.openNotificationListenerSettings();
+                            },
+                            child: Text(provider.androidListenerGranted ? 'Gestisci' : 'Attiva'),
+                          ),
+                        )
+                      else
+                        const ListTile(
+                          leading: Icon(Icons.verified_outlined, color: AppColors.info),
+                          title: Text('Edizione Pubblica / Desktop', style: TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text(
+                            'Questa edizione non richiede il permesso sensibile di lettura notifiche (così si installa senza blocchi Play Protect). Puoi usare Import CSV, Sync Wi-Fi Locale e il Simulatore Parser.',
+                            style: TextStyle(fontSize: 12),
+                          ),
                         ),
-                        title: Text(
-                          provider.androidListenerGranted
-                              ? 'Accesso notifiche Android attivo'
-                              : 'Permesso notifiche bancarie non attivo',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Text(
-                          provider.androidListenerGranted
-                              ? 'BankTracker ascolta in locale le notifiche delle app selezionate.'
-                              : 'Tocca per abilitare BankTracker nelle impostazioni Android.',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        trailing: FilledButton.tonal(
-                          onPressed: () async {
-                            await provider.openNotificationListenerSettings();
-                          },
-                          child: Text(provider.androidListenerGranted ? 'Gestisci' : 'Attiva'),
-                        ),
-                      )
-                    else
-                      const ListTile(
-                        leading: Icon(Icons.verified_outlined, color: AppColors.info),
-                        title: Text('Edizione Pubblica / Desktop', style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text(
-                          'Questa edizione non richiede il permesso sensibile di lettura notifiche (così si installa senza blocchi Play Protect). Puoi usare Import CSV, Sync Wi-Fi Locale e il Simulatore Parser.',
+                      const Divider(height: 1),
+                      SwitchListTile(
+                        title: const Text('Cattura automatica notifiche bancarie'),
+                        subtitle: const Text(
+                          'Riconosce sia pagamenti (uscite) sia accrediti/bonifici (entrate) da qualsiasi banca o wallet',
                           style: TextStyle(fontSize: 12),
                         ),
+                        value: provider.bankSyncEnabled,
+                        onChanged: provider.setBankSyncEnabled,
                       ),
-                    const Divider(height: 1),
-                    SwitchListTile(
-                      title: const Text('Cattura automatica notifiche bancarie'),
-                      subtitle: const Text(
-                        'Riconosce sia pagamenti (uscite) sia accrediti/bonifici (entrate) da qualsiasi banca o wallet',
-                        style: TextStyle(fontSize: 12),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.apps_rounded),
+                        title: const Text('App bancarie e wallet monitorate'),
+                        subtitle: Text(
+                          '${provider.monitoredPackages.length} app selezionate (BPER, Intesa, Revolut, PostePay, Wallet...)',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const _MonitoredAppsScreen()),
+                        ),
                       ),
-                      value: provider.bankSyncEnabled,
-                      onChanged: provider.setBankSyncEnabled,
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.apps_rounded),
-                      title: const Text('App bancarie e wallet monitorate'),
-                      subtitle: Text(
-                        '${provider.monitoredPackages.length} app selezionate (BPER, Intesa, Revolut, PostePay, Wallet...)',
-                        style: const TextStyle(fontSize: 12),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.auto_awesome_outlined),
+                        title: const Text('Regole esercenti apprese'),
+                        subtitle: Text(
+                          '${provider.merchantRules.length} esercenti registrati in automatico',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const _MerchantRulesScreen()),
+                        ),
                       ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const _MonitoredAppsScreen()),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.science_outlined, color: AppColors.emerald),
+                        title: const Text('Simula / Testa lettura notifica'),
+                        subtitle: const Text(
+                          'Incolla un testo di notifica della tua banca per verificarne il riconoscimento',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        trailing: const Icon(Icons.play_arrow_rounded),
+                        onTap: () => _openNotificationSimulator(context),
                       ),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.auto_awesome_outlined),
-                      title: const Text('Regole esercenti apprese'),
-                      subtitle: Text(
-                        '${provider.merchantRules.length} esercenti registrati in automatico',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const _MerchantRulesScreen()),
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.science_outlined, color: AppColors.emerald),
-                      title: const Text('Simula / Testa lettura notifica'),
-                      subtitle: const Text(
-                        'Incolla un testo di notifica della tua banca per verificarne il riconoscimento',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                      trailing: const Icon(Icons.play_arrow_rounded),
-                      onTap: () => _openNotificationSimulator(context),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+              ],
 
               const SizedBox(height: 16),
 
@@ -248,7 +269,7 @@ class SettingsScreen extends StatelessWidget {
                     ListTile(
                       leading: const Icon(Icons.wifi_tethering_rounded, color: AppColors.emerald),
                       title: const Text(
-                        'Sincronizza via Wi-Fi Locale (Android ↔ Linux)',
+                        'Sincronizza via Wi-Fi Locale (iOS / Android ↔ Linux)',
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: const Text(
@@ -265,7 +286,7 @@ class SettingsScreen extends StatelessWidget {
                       leading: const Icon(Icons.backup_outlined, color: AppColors.emerald),
                       title: const Text('Esporta Backup Completo (JSON)'),
                       subtitle: const Text(
-                        'Salva tutto per spostare i dati tra Android e PC Linux',
+                        'Salva tutto per spostare i dati tra iPhone, Android e PC Linux',
                         style: TextStyle(fontSize: 12),
                       ),
                       onTap: () async {

@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -60,15 +62,16 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         actions: buildGlobalAppBarActions(
           context,
           extra: [
-            IconButton(
-              icon: Badge(
-                isLabelVisible: pendingCount > 0,
-                label: Text('$pendingCount'),
-                child: const Icon(Icons.inbox_outlined),
+            if (kIsWeb || !Platform.isIOS || pendingCount > 0)
+              IconButton(
+                icon: Badge(
+                  isLabelVisible: pendingCount > 0,
+                  label: Text('$pendingCount'),
+                  child: const Icon(Icons.inbox_outlined),
+                ),
+                tooltip: 'Inbox notifiche bancarie',
+                onPressed: () => showPendingInboxSheet(context),
               ),
-              tooltip: 'Inbox notifiche bancarie',
-              onPressed: () => showPendingInboxSheet(context),
-            ),
             IconButton(
               icon: const Icon(Icons.upload_file_outlined),
               tooltip: 'Importa estratto conto CSV',

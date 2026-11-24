@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -167,7 +169,7 @@ class _WifiSyncScreenState extends State<WifiSyncScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'Sincronizzazione Diretta Android ↔ Linux',
+                              'Sincronizzazione Diretta iOS / Android ↔ Linux',
                               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                             ),
                             const SizedBox(height: 2),
@@ -265,7 +267,9 @@ class _WifiSyncScreenState extends State<WifiSyncScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Consiglio Fedora Linux: per evitare blocchi del firewall di Linux, avvia "Attendi Sync (Host)" sul telefono Android e premi "Connetti" dal PC Linux. In un solo passaggio si aggiornano entrambi!',
+                          (!kIsWeb && Platform.isIOS)
+                              ? 'Consiglio iPhone / iPad: consenti il permesso "Rete locale" quando richiesto da iOS. Se il dispositivo non compare in automatico, inserisci semplicemente l\'indirizzo IP e il PIN a 6 cifre mostrati sull\'Host.'
+                              : 'Consiglio Fedora Linux: per evitare blocchi del firewall di Linux, avvia "Attendi Sync (Host)" sul telefono (iPhone o Android) e premi "Connetti" dal PC Linux. In un solo passaggio si aggiornano entrambi!',
                           style: TextStyle(
                             fontSize: 12,
                             color: theme.colorScheme.onSurfaceVariant,

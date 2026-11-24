@@ -33,7 +33,7 @@ class RawBankNotification {
   }
 }
 
-/// Cross-platform bridge for Android NotificationListenerService + Android/Linux file pick & save.
+/// Cross-platform bridge for Android NotificationListenerService + Android/iOS/Linux file pick & save.
 class NativeBridgeService {
   static final NativeBridgeService instance = NativeBridgeService._init();
   NativeBridgeService._init();
@@ -126,7 +126,7 @@ class NativeBridgeService {
 
   /// Picks a UTF-8 text file (CSV or JSON). Returns file contents or null if cancelled.
   Future<String?> pickTextFile({String dialogTitle = 'Seleziona file'}) async {
-    if (!kIsWeb && Platform.isAndroid) {
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
       try {
         return await _methodChannel.invokeMethod<String>('pickTextFile');
       } catch (_) {
@@ -150,7 +150,7 @@ class NativeBridgeService {
     required String mimeType,
     required String content,
   }) async {
-    if (!kIsWeb && Platform.isAndroid) {
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
       try {
         return await _methodChannel.invokeMethod<String>('saveTextFile', {
           'fileName': fileName,

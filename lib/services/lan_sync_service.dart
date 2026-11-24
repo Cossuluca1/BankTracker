@@ -63,6 +63,7 @@ class LanSyncService {
 
   static String get defaultDeviceName {
     if (Platform.isAndroid) return 'Android BankTracker';
+    if (Platform.isIOS) return 'iPhone BankTracker';
     if (Platform.isLinux) return 'Linux Desktop';
     return Platform.operatingSystem;
   }

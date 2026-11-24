@@ -30,6 +30,11 @@ class _FlutterLocalDeliveryAdapter implements NotificationDeliveryAdapter {
       importance: Importance.high,
       priority: Priority.high,
     );
+    const darwinDetails = DarwinNotificationDetails(
+      presentAlert: true,
+      presentBadge: true,
+      presentSound: true,
+    );
 
     final tzDate = tz.TZDateTime(
       tz.local,
@@ -45,7 +50,10 @@ class _FlutterLocalDeliveryAdapter implements NotificationDeliveryAdapter {
       title: reminder.title,
       body: reminder.body,
       scheduledDate: tzDate,
-      notificationDetails: const NotificationDetails(android: androidDetails),
+      notificationDetails: const NotificationDetails(
+        android: androidDetails,
+        iOS: darwinDetails,
+      ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     );
   }
@@ -154,11 +162,19 @@ class NotificationService {
         importance: Importance.max,
         priority: Priority.high,
       );
+      const darwinDetails = DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      );
       await _plugin.show(
         id: 1001,
         title: 'BankTracker attivo',
         body: 'Le notifiche promemoria (2 giorni prima) funzionano correttamente!',
-        notificationDetails: const NotificationDetails(android: androidDetails),
+        notificationDetails: const NotificationDetails(
+          android: androidDetails,
+          iOS: darwinDetails,
+        ),
       );
     } catch (e) {
       debugPrint('showTestNotification error: $e');

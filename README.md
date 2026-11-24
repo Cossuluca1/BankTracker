@@ -1,6 +1,6 @@
 # BankTracker
 
-Applicazione **Flutter 100% offline** per **Android** e **Linux Desktop** dedicata alla gestione del budget personale, del saldo realmente spendibile e alla sincronizzazione locale delle notifiche bancarie.
+Applicazione **Flutter 100% offline** per **Android**, **iOS** e **Linux Desktop** dedicata alla gestione del budget personale, del saldo realmente spendibile e alla sincronizzazione locale delle notifiche bancarie (Android).
 
 ---
 
@@ -44,6 +44,10 @@ flutter test
 # Esecuzione su Linux Desktop
 flutter run -d linux
 
-# Build APK Android release
-flutter build apk --release
+# Build APK Android release (singola architettura, bassa RAM)
+flutter build apk --flavor public --release --target-platform android-arm64
+flutter build apk --flavor autobank --release --target-platform android-arm64
+
+# Build iOS IPA (su macOS / GitHub Actions workflow "Build iOS IPA (Unsigned)")
+flutter build ios --release --no-codesign
 ```
