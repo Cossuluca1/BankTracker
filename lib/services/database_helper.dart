@@ -48,11 +48,16 @@ class DatabaseHelper {
 
     return await openDatabase(
       fullPath,
-      version: 3,
+      version: 4,
       onCreate: _createDB,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 3) {
           await _ensureLatestColumns(db);
+        }
+        if (oldVersion < 4) {
+          // One-time migration: disable auto-insert on existing recurring expenses
+          // so Conto Principale only reflects confirmed/charged card movements.
+          await db.execute('UPDATE recurring_expenses SET autoInsert = 0');
         }
       },
       onOpen: (db) async {
@@ -119,7 +124,7 @@ class DatabaseHelper {
         totalInstallments INTEGER,
         initialPaidInstallments INTEGER NOT NULL DEFAULT 0,
         reserveAllRemaining INTEGER NOT NULL DEFAULT 1,
-        autoInsert INTEGER NOT NULL DEFAULT 1,
+        autoInsert INTEGER NOT NULL DEFAULT 0,
         enableNotification INTEGER NOT NULL DEFAULT 1,
         notifyDaysBefore INTEGER NOT NULL DEFAULT 1,
         isActive INTEGER NOT NULL DEFAULT 1,

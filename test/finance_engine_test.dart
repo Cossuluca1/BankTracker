@@ -166,6 +166,147 @@ void main() {
         1750.0,
       );
     });
+
+    test('supports 1-installment plan and defaults autoInsert to false', () {
+      final oneShot = RecurringExpense(
+        id: 'one1',
+        title: 'Rata Singola',
+        amount: 150.0,
+        categoryId: 'shopping',
+        dayOfMonth: 10,
+        totalInstallments: 1,
+      );
+
+      expect(oneShot.autoInsert, isFalse);
+      expect(oneShot.isInstallment, isTrue);
+      expect(oneShot.totalInstallments, 1);
+      expect(oneShot.remainingCount(0), 1);
+      expect(oneShot.isCompleted(0), isFalse);
+      expect(oneShot.isCompleted(1), isTrue);
+
+      final before = FinanceEngine.computeRecurringReserve(
+        recurringExpenses: [oneShot],
+        paidRecurringIds: const {},
+        linkedCountsByRecurringId: const {},
+      );
+      expect(before.pendingThisMonth, 150.0);
+      expect(before.futureMultiplierReserve, 0.0);
+
+      final after = FinanceEngine.computeRecurringReserve(
+        recurringExpenses: [oneShot],
+        paidRecurringIds: const {'one1'},
+        linkedCountsByRecurringId: const {'one1': 1},
+      );
+      expect(after.pendingThisMonth, 0.0);
+      expect(after.futureMultiplierReserve, 0.0);
+    });
+  });
+
+  group('Actual Card Balance vs Future Expenses (40-day window)', () {
+    test('Conto Principale excludes future transactions while Spendable deducts future expenses within 40 days', () {
+      final now = DateTime(2026, 11, 24, 15, 30);
+      final upTo = FinanceEngine.endOfTodayExclusive(now);
+
+      final txs = [
+        // Past expense
+        TransactionItem(
+          id: 'past',
+          title: 'Spesa ieri',
+          amount: 100.0,
+          type: TransactionType.expense,
+          categoryId: 'spesa',
+          date: DateTime(2026, 11, 23, 18, 0),
+        ),
+        // Today expense (late evening still counts as today)
+        TransactionItem(
+          id: 'today',
+          title: 'Cena oggi',
+          amount: 50.0,
+          type: TransactionType.expense,
+          categoryId: 'ristoranti',
+          date: DateTime(2026, 11, 24, 22, 0),
+        ),
+        // Future expense +5 days (within 40d)
+        TransactionItem(
+          id: 'fut5',
+          title: 'Visita tra 5gg',
+          amount: 80.0,
+          type: TransactionType.expense,
+          categoryId: 'salute',
+          date: DateTime(2026, 11, 29, 10, 0),
+        ),
+        // Future expense exactly +40 days (inclusive boundary)
+        TransactionItem(
+          id: 'fut40',
+          title: 'Assicurazione +40gg',
+          amount: 120.0,
+          type: TransactionType.expense,
+          categoryId: 'trasporti',
+          date: DateTime(2027, 1, 3, 23, 0),
+        ),
+        // Future expense +41 days (outside 40d window)
+        TransactionItem(
+          id: 'fut41',
+          title: 'Viaggio +41gg',
+          amount: 500.0,
+          type: TransactionType.expense,
+          categoryId: 'svago',
+          date: DateTime(2027, 1, 4, 9, 0),
+        ),
+        // Future income +3 days (should not inflate card balance or spendable)
+        TransactionItem(
+          id: 'inc3',
+          title: 'Rimborso futuro',
+          amount: 300.0,
+          type: TransactionType.income,
+          categoryId: 'altro',
+          date: DateTime(2026, 11, 27, 9, 0),
+        ),
+      ];
+
+      // Card balance: 1000 - 100 - 50 = 850 (ignores all future txs)
+      final mainBalance = FinanceEngine.computeMainBalance(
+        initialBalance: 1000.0,
+        allTransactions: txs,
+        upToExclusive: upTo,
+      );
+      expect(mainBalance, 850.0);
+
+      // Future expenses within 40 days: 80 + 120 = 200 (ignores +41d and future income)
+      final future40 = FinanceEngine.computeFutureExpensesWithinDays(
+        allTransactions: txs,
+        now: now,
+      );
+      expect(future40, 200.0);
+
+      // Spendable: 850 - 0 recurring - 200 future40 = 650
+      final spendable = FinanceEngine.computeSpendableBalance(
+        currentMainBalance: mainBalance,
+        recurringReserve: const RecurringReserveBreakdown(
+          monthlyPlannedTotal: 0,
+          paidThisMonth: 0,
+          pendingThisMonth: 0,
+          futureMultiplierReserve: 0,
+        ),
+        futurePlannedExpenses: future40,
+      );
+      expect(spendable, 650.0);
+
+      // Solving initial balance for desired card balance of 1200 ignores future txs
+      final solvedInitial = FinanceEngine.solveInitialBalanceForCurrent(
+        desiredCurrentBalance: 1200.0,
+        allTransactions: txs,
+        upToExclusive: upTo,
+      );
+      expect(
+        FinanceEngine.computeMainBalance(
+          initialBalance: solvedInitial,
+          allTransactions: txs,
+          upToExclusive: upTo,
+        ),
+        1200.0,
+      );
+    });
   });
 
   group('Continuous Main Balance, Savings Pots & Analytics', () {

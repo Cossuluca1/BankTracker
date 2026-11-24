@@ -120,10 +120,20 @@ class BankTrackerProvider extends ChangeNotifier {
 
   // --- COMPUTED FINANCIAL METRICS ---
 
-  /// Real continuous main account balance across all time.
+  /// Real continuous main account balance up to end of today (actual money on the card,
+  /// without subtracting unpaid fixed expenses, future installments, or future-dated expenses).
   double get currentMainBalance => FinanceEngine.computeMainBalance(
         initialBalance: _initialBalance,
         allTransactions: _allTransactions,
+        upToExclusive: FinanceEngine.endOfTodayExclusive(DateTime.now()),
+      );
+
+  /// Future-dated expenses within the next 40 days (excluded from Conto Principale,
+  /// deducted from Spendable Balance).
+  double get futureExpensesReserve =>
+      FinanceEngine.computeFutureExpensesWithinDays(
+        allTransactions: _allTransactions,
+        now: DateTime.now(),
       );
 
   /// Paid recurring expense IDs in the CURRENT real calendar month (for live spendable balance).
@@ -183,6 +193,7 @@ class BankTrackerProvider extends ChangeNotifier {
   double get spendableBalance => FinanceEngine.computeSpendableBalance(
         currentMainBalance: currentMainBalance,
         recurringReserve: liveRecurringReserve,
+        futurePlannedExpenses: futureExpensesReserve,
       );
 
   double get totalSavings => FinanceEngine.computeTotalSavings(_savingsPots);
@@ -408,6 +419,7 @@ class BankTrackerProvider extends ChangeNotifier {
     final newInitial = FinanceEngine.solveInitialBalanceForCurrent(
       desiredCurrentBalance: desiredCurrent,
       allTransactions: _allTransactions,
+      upToExclusive: FinanceEngine.endOfTodayExclusive(DateTime.now()),
     );
     await setInitialBalance(newInitial);
   }
@@ -567,9 +579,17 @@ class BankTrackerProvider extends ChangeNotifier {
     RecurringExpense item,
     int? totalInstallments,
   ) async {
-    final updated = (totalInstallments == null || totalInstallments < 2)
-        ? item.copyWith(clearInstallments: true)
-        : item.copyWith(totalInstallments: totalInstallments.clamp(2, 60));
+    final RecurringExpense updated;
+    if (totalInstallments == null || totalInstallments < 1) {
+      updated = item.copyWith(clearInstallments: true);
+    } else {
+      final linked = linkedInstallmentCounts[item.id] ?? 0;
+      final paid = item.paidCount(linked);
+      final minAllowed = paid > 1 ? paid : 1;
+      updated = item.copyWith(
+        totalInstallments: totalInstallments.clamp(minAllowed, 60),
+      );
+    }
     await _db.upsertRecurringExpense(updated);
     await reloadAll();
     await _syncActiveReminders();
@@ -595,13 +615,7 @@ class BankTrackerProvider extends ChangeNotifier {
     required bool alreadyPaidThisMonth,
     String? notes,
   }) async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final selectedDayOnly = DateTime(date.year, date.month, date.day);
     final recId = _uuid.v4();
-
-    final shouldAutoInsert =
-        alreadyPaidThisMonth || selectedDayOnly.isAfter(today);
 
     final rec = RecurringExpense(
       id: recId,
@@ -612,7 +626,7 @@ class BankTrackerProvider extends ChangeNotifier {
       totalInstallments: totalInstallments,
       initialPaidInstallments: initialPaidInstallments,
       reserveAllRemaining: reserveAllRemaining,
-      autoInsert: shouldAutoInsert,
+      autoInsert: false,
       enableNotification: true,
       notifyDaysBefore: 2,
       notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
@@ -1000,7 +1014,7 @@ class BankTrackerProvider extends ChangeNotifier {
         amount: 650.0,
         categoryId: 'casa',
         dayOfMonth: 5,
-        autoInsert: true,
+        autoInsert: false,
         enableNotification: true,
         notifyDaysBefore: 2,
       ),
@@ -1017,7 +1031,7 @@ class BankTrackerProvider extends ChangeNotifier {
         dayOfMonth: 18,
         totalInstallments: 3,
         reserveAllRemaining: true,
-        autoInsert: true,
+        autoInsert: false,
         enableNotification: true,
         notifyDaysBefore: 1,
       ),
@@ -1032,7 +1046,7 @@ class BankTrackerProvider extends ChangeNotifier {
         amount: 65.0,
         categoryId: 'utenze',
         dayOfMonth: 15,
-        autoInsert: true,
+        autoInsert: false,
         enableNotification: true,
         notifyDaysBefore: 1,
       ),
@@ -1047,7 +1061,7 @@ class BankTrackerProvider extends ChangeNotifier {
         amount: 23.98,
         categoryId: 'abbonamenti',
         dayOfMonth: 27,
-        autoInsert: true,
+        autoInsert: false,
         enableNotification: true,
         notifyDaysBefore: 1,
       ),

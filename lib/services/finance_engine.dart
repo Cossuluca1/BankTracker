@@ -54,7 +54,16 @@ class MonthFinancialSummary {
 
 /// Pure, side-effect-free calculation engine for BankTracker.
 class FinanceEngine {
-  /// Continuous real balance of the main account across all time up to [asOf] (or all transactions if null).
+  /// Default horizon (in days from today) for deducting future one-off expenses from Spendable Balance.
+  static const int futureExpenseReserveWindowDays = 40;
+
+  /// Exclusive upper bound representing the start of tomorrow (local calendar day).
+  /// Any transaction with `date.isBefore(endOfTodayExclusive(now))` has occurred up to today.
+  static DateTime endOfTodayExclusive(DateTime now) {
+    return DateTime(now.year, now.month, now.day + 1);
+  }
+
+  /// Continuous real balance of the main account across all time up to [upToExclusive] (or all transactions if null).
   static double computeMainBalance({
     required double initialBalance,
     required List<TransactionItem> allTransactions,
@@ -74,12 +83,38 @@ class FinanceEngine {
   static double solveInitialBalanceForCurrent({
     required double desiredCurrentBalance,
     required List<TransactionItem> allTransactions,
+    DateTime? upToExclusive,
   }) {
     double deltaSum = 0.0;
     for (final tx in allTransactions) {
+      if (upToExclusive != null && !tx.date.isBefore(upToExclusive)) {
+        continue;
+      }
       deltaSum += tx.mainAccountDelta;
     }
     return desiredCurrentBalance - deltaSum;
+  }
+
+  /// Sum of future-dated expenses strictly after [now]'s calendar day and within [windowDays] days (inclusive).
+  /// Excluded from actual card balance until due, but deducted from Spendable Balance.
+  static double computeFutureExpensesWithinDays({
+    required List<TransactionItem> allTransactions,
+    required DateTime now,
+    int windowDays = futureExpenseReserveWindowDays,
+  }) {
+    final tomorrowStart = endOfTodayExclusive(now);
+    final windowEndExclusive =
+        DateTime(now.year, now.month, now.day + windowDays + 1);
+
+    double total = 0.0;
+    for (final tx in allTransactions) {
+      if (!tx.isExpense) continue;
+      if (!tx.date.isBefore(tomorrowStart) &&
+          tx.date.isBefore(windowEndExclusive)) {
+        total += tx.amount;
+      }
+    }
+    return total;
   }
 
   /// Counts linked transactions across all time per recurringExpenseId (for installment progress).
@@ -156,8 +191,11 @@ class FinanceEngine {
   static double computeSpendableBalance({
     required double currentMainBalance,
     required RecurringReserveBreakdown recurringReserve,
+    double futurePlannedExpenses = 0.0,
   }) {
-    return currentMainBalance - recurringReserve.totalReservedFromBalance;
+    return currentMainBalance -
+        recurringReserve.totalReservedFromBalance -
+        futurePlannedExpenses;
   }
 
   /// Paid recurring expense IDs for a given (year, month) derived directly from transactions.

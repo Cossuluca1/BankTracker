@@ -49,7 +49,7 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
     _totalInstallments = item?.totalInstallments ?? 3;
     _initialPaidInstallments = item?.initialPaidInstallments ?? 0;
     _reserveAllRemaining = item?.reserveAllRemaining ?? true;
-    _autoInsert = item?.autoInsert ?? true;
+    _autoInsert = item?.autoInsert ?? false;
     _enableNotification = item?.enableNotification ?? true;
     _notifyDaysBefore = item?.notifyDaysBefore ?? 2;
   }
@@ -69,16 +69,28 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cats = context.watch<BankTrackerProvider>().expenseCategories;
+    final provider = context.watch<BankTrackerProvider>();
+    final cats = provider.expenseCategories;
     final validCat = cats.any((c) => c.id == _categoryId)
         ? _categoryId
         : (cats.isNotEmpty ? cats.first.id : 'altro');
     final isEditing = widget.initial != null;
 
+    final linkedCount = isEditing
+        ? (provider.linkedInstallmentCounts[widget.initial!.id] ?? 0)
+        : 0;
+    final minTotalInstallments = linkedCount > 1 ? linkedCount : 1;
+    final effectiveTotal = _totalInstallments < minTotalInstallments
+        ? minTotalInstallments
+        : _totalInstallments;
+    final maxInitialPaid =
+        (effectiveTotal - linkedCount).clamp(0, 60);
     final clampedInitialPaid =
-        _initialPaidInstallments.clamp(0, _totalInstallments - 1);
-    final totalPlan = _parsedAmount * _totalInstallments;
-    final remainingNow = _parsedAmount * (_totalInstallments - clampedInitialPaid);
+        _initialPaidInstallments.clamp(0, maxInitialPaid);
+    final remainingCount =
+        (effectiveTotal - linkedCount - clampedInitialPaid).clamp(0, 60);
+    final totalPlan = _parsedAmount * effectiveTotal;
+    final remainingNow = _parsedAmount * remainingCount;
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
@@ -227,14 +239,17 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                               ),
                             ),
                             MultiplierStepper(
-                              value: _totalInstallments,
-                              min: 2,
+                              value: effectiveTotal,
+                              min: minTotalInstallments,
                               max: 60,
                               suffix: 'rate',
+                              singularSuffix: 'rata',
                               onChanged: (val) => setState(() {
                                 _totalInstallments = val;
-                                if (_initialPaidInstallments >= val) {
-                                  _initialPaidInstallments = val - 1;
+                                final newMaxInitial =
+                                    (val - linkedCount).clamp(0, 60);
+                                if (_initialPaidInstallments > newMaxInitial) {
+                                  _initialPaidInstallments = newMaxInitial;
                                 }
                               }),
                             ),
@@ -243,15 +258,19 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 6,
-                          children: [3, 6, 10, 12, 24].map((val) {
+                          children: [1, 3, 6, 10, 12, 24]
+                              .where((val) => val >= minTotalInstallments)
+                              .map((val) {
                             return ChoiceChip(
-                              label: Text('$val rate'),
-                              selected: _totalInstallments == val,
+                              label: Text('$val ${val == 1 ? "rata" : "rate"}'),
+                              selected: effectiveTotal == val,
                               visualDensity: VisualDensity.compact,
                               onSelected: (_) => setState(() {
                                 _totalInstallments = val;
-                                if (_initialPaidInstallments >= val) {
-                                  _initialPaidInstallments = val - 1;
+                                final newMaxInitial =
+                                    (val - linkedCount).clamp(0, 60);
+                                if (_initialPaidInstallments > newMaxInitial) {
+                                  _initialPaidInstallments = newMaxInitial;
                                 }
                               }),
                             );
@@ -260,8 +279,8 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                         if (_parsedAmount > 0) ...[
                           const SizedBox(height: 8),
                           Text(
-                            'Totale piano: ${MoneyFormatter.format(totalPlan)} ($_totalInstallments × ${MoneyFormatter.format(_parsedAmount)})'
-                            '${clampedInitialPaid > 0 ? " • Residuo: ${MoneyFormatter.format(remainingNow)}" : ""}',
+                            'Totale piano: ${MoneyFormatter.format(totalPlan)} ($effectiveTotal × ${MoneyFormatter.format(_parsedAmount)})'
+                            '${(clampedInitialPaid + linkedCount) > 0 ? " • Residuo: ${MoneyFormatter.format(remainingNow)}" : ""}',
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -272,16 +291,29 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                         const Divider(height: 18),
                         Row(
                           children: [
-                            const Expanded(
-                              child: Text(
-                                'Rate già pagate prima di oggi',
-                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Rate già pagate prima di oggi',
+                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                                  ),
+                                  if (linkedCount > 0)
+                                    Text(
+                                      'Già registrate nell\'app: $linkedCount',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                             MultiplierStepper(
                               value: clampedInitialPaid,
                               min: 0,
-                              max: _totalInstallments - 1,
+                              max: maxInitialPaid,
                               suffix: '',
                               onChanged: (val) =>
                                   setState(() => _initialPaidInstallments = val),
@@ -429,7 +461,7 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                           categoryId: validCat,
                           dayOfMonth: _dayOfMonth,
                           totalInstallments:
-                              _isInstallment ? _totalInstallments : null,
+                              _isInstallment ? effectiveTotal : null,
                           initialPaidInstallments:
                               _isInstallment ? clampedInitialPaid : 0,
                           reserveAllRemaining: _reserveAllRemaining,

@@ -9,7 +9,7 @@ class RecurringExpense {
   final int dayOfMonth; // 1..31
 
   /// Null = infinite monthly recurring expense.
-  /// >= 2 = finite installment plan ("A Rate / N mesi").
+  /// >= 1 = finite installment plan ("A Rate / N mesi").
   final int? totalInstallments;
 
   /// Installments already paid BEFORE tracking started in BankTracker.
@@ -37,19 +37,19 @@ class RecurringExpense {
     int? totalInstallments,
     int initialPaidInstallments = 0,
     this.reserveAllRemaining = true,
-    this.autoInsert = true,
+    this.autoInsert = false,
     this.enableNotification = true,
     this.notifyDaysBefore = 2,
     this.isActive = true,
     this.notes,
     DateTime? createdAt,
-  })  : totalInstallments = (totalInstallments != null && totalInstallments >= 2)
+  })  : totalInstallments = (totalInstallments != null && totalInstallments >= 1)
             ? totalInstallments
             : null,
         initialPaidInstallments = max(0, initialPaidInstallments),
         createdAt = createdAt ?? DateTime.now();
 
-  bool get isInstallment => totalInstallments != null && totalInstallments! >= 2;
+  bool get isInstallment => totalInstallments != null && totalInstallments! >= 1;
   bool get isInfiniteRecurring => !isInstallment;
 
   /// Total value of the installment plan (single installment * totalInstallments).
@@ -136,7 +136,7 @@ class RecurringExpense {
       initialPaidInstallments:
           (map['initialPaidInstallments'] as num?)?.toInt() ?? 0,
       reserveAllRemaining: (map['reserveAllRemaining'] as int? ?? 1) == 1,
-      autoInsert: (map['autoInsert'] as int? ?? 1) == 1,
+      autoInsert: (map['autoInsert'] as int? ?? 0) == 1,
       enableNotification: (map['enableNotification'] as int? ?? 1) == 1,
       notifyDaysBefore: (map['notifyDaysBefore'] as num?)?.toInt() ?? 2,
       isActive: (map['isActive'] as int? ?? 1) == 1,

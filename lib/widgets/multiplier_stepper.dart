@@ -7,16 +7,27 @@ class MultiplierStepper extends StatelessWidget {
   final int min;
   final int max;
   final String suffix;
+  final String? singularSuffix;
   final ValueChanged<int> onChanged;
 
   const MultiplierStepper({
     super.key,
     required this.value,
-    this.min = 2,
+    this.min = 1,
     this.max = 60,
     this.suffix = 'rate',
+    this.singularSuffix,
     required this.onChanged,
   });
+
+  String get _effectiveSuffix {
+    if (suffix.isEmpty) return '';
+    if (value == 1) {
+      if (singularSuffix != null) return singularSuffix!;
+      if (suffix == 'rate') return 'rata';
+    }
+    return suffix;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +57,7 @@ class MultiplierStepper extends StatelessWidget {
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Text(
-              suffix.isEmpty ? '$value' : '$value $suffix',
+              _effectiveSuffix.isEmpty ? '$value' : '$value $_effectiveSuffix',
               style: MoneyFormatter.tabular(TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w900,

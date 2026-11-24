@@ -393,9 +393,10 @@ class _RecurringScreenState extends State<RecurringScreen> {
                           if (rec.isInstallment)
                             MultiplierStepper(
                               value: rec.totalInstallments!,
-                              min: (paidInst + 1).clamp(2, 60),
+                              min: paidInst > 1 ? paidInst : 1,
                               max: 60,
                               suffix: 'rate',
+                              singularSuffix: 'rata',
                               onChanged: (val) =>
                                   provider.updateRecurringInstallments(rec, val),
                             )
@@ -442,14 +443,28 @@ class _RecurringScreenState extends State<RecurringScreen> {
                     children: [
                       const Icon(Icons.check_circle_rounded, size: 16, color: AppColors.emerald),
                       const SizedBox(width: 8),
-                      Text(
-                        'Completata ($paidInst/${rec.totalInstallments} rate • Totale ${MoneyFormatter.format(rec.totalPlanAmount ?? rec.amount, discreet: discreet)})',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.emerald,
+                      Expanded(
+                        child: Text(
+                          'Completata ($paidInst/${rec.totalInstallments} ${rec.totalInstallments == 1 ? "rata" : "rate"} • Totale ${MoneyFormatter.format(rec.totalPlanAmount ?? rec.amount, discreet: discreet)})',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.emerald,
+                          ),
                         ),
                       ),
+                      if (rec.isInstallment) ...[
+                        const SizedBox(width: 6),
+                        MultiplierStepper(
+                          value: rec.totalInstallments!,
+                          min: paidInst > 1 ? paidInst : 1,
+                          max: 60,
+                          suffix: 'rate',
+                          singularSuffix: 'rata',
+                          onChanged: (val) =>
+                              provider.updateRecurringInstallments(rec, val),
+                        ),
+                      ],
                     ],
                   ),
                 ),

@@ -36,7 +36,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   bool _isInstallment = false;
   int _totalInstallments = 3;
   bool _reserveAllRemaining = true;
-  bool _alreadyPaidThisMonth = true;
+  bool _alreadyPaidThisMonth = false;
 
   // Optional advance reminder for one-off future non-fixed expenses
   bool _enableFutureReminder = true;
@@ -400,33 +400,53 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 ),
                                 if (_isInstallment) ...[
                                   const SizedBox(height: 12),
-                                  Row(
-                                    children: [
-                                      const Expanded(
-                                        child: Text(
-                                          'Numero totale di rate',
-                                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                    Row(
+                                      children: [
+                                        const Expanded(
+                                          child: Text(
+                                            'Numero totale di rate',
+                                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                          ),
                                         ),
-                                      ),
-                                      MultiplierStepper(
-                                        value: _totalInstallments,
-                                        min: 2,
-                                        max: 60,
-                                        suffix: 'rate',
-                                        onChanged: (v) => setState(() => _totalInstallments = v),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    enteredAmount > 0
-                                        ? 'Totale: ${MoneyFormatter.format(totalPlan)} ($_totalInstallments rate da ${MoneyFormatter.format(enteredAmount)}). Al pagamento dell\'ultima rata si chiude da sola.'
-                                        : 'Dura esattamente $_totalInstallments mesi e si chiude da sola al termine.',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: theme.colorScheme.onSurfaceVariant,
+                                        Builder(
+                                          builder: (context) {
+                                            final linkedRec = _isEditing
+                                                ? provider.recurringById(
+                                                    widget.initialTransaction?.recurringExpenseId,
+                                                  )
+                                                : null;
+                                            final paidInst = linkedRec != null
+                                                ? linkedRec.paidCount(
+                                                    provider.linkedInstallmentCounts[linkedRec.id] ?? 0,
+                                                  )
+                                                : 0;
+                                            final minRate = paidInst > 1 ? paidInst : 1;
+                                            final safeValue = _totalInstallments < minRate
+                                                ? minRate
+                                                : _totalInstallments;
+                                            return MultiplierStepper(
+                                              value: safeValue,
+                                              min: minRate,
+                                              max: 60,
+                                              suffix: 'rate',
+                                              singularSuffix: 'rata',
+                                              onChanged: (v) =>
+                                                  setState(() => _totalInstallments = v),
+                                            );
+                                          },
+                                        ),
+                                      ],
                                     ),
-                                  ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      enteredAmount > 0
+                                          ? 'Totale: ${MoneyFormatter.format(totalPlan)} ($_totalInstallments ${_totalInstallments == 1 ? "rata" : "rate"} da ${MoneyFormatter.format(enteredAmount)}). Al pagamento dell\'ultima rata si chiude da sola.'
+                                          : 'Dura esattamente $_totalInstallments ${_totalInstallments == 1 ? "mese" : "mesi"} e si chiude da sola al termine.',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
                                   SwitchListTile(
                                     contentPadding: EdgeInsets.zero,
                                     dense: true,

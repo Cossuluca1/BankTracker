@@ -23,6 +23,7 @@ class HomeScreen extends StatelessWidget {
     final now = DateTime.now();
 
     final reserve = provider.liveRecurringReserve;
+    final futureExpenses = provider.futureExpensesReserve;
     final spendable = provider.spendableBalance;
     final currentBalance = provider.currentMainBalance;
     final monthSummary = provider.selectedMonthSummary;
@@ -192,9 +193,12 @@ class HomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          reserve.futureMultiplierReserve > 0
-                              ? 'Al netto di fisse in attesa (${MoneyFormatter.format(reserve.pendingThisMonth, discreet: discreet)}) e rate future bloccate (${MoneyFormatter.format(reserve.futureMultiplierReserve, discreet: discreet)})'
-                              : 'Al netto delle spese fisse ancora in attesa questo mese (${MoneyFormatter.format(reserve.pendingThisMonth, discreet: discreet)})',
+                          _buildSpendableSubtitle(
+                            pendingThisMonth: reserve.pendingThisMonth,
+                            futureInstallments: reserve.futureMultiplierReserve,
+                            futureExpenses: futureExpenses,
+                            discreet: discreet,
+                          ),
                           style: const TextStyle(color: Colors.white60, fontSize: 11.5),
                         ),
                         const SizedBox(height: 16),
@@ -691,6 +695,31 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
     );
+  }
+
+  String _buildSpendableSubtitle({
+    required double pendingThisMonth,
+    required double futureInstallments,
+    required double futureExpenses,
+    required bool discreet,
+  }) {
+    final parts = <String>[
+      'fisse in attesa (${MoneyFormatter.format(pendingThisMonth, discreet: discreet)})',
+    ];
+    if (futureInstallments > 0) {
+      parts.add(
+        'rate future bloccate (${MoneyFormatter.format(futureInstallments, discreet: discreet)})',
+      );
+    }
+    if (futureExpenses > 0) {
+      parts.add(
+        'spese future ≤40gg (${MoneyFormatter.format(futureExpenses, discreet: discreet)})',
+      );
+    }
+    if (parts.length == 1) {
+      return 'Al netto delle spese fisse ancora in attesa questo mese (${MoneyFormatter.format(pendingThisMonth, discreet: discreet)})';
+    }
+    return 'Al netto di ${parts.join(', ')}';
   }
 }
 
