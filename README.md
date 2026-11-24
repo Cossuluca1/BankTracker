@@ -51,3 +51,14 @@ flutter build apk --flavor autobank --release --target-platform android-arm64
 # Build iOS IPA (su macOS / GitHub Actions workflow "Build iOS IPA (Unsigned)")
 flutter build ios --release --no-codesign
 ```
+
+---
+
+## Installazione gratuita su iPhone (Sideload senza Apple Developer Account)
+
+1. Scarica `BankTracker-ios-unsigned.ipa` dagli **Artifacts** del workflow GitHub Actions **Build iOS IPA (Unsigned)** (estrai lo `.zip`).
+2. Installalo su iPhone usando una di queste app gratuite (col proprio Apple ID gratuito):
+   - **Sideloadly** (Windows / macOS, via cavo USB): trascina `BankTracker-ios-unsigned.ipa`, inserisci il tuo Apple ID e premi **Start**.
+   - **SideStore / AltStore**: importa `BankTracker-ios-unsigned.ipa` direttamente sul telefono (rinnovo automatico della firma ogni 7 giorni via Wi-Fi).
+3. Su iPhone vai in **Impostazioni → Generali → VPN e gestione dispositivi**, tocca il tuo Apple ID e seleziona **Autorizza** (su iOS 16+ attiva anche *Modalità sviluppatore* in *Privacy e sicurezza* se richiesto).
+4. Alla prima apertura accetta i permessi **Notifiche** (per i promemoria) e **Rete locale** (per la Sync Wi-Fi con PC/Android).

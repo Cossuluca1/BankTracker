@@ -2,6 +2,11 @@ name: Build iOS IPA (Unsigned)
 
 on:
   workflow_dispatch:
+    inputs:
+      run_simulator_smoke_test:
+        description: 'Avvia anche l app su Simulatore iPhone e salva screenshot di verifica'
+        type: boolean
+        default: true
   push:
     tags:
       - 'v*'
@@ -48,4 +53,54 @@ jobs:
         with:
           name: BankTracker-ios-unsigned-ipa
           path: build/ios/ipa/BankTracker-ios-unsigned.ipa
+          retention-days: 30
+
+      - name: Smoke test on iPhone Simulator + screenshot
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_simulator_smoke_test }}
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available iPhone -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)['devices']
+          candidates = []
+          for runtime, devs in data.items():
+              if 'iOS' not in runtime:
+                  continue
+              for d in devs:
+                  if d.get('isAvailable') and 'iPhone' in d.get('name', ''):
+                      candidates.append((runtime, d['name'], d['udid']))
+          candidates.sort(reverse=True)
+          if not candidates:
+              sys.exit(1)
+          print(candidates[0][2])
+          ")
+          echo "Using iPhone Simulator UDID: $UDID"
+
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+          flutter build ios --simulator --debug
+          xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
+
+          LAUNCH_OUT=$(xcrun simctl launch "$UDID" com.lucacossu.banktracker)
+          echo "Launched: $LAUNCH_OUT"
+          APP_PID=$(echo "$LAUNCH_OUT" | awk '{print $2}')
+
+          sleep 8
+          if ! ps -p "$APP_PID" >/dev/null 2>&1; then
+            echo "ERROR: BankTracker crashed on iOS Simulator after launch!"
+            exit 1
+          fi
+
+          mkdir -p build/ios/smoke
+          xcrun simctl io "$UDID" screenshot build/ios/smoke/iphone-home.png
+          xcrun simctl terminate "$UDID" com.lucacossu.banktracker || true
+          xcrun simctl shutdown "$UDID" || true
+
+      - name: Upload iPhone Simulator screenshot
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_simulator_smoke_test }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: BankTracker-ios-simulator-screenshot
+          path: build/ios/smoke/iphone-home.png
           retention-days: 30
