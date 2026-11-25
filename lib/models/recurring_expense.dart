@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'account_item.dart';
 
 class RecurringExpense {
   final String id;
@@ -6,6 +7,7 @@ class RecurringExpense {
   final String? merchantPattern;
   final double amount; // Single monthly amount (or single installment amount)
   final String categoryId;
+  final String accountId;
   final int dayOfMonth; // 1..31
 
   /// Null = infinite monthly recurring expense.
@@ -33,6 +35,7 @@ class RecurringExpense {
     this.merchantPattern,
     required this.amount,
     required this.categoryId,
+    this.accountId = AccountItem.defaultAccountId,
     required this.dayOfMonth,
     int? totalInstallments,
     int initialPaidInstallments = 0,
@@ -100,6 +103,7 @@ class RecurringExpense {
       'merchantPattern': merchantPattern,
       'amount': amount,
       'categoryId': categoryId,
+      'accountId': accountId,
       'dayOfMonth': dayOfMonth,
       // Keep legacy 'multiplier' column populated for backwards compatibility with older DB rows
       'multiplier': totalInstallments ?? 1,
@@ -131,6 +135,9 @@ class RecurringExpense {
       merchantPattern: map['merchantPattern'] as String?,
       amount: (map['amount'] as num).toDouble(),
       categoryId: map['categoryId'] as String? ?? 'altro',
+      accountId: (map['accountId'] as String?)?.isNotEmpty == true
+          ? map['accountId'] as String
+          : AccountItem.defaultAccountId,
       dayOfMonth: (map['dayOfMonth'] as num).toInt().clamp(1, 31),
       totalInstallments: parsedTotal,
       initialPaidInstallments:
@@ -153,6 +160,7 @@ class RecurringExpense {
     String? merchantPattern,
     double? amount,
     String? categoryId,
+    String? accountId,
     int? dayOfMonth,
     int? totalInstallments,
     bool clearInstallments = false,
@@ -171,6 +179,7 @@ class RecurringExpense {
       merchantPattern: merchantPattern ?? this.merchantPattern,
       amount: amount ?? this.amount,
       categoryId: categoryId ?? this.categoryId,
+      accountId: accountId ?? this.accountId,
       dayOfMonth: dayOfMonth ?? this.dayOfMonth,
       totalInstallments: clearInstallments
           ? null

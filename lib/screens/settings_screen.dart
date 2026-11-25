@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/bank_source_app.dart';
 import '../models/category_item.dart';
@@ -30,23 +31,106 @@ class SettingsScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
             children: [
-              // 1. MAIN ACCOUNT
-              const _SectionHeader('Conto Principale'),
+              // 1. ACCOUNTS & CARDS
+              const _SectionHeader('Conti & Carte'),
               Card(
                 child: Column(
                   children: [
+                    for (int i = 0; i < provider.accounts.length; i++) ...[
+                      if (i > 0) const Divider(height: 1),
+                      Builder(
+                        builder: (context) {
+                          final acc = provider.accounts[i];
+                          final accBal = provider.balanceForAccount(acc.id);
+                          return ListTile(
+                            leading: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: acc.color.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(acc.icon, color: acc.color, size: 20),
+                            ),
+                            title: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    acc.name,
+                                    style: const TextStyle(fontWeight: FontWeight.w700),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (acc.isDefault) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.emerald.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: const Text(
+                                      'Predefinito',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.emerald,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            subtitle: Text(
+                              'Saldo attuale: ${MoneyFormatter.format(accBal, discreet: provider.discreetMode)}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            trailing: IconButton(
+                              tooltip: 'Imposta saldo',
+                              icon: const Icon(Icons.account_balance_wallet_outlined, size: 20),
+                              onPressed: () => showDialog(
+                                context: context,
+                                builder: (_) => BalanceEditDialog(accountId: acc.id),
+                              ),
+                            ),
+                            onTap: () => showAccountFormDialog(context, initial: acc),
+                          );
+                        },
+                      ),
+                    ],
+                    const Divider(height: 1),
                     ListTile(
-                      leading: const Icon(Icons.account_balance_outlined),
-                      title: Text(provider.accountName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text(
-                        'Saldo attuale: ${MoneyFormatter.format(provider.currentMainBalance, discreet: provider.discreetMode)}',
+                      leading: const Icon(Icons.add_card_rounded, color: AppColors.emerald),
+                      title: const Text(
+                        'Aggiungi conto / carta',
+                        style: TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      trailing: const Icon(Icons.edit_outlined, size: 20),
-                      onTap: () => showDialog(
-                        context: context,
-                        builder: (_) => const BalanceEditDialog(),
+                      subtitle: const Text(
+                        'Gestisci più conti bancari, carte prepagate o contanti',
+                        style: TextStyle(fontSize: 12),
                       ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => showAccountFormDialog(context),
                     ),
+                    if (provider.accounts.length >= 2) ...[
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.swap_horiz_rounded, color: AppColors.info),
+                        title: const Text(
+                          'Giroconto tra conti',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: const Text(
+                          'Sposta fondi da un conto all\'altro senza contarli come spesa',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => showAccountTransferDialog(context),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -772,7 +856,14 @@ class _CategoriesScreen extends StatelessWidget {
                 child: Icon(c.icon, color: c.color, size: 20),
               ),
               title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(c.isIncome ? 'Entrata' : 'Uscita', style: const TextStyle(fontSize: 12)),
+              subtitle: Text(
+                c.isIncome
+                    ? 'Entrata'
+                    : (c.hasMonthlyBudget
+                        ? 'Uscita • Budget variabili: ${MoneyFormatter.format(c.monthlyBudget!)}/mese'
+                        : 'Uscita • Nessun budget'),
+                style: const TextStyle(fontSize: 12),
+              ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -796,6 +887,11 @@ class _CategoriesScreen extends StatelessWidget {
 
   Future<void> _openCategoryDialog(BuildContext context, {CategoryItem? initial}) async {
     final nameCtrl = TextEditingController(text: initial?.name ?? '');
+    final budgetCtrl = TextEditingController(
+      text: initial?.hasMonthlyBudget == true
+          ? initial!.monthlyBudget!.toStringAsFixed(2)
+          : '',
+    );
     String iconKey = initial?.iconKey ?? 'shopping_cart';
     int colorVal = initial?.colorValue ?? IconCatalog.palette.first;
     bool isIncome = initial?.isIncome ?? false;
@@ -821,6 +917,23 @@ class _CategoriesScreen extends StatelessWidget {
                   value: isIncome,
                   onChanged: (v) => setState(() => isIncome = v),
                 ),
+                if (!isIncome) ...[
+                  TextField(
+                    controller: budgetCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'^\d*[\.,]?\d{0,2}')),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'Budget mensile variabili (€, opzionale)',
+                      hintText: 'Es. 200.00',
+                      helperText: 'Conta solo spese variabili (escluse fisse)',
+                      prefixIcon: Icon(Icons.pie_chart_outline_rounded, size: 18),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 const Text('Icona', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 Wrap(
@@ -876,6 +989,9 @@ class _CategoriesScreen extends StatelessWidget {
               onPressed: () async {
                 final name = nameCtrl.text.trim();
                 if (name.isEmpty) return;
+                final parsedBudget = isIncome
+                    ? null
+                    : double.tryParse(budgetCtrl.text.trim().replaceAll(',', '.'));
                 final cat = CategoryItem(
                   id: initial?.id ?? '',
                   name: name,
@@ -884,6 +1000,9 @@ class _CategoriesScreen extends StatelessWidget {
                   isIncome: isIncome,
                   isSystem: initial?.isSystem ?? false,
                   sortOrder: initial?.sortOrder ?? 50,
+                  monthlyBudget: (parsedBudget != null && parsedBudget > 0)
+                      ? parsedBudget
+                      : null,
                 );
                 await context.read<BankTrackerProvider>().saveCategory(
                       cat,

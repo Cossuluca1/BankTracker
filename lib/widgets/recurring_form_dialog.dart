@@ -23,6 +23,7 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
   late TextEditingController _notesCtrl;
 
   late String _categoryId;
+  late String _accountId;
   late int _dayOfMonth;
   late bool _isInstallment;
   late int _totalInstallments;
@@ -36,7 +37,8 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
   void initState() {
     super.initState();
     final item = widget.initial;
-    final cats = context.read<BankTrackerProvider>().expenseCategories;
+    final provider = context.read<BankTrackerProvider>();
+    final cats = provider.expenseCategories;
     _titleCtrl = TextEditingController(text: item?.title ?? '');
     _amountCtrl = TextEditingController(
       text: item != null ? item.amount.toStringAsFixed(2) : '',
@@ -44,6 +46,7 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
     _patternCtrl = TextEditingController(text: item?.merchantPattern ?? '');
     _notesCtrl = TextEditingController(text: item?.notes ?? '');
     _categoryId = item?.categoryId ?? (cats.isNotEmpty ? cats.first.id : 'casa');
+    _accountId = item?.accountId ?? provider.defaultAccount.id;
     _dayOfMonth = item?.dayOfMonth ?? 1;
     _isInstallment = item?.isInstallment ?? false;
     _totalInstallments = item?.totalInstallments ?? 3;
@@ -213,6 +216,35 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                     if (v != null) setState(() => _categoryId = v);
                   },
                 ),
+                if (provider.accounts.length > 1) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: provider.accounts.any((a) => a.id == _accountId)
+                        ? _accountId
+                        : provider.defaultAccount.id,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Conto di addebito',
+                      prefixIcon: Icon(Icons.account_balance_outlined),
+                      isDense: true,
+                    ),
+                    items: provider.accounts.map((a) {
+                      return DropdownMenuItem(
+                        value: a.id,
+                        child: Row(
+                          children: [
+                            Icon(a.icon, size: 18, color: a.color),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(a.name, overflow: TextOverflow.ellipsis)),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (v) {
+                      if (v != null) setState(() => _accountId = v);
+                    },
+                  ),
+                ],
 
                 if (_isInstallment) ...[
                   const SizedBox(height: 14),
@@ -459,6 +491,9 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                               : _patternCtrl.text.trim(),
                           amount: _parsedAmount,
                           categoryId: validCat,
+                          accountId: provider.accounts.any((a) => a.id == _accountId)
+                              ? _accountId
+                              : provider.defaultAccount.id,
                           dayOfMonth: _dayOfMonth,
                           totalInstallments:
                               _isInstallment ? effectiveTotal : null,

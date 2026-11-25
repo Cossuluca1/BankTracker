@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:spese_app/main.dart';
+import 'package:spese_app/models/account_item.dart';
 import 'package:spese_app/models/transaction_item.dart';
 import 'package:spese_app/providers/bank_tracker_provider.dart';
 import 'package:spese_app/services/database_helper.dart';
@@ -202,6 +203,215 @@ void main() {
       expect(expenses.length, 1);
       expect(expenses.first.id, 'rec_legacy');
       expect(expenses.first.autoInsert, isFalse);
+    } finally {
+      await DatabaseHelper.setTestDatabasePath(inMemoryDatabasePath);
+      if (await tmpDir.exists()) {
+        await tmpDir.delete(recursive: true);
+      }
+    }
+  });
+
+  test('Multi-account workflow, Giroconto, deleteAccount reassignment, and monthly variable budgets', () async {
+    await DatabaseHelper.setTestDatabasePath(inMemoryDatabasePath);
+    final provider = BankTrackerProvider(autoInit: false);
+    await provider.reloadAll();
+    await provider.setInitialBalance(1000.0);
+
+    // 1. Add a second account (PostePay) with 250€ initial balance
+    await provider.saveAccount(
+      AccountItem(
+        id: '',
+        name: 'PostePay',
+        iconKey: 'credit_card',
+        colorValue: 0xFF0284C7,
+        initialBalance: 250.0,
+      ),
+      isNew: true,
+    );
+    expect(provider.accounts.length, 2);
+    final mainAcc = provider.defaultAccount;
+    final postepay = provider.accounts.firstWhere((a) => a.name == 'PostePay');
+
+    // 2. Add variable expenses on both accounts + a fixed expense on main
+    final now = DateTime.now();
+    await provider.addTransaction(
+      title: 'Trattoria',
+      amount: 100.0,
+      type: TransactionType.expense,
+      categoryId: 'ristoranti',
+      date: now,
+      accountId: mainAcc.id,
+    );
+    await provider.addTransaction(
+      title: 'Pizzeria',
+      amount: 50.0,
+      type: TransactionType.expense,
+      categoryId: 'ristoranti',
+      date: now,
+      accountId: postepay.id,
+    );
+    await provider.addTransaction(
+      title: 'Mensa Fissa',
+      amount: 400.0,
+      type: TransactionType.expense,
+      categoryId: 'ristoranti',
+      date: now,
+      accountId: mainAcc.id,
+      isFixed: true,
+    );
+
+    // 3. Giroconto 200€ from main -> PostePay
+    await provider.addAccountTransfer(
+      fromAccountId: mainAcc.id,
+      toAccountId: postepay.id,
+      amount: 200.0,
+      date: now,
+    );
+
+    // main: 1000 - 100 - 400 - 200 = 300; postepay: 250 - 50 + 200 = 400; combined = 700
+    expect(provider.balanceForAccount(mainAcc.id), 300.0);
+    expect(provider.balanceForAccount(postepay.id), 400.0);
+    expect(provider.currentMainBalance, 700.0);
+
+    // 4. Home account filter toggles activeHomeBalance
+    provider.setSelectedHomeAccount(postepay.id);
+    expect(provider.activeHomeBalance, 400.0);
+    provider.setSelectedHomeAccount(null);
+    expect(provider.activeHomeBalance, 700.0);
+
+    // 5. Variable budget on Ristoranti = 160€ -> spentVariable = 150€ (400€ fixed ignored!) -> 93.75% warning
+    final restCat = provider.categoryById('ristoranti');
+    await provider.setCategoryMonthlyBudget(restCat, 160.0);
+    expect(provider.currentMonthCategoryBudgets.length, 1);
+    final status = provider.currentMonthCategoryBudgets.first;
+    expect(status.spentVariable, 150.0);
+    expect(status.isWarning, isTrue);
+    expect(status.isExceeded, isFalse);
+    expect(provider.currentMonthBudgetAlerts.length, 1);
+
+    // 6. Deleting PostePay reassigns its 50€ expense to main and removes the self-transfer
+    final deleted = await provider.deleteAccount(postepay.id);
+    expect(deleted, isTrue);
+    expect(provider.accounts.length, 1);
+    expect(
+      provider.allTransactions.where((t) => t.isAccountTransfer),
+      isEmpty,
+    );
+    expect(
+      provider.allTransactions.every((t) => t.accountId == mainAcc.id),
+      isTrue,
+    );
+  });
+
+  test('DB migration v4 -> v5 seeds default account from app_settings and preserves legacy rows', () async {
+    final tmpDir = await Directory.systemTemp.createTemp('banktracker_mig_v5_');
+    final dbPath = '${tmpDir.path}/legacy_v4.db';
+    try {
+      final legacyDb = await openDatabase(
+        dbPath,
+        version: 4,
+        onCreate: (db, version) async {
+          await db.execute('CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+          await db.execute('''
+            CREATE TABLE categories (
+              id TEXT PRIMARY KEY,
+              name TEXT NOT NULL,
+              iconKey TEXT NOT NULL,
+              colorValue INTEGER NOT NULL,
+              isIncome INTEGER NOT NULL DEFAULT 0,
+              isSystem INTEGER NOT NULL DEFAULT 0,
+              sortOrder INTEGER NOT NULL DEFAULT 0
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE recurring_expenses (
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              merchantPattern TEXT,
+              amount REAL NOT NULL,
+              categoryId TEXT NOT NULL,
+              dayOfMonth INTEGER NOT NULL,
+              multiplier INTEGER NOT NULL DEFAULT 1,
+              totalInstallments INTEGER,
+              initialPaidInstallments INTEGER NOT NULL DEFAULT 0,
+              reserveAllRemaining INTEGER NOT NULL DEFAULT 1,
+              autoInsert INTEGER NOT NULL DEFAULT 0,
+              enableNotification INTEGER NOT NULL DEFAULT 1,
+              notifyDaysBefore INTEGER NOT NULL DEFAULT 1,
+              isActive INTEGER NOT NULL DEFAULT 1,
+              notes TEXT,
+              createdAt TEXT NOT NULL
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE transactions (
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              merchantKey TEXT NOT NULL,
+              amount REAL NOT NULL,
+              type TEXT NOT NULL DEFAULT 'expense',
+              categoryId TEXT NOT NULL,
+              date TEXT NOT NULL,
+              recurringExpenseId TEXT,
+              savingsPotId TEXT,
+              isFixed INTEGER NOT NULL DEFAULT 0,
+              source TEXT NOT NULL DEFAULT 'manual',
+              sourceApp TEXT,
+              notes TEXT,
+              externalHash TEXT,
+              remindDaysBefore INTEGER
+            )
+          ''');
+          await db.insert('app_settings', {'key': 'account_name', 'value': 'BPER Luca'});
+          await db.insert('app_settings', {'key': 'initial_balance', 'value': '1234.5'});
+          await db.insert('categories', {
+            'id': 'spesa',
+            'name': 'Spesa',
+            'iconKey': 'shopping_cart',
+            'colorValue': 0xFF10B981,
+            'isIncome': 0,
+            'isSystem': 1,
+            'sortOrder': 1,
+          });
+          await db.insert('recurring_expenses', {
+            'id': 'rec_v4',
+            'title': 'Affitto v4',
+            'amount': 600.0,
+            'categoryId': 'spesa',
+            'dayOfMonth': 5,
+            'createdAt': DateTime(2026, 1, 1).toIso8601String(),
+          });
+          await db.insert('transactions', {
+            'id': 'tx_v4',
+            'title': 'Conad v4',
+            'merchantKey': 'conad v4',
+            'amount': 35.0,
+            'type': 'expense',
+            'categoryId': 'spesa',
+            'date': DateTime(2026, 11, 1).toIso8601String(),
+          });
+        },
+      );
+      await legacyDb.close();
+
+      await DatabaseHelper.setTestDatabasePath(dbPath);
+      final accounts = await DatabaseHelper.instance.getAccounts();
+      expect(accounts.length, 1);
+      expect(accounts.first.id, AccountItem.defaultAccountId);
+      expect(accounts.first.name, 'BPER Luca');
+      expect(accounts.first.initialBalance, 1234.5);
+      expect(accounts.first.isDefault, isTrue);
+
+      final txs = await DatabaseHelper.instance.getAllTransactions();
+      expect(txs.length, 1);
+      expect(txs.first.accountId, AccountItem.defaultAccountId);
+
+      final recs = await DatabaseHelper.instance.getRecurringExpenses();
+      expect(recs.length, 1);
+      expect(recs.first.accountId, AccountItem.defaultAccountId);
+
+      final cats = await DatabaseHelper.instance.getCategories();
+      expect(cats.first.monthlyBudget, isNull);
     } finally {
       await DatabaseHelper.setTestDatabasePath(inMemoryDatabasePath);
       if (await tmpDir.exists()) {

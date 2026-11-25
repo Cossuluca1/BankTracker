@@ -1,8 +1,11 @@
+import 'account_item.dart';
+
 enum TransactionType {
   expense,
   income,
   savingsDeposit,
   savingsWithdrawal,
+  accountTransfer,
 }
 
 enum TransactionSource {
@@ -20,6 +23,8 @@ class TransactionItem {
   final TransactionType type;
   final String categoryId;
   final DateTime date;
+  final String accountId;
+  final String? targetAccountId;
   final String? recurringExpenseId;
   final String? savingsPotId;
   final bool isFixed;
@@ -38,6 +43,8 @@ class TransactionItem {
     required this.type,
     required this.categoryId,
     required this.date,
+    this.accountId = AccountItem.defaultAccountId,
+    this.targetAccountId,
     this.recurringExpenseId,
     this.savingsPotId,
     this.isFixed = false,
@@ -53,8 +60,9 @@ class TransactionItem {
   bool get isSavingsTransfer =>
       type == TransactionType.savingsDeposit ||
       type == TransactionType.savingsWithdrawal;
+  bool get isAccountTransfer => type == TransactionType.accountTransfer;
 
-  /// Impact on the main account balance.
+  /// Impact on the combined liquid accounts balance (transfers between own accounts are net 0).
   double get mainAccountDelta {
     switch (type) {
       case TransactionType.income:
@@ -63,7 +71,20 @@ class TransactionItem {
       case TransactionType.expense:
       case TransactionType.savingsDeposit:
         return -amount;
+      case TransactionType.accountTransfer:
+        return 0.0;
     }
+  }
+
+  /// Impact on a specific account's balance.
+  double deltaForAccount(String targetId) {
+    if (type == TransactionType.accountTransfer) {
+      double delta = 0.0;
+      if (accountId == targetId) delta -= amount;
+      if (targetAccountId == targetId) delta += amount;
+      return delta;
+    }
+    return accountId == targetId ? mainAccountDelta : 0.0;
   }
 
   static String normalizeMerchantKey(String raw) {
@@ -84,6 +105,8 @@ class TransactionItem {
       'type': type.name,
       'categoryId': categoryId,
       'date': date.toIso8601String(),
+      'accountId': accountId,
+      'targetAccountId': targetAccountId,
       'recurringExpenseId': recurringExpenseId,
       'savingsPotId': savingsPotId,
       'isFixed': isFixed ? 1 : 0,
@@ -107,6 +130,10 @@ class TransactionItem {
       ),
       categoryId: map['categoryId'] as String? ?? 'altro',
       date: DateTime.parse(map['date'] as String),
+      accountId: (map['accountId'] as String?)?.isNotEmpty == true
+          ? map['accountId'] as String
+          : AccountItem.defaultAccountId,
+      targetAccountId: map['targetAccountId'] as String?,
       recurringExpenseId: map['recurringExpenseId'] as String?,
       savingsPotId: map['savingsPotId'] as String?,
       isFixed: (map['isFixed'] as int? ?? 0) == 1,
@@ -129,6 +156,8 @@ class TransactionItem {
     TransactionType? type,
     String? categoryId,
     DateTime? date,
+    String? accountId,
+    String? targetAccountId,
     String? recurringExpenseId,
     String? savingsPotId,
     bool? isFixed,
@@ -148,6 +177,8 @@ class TransactionItem {
       type: type ?? this.type,
       categoryId: categoryId ?? this.categoryId,
       date: date ?? this.date,
+      accountId: accountId ?? this.accountId,
+      targetAccountId: targetAccountId ?? this.targetAccountId,
       recurringExpenseId: recurringExpenseId ?? this.recurringExpenseId,
       savingsPotId: savingsPotId ?? this.savingsPotId,
       isFixed: isFixed ?? this.isFixed,

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+import '../models/account_item.dart';
 import '../models/analytics_models.dart';
 import '../models/bank_source_app.dart';
 import '../models/category_item.dart';
@@ -47,6 +48,8 @@ class BankTrackerProvider extends ChangeNotifier {
   int _reminderMinute = 0;
 
   // Data
+  List<AccountItem> _accounts = [];
+  String? _selectedHomeAccountId;
   List<CategoryItem> _categories = List.of(CategoryItem.defaultCategories);
   List<SavingsPot> _savingsPots = [];
   List<RecurringExpense> _recurringExpenses = [];
@@ -77,8 +80,36 @@ class BankTrackerProvider extends ChangeNotifier {
   int get selectedMonthNumber => _selectedMonth.month;
   bool get isLoading => _isLoading;
 
-  String get accountName => _accountName;
-  double get initialBalance => _initialBalance;
+  String get accountName => defaultAccount.name;
+  double get initialBalance => defaultAccount.initialBalance;
+  double get totalInitialBalance => _accounts.isEmpty
+      ? _initialBalance
+      : _accounts.fold(0.0, (sum, a) => sum + a.initialBalance);
+  List<AccountItem> get accounts => _accounts;
+  String? get selectedHomeAccountId => _selectedHomeAccountId;
+  AccountItem get defaultAccount {
+    for (final a in _accounts) {
+      if (a.isDefault) return a;
+    }
+    if (_accounts.isNotEmpty) return _accounts.first;
+    return AccountItem(
+      id: AccountItem.defaultAccountId,
+      name: _accountName,
+      initialBalance: _initialBalance,
+      isDefault: true,
+    );
+  }
+
+  AccountItem? get selectedHomeAccount => _selectedHomeAccountId == null
+      ? null
+      : accountById(_selectedHomeAccountId!);
+
+  AccountItem accountById(String id) {
+    for (final a in _accounts) {
+      if (a.id == id) return a;
+    }
+    return defaultAccount;
+  }
   ThemeMode get themeMode => _themeMode;
   bool get discreetMode => _discreetMode;
   bool get bankSyncEnabled => _bankSyncEnabled;
@@ -122,13 +153,32 @@ class BankTrackerProvider extends ChangeNotifier {
 
   // --- COMPUTED FINANCIAL METRICS ---
 
-  /// Real continuous main account balance up to end of today (actual money on the card,
-  /// without subtracting unpaid fixed expenses, future installments, or future-dated expenses).
-  double get currentMainBalance => FinanceEngine.computeMainBalance(
-        initialBalance: _initialBalance,
+  /// Real continuous balance of a single account up to end of today.
+  double balanceForAccount(String accountId) =>
+      FinanceEngine.computeAccountBalance(
+        account: accountById(accountId),
         allTransactions: _allTransactions,
         upToExclusive: FinanceEngine.endOfTodayExclusive(DateTime.now()),
       );
+
+  /// Real continuous liquid balance across all accounts up to end of today
+  /// (actual money on cards/cash, without subtracting unpaid fixed, future installments, or future expenses).
+  double get currentMainBalance => _accounts.isEmpty
+      ? FinanceEngine.computeMainBalance(
+          initialBalance: _initialBalance,
+          allTransactions: _allTransactions,
+          upToExclusive: FinanceEngine.endOfTodayExclusive(DateTime.now()),
+        )
+      : FinanceEngine.computeAllAccountsBalance(
+          accounts: _accounts,
+          allTransactions: _allTransactions,
+          upToExclusive: FinanceEngine.endOfTodayExclusive(DateTime.now()),
+        );
+
+  /// Actual balance for the currently selected Home scope (all accounts or a single account).
+  double get activeHomeBalance => _selectedHomeAccountId == null
+      ? currentMainBalance
+      : balanceForAccount(_selectedHomeAccountId!);
 
   /// Future-dated expenses within the next 40 days (excluded from Conto Principale,
   /// deducted from Spendable Balance).
@@ -137,6 +187,16 @@ class BankTrackerProvider extends ChangeNotifier {
         allTransactions: _allTransactions,
         now: DateTime.now(),
       );
+
+  double futureExpensesReserveForAccount(String? accountId) =>
+      FinanceEngine.computeFutureExpensesWithinDays(
+        allTransactions: _allTransactions,
+        now: DateTime.now(),
+        accountId: accountId,
+      );
+
+  double get activeHomeFutureExpensesReserve =>
+      futureExpensesReserveForAccount(_selectedHomeAccountId);
 
   /// Paid recurring expense IDs in the CURRENT real calendar month (for live spendable balance).
   Set<String> get paidRecurringIdsCurrentMonth {
@@ -183,6 +243,17 @@ class BankTrackerProvider extends ChangeNotifier {
         linkedCountsByRecurringId: linkedInstallmentCounts,
       );
 
+  RecurringReserveBreakdown recurringReserveForAccount(String? accountId) =>
+      FinanceEngine.computeRecurringReserve(
+        recurringExpenses: _recurringExpenses,
+        paidRecurringIds: paidRecurringIdsCurrentMonth,
+        linkedCountsByRecurringId: linkedInstallmentCounts,
+        accountId: accountId,
+      );
+
+  RecurringReserveBreakdown get activeHomeRecurringReserve =>
+      recurringReserveForAccount(_selectedHomeAccountId);
+
   /// Selected month reserve breakdown.
   RecurringReserveBreakdown get selectedMonthRecurringReserve =>
       FinanceEngine.computeRecurringReserve(
@@ -191,12 +262,24 @@ class BankTrackerProvider extends ChangeNotifier {
         linkedCountsByRecurringId: linkedInstallmentCounts,
       );
 
-  /// Real disposable spendable money right now!
+  /// Real disposable spendable money right now (across all accounts).
   double get spendableBalance => FinanceEngine.computeSpendableBalance(
         currentMainBalance: currentMainBalance,
         recurringReserve: liveRecurringReserve,
         futurePlannedExpenses: futureExpensesReserve,
       );
+
+  double spendableBalanceForAccount(String? accountId) =>
+      FinanceEngine.computeSpendableBalance(
+        currentMainBalance: accountId == null
+            ? currentMainBalance
+            : balanceForAccount(accountId),
+        recurringReserve: recurringReserveForAccount(accountId),
+        futurePlannedExpenses: futureExpensesReserveForAccount(accountId),
+      );
+
+  double get activeHomeSpendableBalance =>
+      spendableBalanceForAccount(_selectedHomeAccountId);
 
   double get totalSavings => FinanceEngine.computeTotalSavings(_savingsPots);
 
@@ -224,10 +307,31 @@ class BankTrackerProvider extends ChangeNotifier {
 
   List<MonthlyCashFlow> get cashFlowHistory => FinanceEngine.computeMonthlyCashFlows(
         allTransactions: _allTransactions,
-        initialBalance: _initialBalance,
+        initialBalance: totalInitialBalance,
         currentTotalSavings: totalSavings,
         monthsCount: _analyticsMonths,
         anchorDate: DateTime.now(),
+      );
+
+  List<CategoryBudgetStatus> get currentMonthCategoryBudgets {
+    final now = DateTime.now();
+    return FinanceEngine.computeCategoryBudgets(
+      allTransactions: _allTransactions,
+      categories: _categories,
+      year: now.year,
+      month: now.month,
+    );
+  }
+
+  List<CategoryBudgetStatus> get currentMonthBudgetAlerts =>
+      currentMonthCategoryBudgets.where((b) => b.needsAlert).toList();
+
+  List<CategoryBudgetStatus> get selectedMonthCategoryBudgets =>
+      FinanceEngine.computeCategoryBudgets(
+        allTransactions: _allTransactions,
+        categories: _categories,
+        year: selectedYear,
+        month: selectedMonthNumber,
       );
 
   List<CategoryStat> get selectedMonthCategoryStats =>
@@ -333,6 +437,16 @@ class BankTrackerProvider extends ChangeNotifier {
       } catch (_) {}
     }
 
+    _accounts = await _db.getAccounts();
+    if (_selectedHomeAccountId != null &&
+        !_accounts.any((a) => a.id == _selectedHomeAccountId)) {
+      _selectedHomeAccountId = null;
+    }
+    if (_accounts.isNotEmpty) {
+      final def = defaultAccount;
+      _accountName = def.name;
+      _initialBalance = def.initialBalance;
+    }
     _categories = await _db.getCategories();
     _savingsPots = await _db.getSavingsPots();
     _recurringExpenses = await _db.getRecurringExpenses();
@@ -393,20 +507,76 @@ class BankTrackerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setSelectedHomeAccount(String? accountId) {
+    _selectedHomeAccountId = accountId;
+    notifyListeners();
+  }
+
+  Future<void> saveAccount(AccountItem account, {bool isNew = false}) async {
+    final toSave = isNew
+        ? account.copyWith(
+            id: 'acc_${_uuid.v4().substring(0, 8)}',
+            sortOrder: _accounts.length,
+          )
+        : account;
+    await _db.upsertAccount(toSave);
+    await reloadAll();
+  }
+
+  Future<void> setDefaultAccount(String accountId) async {
+    final acc = accountById(accountId);
+    await _db.upsertAccount(acc.copyWith(isDefault: true));
+    await reloadAll();
+  }
+
+  Future<void> setAccountCurrentBalance(
+    String accountId,
+    double desiredCurrent,
+  ) async {
+    final acc = accountById(accountId);
+    final newInitial = FinanceEngine.solveInitialBalanceForAccount(
+      accountId: acc.id,
+      desiredCurrentBalance: desiredCurrent,
+      allTransactions: _allTransactions,
+      upToExclusive: FinanceEngine.endOfTodayExclusive(DateTime.now()),
+    );
+    await _db.upsertAccount(acc.copyWith(initialBalance: newInitial));
+    await reloadAll();
+  }
+
+  Future<bool> deleteAccount(String id) async {
+    final deleted = await _db.deleteAccount(id);
+    if (deleted) {
+      if (_selectedHomeAccountId == id) {
+        _selectedHomeAccountId = null;
+      }
+      await reloadAll();
+    }
+    return deleted;
+  }
+
   Future<void> setAccountName(String name) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
     _accountName = trimmed;
     await _db.setSetting('account_name', trimmed);
-    await _db.touchLastModified();
-    notifyListeners();
+    if (_accounts.isNotEmpty) {
+      await _db.upsertAccount(defaultAccount.copyWith(name: trimmed));
+    } else {
+      await _db.touchLastModified();
+    }
+    await reloadAll();
   }
 
   Future<void> setInitialBalance(double value) async {
     _initialBalance = value;
     await _db.setSetting('initial_balance', value.toString());
-    await _db.touchLastModified();
-    notifyListeners();
+    if (_accounts.isNotEmpty) {
+      await _db.upsertAccount(defaultAccount.copyWith(initialBalance: value));
+    } else {
+      await _db.touchLastModified();
+    }
+    await reloadAll();
   }
 
   Future<void> setReminderTime(TimeOfDay time) async {
@@ -438,12 +608,7 @@ class BankTrackerProvider extends ChangeNotifier {
   }
 
   Future<void> setCurrentMainBalance(double desiredCurrent) async {
-    final newInitial = FinanceEngine.solveInitialBalanceForCurrent(
-      desiredCurrentBalance: desiredCurrent,
-      allTransactions: _allTransactions,
-      upToExclusive: FinanceEngine.endOfTodayExclusive(DateTime.now()),
-    );
-    await setInitialBalance(newInitial);
+    await setAccountCurrentBalance(defaultAccount.id, desiredCurrent);
   }
 
   // --- TRANSACTIONS ---
@@ -454,6 +619,8 @@ class BankTrackerProvider extends ChangeNotifier {
     required TransactionType type,
     required String categoryId,
     required DateTime date,
+    String? accountId,
+    String? targetAccountId,
     bool isFixed = false,
     String? recurringExpenseId,
     TransactionSource source = TransactionSource.manual,
@@ -469,6 +636,8 @@ class BankTrackerProvider extends ChangeNotifier {
       type: type,
       categoryId: categoryId,
       date: date,
+      accountId: accountId ?? defaultAccount.id,
+      targetAccountId: targetAccountId,
       isFixed: isFixed,
       recurringExpenseId: recurringExpenseId,
       source: source,
@@ -482,6 +651,30 @@ class BankTrackerProvider extends ChangeNotifier {
     if (recurringExpenseId != null || remindDaysBefore != null) {
       await _syncActiveReminders();
     }
+  }
+
+  /// Transfers money between two own accounts (excluded from expenses/income/budgets).
+  Future<void> addAccountTransfer({
+    required String fromAccountId,
+    required String toAccountId,
+    required double amount,
+    DateTime? date,
+    String? notes,
+  }) async {
+    if (fromAccountId == toAccountId || amount <= 0) return;
+    final fromAcc = accountById(fromAccountId);
+    final toAcc = accountById(toAccountId);
+    await addTransaction(
+      title: 'Giroconto: ${fromAcc.name} → ${toAcc.name}',
+      amount: amount,
+      type: TransactionType.accountTransfer,
+      categoryId: 'altro',
+      date: date ?? DateTime.now(),
+      accountId: fromAcc.id,
+      targetAccountId: toAcc.id,
+      source: TransactionSource.manual,
+      notes: notes,
+    );
   }
 
   Future<void> updateTransaction(TransactionItem item) async {
@@ -530,6 +723,7 @@ class BankTrackerProvider extends ChangeNotifier {
         type: TransactionType.expense,
         categoryId: rec.categoryId,
         date: dueDate,
+        accountId: rec.accountId,
         recurringExpenseId: rec.id,
         isFixed: true,
         source: TransactionSource.autoRecurring,
@@ -577,6 +771,7 @@ class BankTrackerProvider extends ChangeNotifier {
       type: TransactionType.expense,
       categoryId: rec.categoryId,
       date: dueDate,
+      accountId: rec.accountId,
       isFixed: true,
       recurringExpenseId: rec.id,
       source: TransactionSource.manual,
@@ -631,6 +826,7 @@ class BankTrackerProvider extends ChangeNotifier {
     required double amount,
     required String categoryId,
     required DateTime date,
+    String? accountId,
     int? totalInstallments,
     int initialPaidInstallments = 0,
     bool reserveAllRemaining = true,
@@ -638,12 +834,14 @@ class BankTrackerProvider extends ChangeNotifier {
     String? notes,
   }) async {
     final recId = _uuid.v4();
+    final effectiveAccountId = accountId ?? defaultAccount.id;
 
     final rec = RecurringExpense(
       id: recId,
       title: title.trim(),
       amount: amount,
       categoryId: categoryId,
+      accountId: effectiveAccountId,
       dayOfMonth: date.day,
       totalInstallments: totalInstallments,
       initialPaidInstallments: initialPaidInstallments,
@@ -663,6 +861,7 @@ class BankTrackerProvider extends ChangeNotifier {
         type: TransactionType.expense,
         categoryId: categoryId,
         date: date,
+        accountId: effectiveAccountId,
         isFixed: true,
         recurringExpenseId: recId,
         source: TransactionSource.manual,
@@ -701,10 +900,11 @@ class BankTrackerProvider extends ChangeNotifier {
     await reloadAll();
   }
 
-  /// Transfers money from Main Account -> Savings Pot (reduces main balance, adds to pot).
+  /// Transfers money from an Account -> Savings Pot (reduces account balance, adds to pot).
   Future<void> depositToSavingsPot({
     required SavingsPot pot,
     required double amount,
+    String? accountId,
     DateTime? date,
     String? notes,
   }) async {
@@ -715,6 +915,7 @@ class BankTrackerProvider extends ChangeNotifier {
       type: TransactionType.savingsDeposit,
       categoryId: 'risparmi',
       date: date ?? DateTime.now(),
+      accountId: accountId ?? defaultAccount.id,
       savingsPotId: pot.id,
       source: TransactionSource.manual,
       sourceApp: pot.name,
@@ -724,10 +925,11 @@ class BankTrackerProvider extends ChangeNotifier {
     await reloadAll();
   }
 
-  /// Transfers money from Savings Pot -> Main Account (reduces pot, increases main balance).
+  /// Transfers money from Savings Pot -> an Account (reduces pot, increases account balance).
   Future<void> withdrawFromSavingsPot({
     required SavingsPot pot,
     required double amount,
+    String? accountId,
     DateTime? date,
     String? notes,
   }) async {
@@ -738,6 +940,7 @@ class BankTrackerProvider extends ChangeNotifier {
       type: TransactionType.savingsWithdrawal,
       categoryId: 'risparmi',
       date: date ?? DateTime.now(),
+      accountId: accountId ?? defaultAccount.id,
       savingsPotId: pot.id,
       source: TransactionSource.manual,
       sourceApp: pot.name,
@@ -967,6 +1170,7 @@ class BankTrackerProvider extends ChangeNotifier {
     required double amount,
     required String categoryId,
     required bool isExpense,
+    String? accountId,
     bool learnRuleForAutoSave = true,
   }) async {
     final isFixed = item.matchedRecurringId != null;
@@ -976,6 +1180,7 @@ class BankTrackerProvider extends ChangeNotifier {
       type: isExpense ? TransactionType.expense : TransactionType.income,
       categoryId: categoryId,
       date: item.receivedAt,
+      accountId: accountId ?? defaultAccount.id,
       isFixed: isFixed,
       recurringExpenseId: item.matchedRecurringId,
       source: TransactionSource.notification,
@@ -1042,6 +1247,17 @@ class BankTrackerProvider extends ChangeNotifier {
         ? cat.copyWith(id: 'cat_${_uuid.v4().substring(0, 8)}', isSystem: false)
         : cat;
     await _db.upsertCategory(toSave);
+    await reloadAll();
+  }
+
+  Future<void> setCategoryMonthlyBudget(
+    CategoryItem cat,
+    double? monthlyBudget,
+  ) async {
+    final updated = (monthlyBudget == null || monthlyBudget <= 0)
+        ? cat.copyWith(clearBudget: true)
+        : cat.copyWith(monthlyBudget: monthlyBudget);
+    await _db.upsertCategory(updated);
     await reloadAll();
   }
 

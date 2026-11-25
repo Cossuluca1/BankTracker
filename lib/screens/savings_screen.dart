@@ -73,7 +73,9 @@ class SavingsScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            provider.accountName,
+                            provider.accounts.length > 1
+                                ? 'Tutti i conti'
+                                : provider.accountName,
                             style: const TextStyle(color: Colors.white60, fontSize: 11),
                           ),
                           Text(
@@ -288,71 +290,105 @@ class SavingsScreen extends StatelessWidget {
     final amountCtrl = TextEditingController();
     final notesCtrl = TextEditingController();
     final provider = context.read<BankTrackerProvider>();
+    String selectedAccountId = provider.defaultAccount.id;
 
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isDeposit ? 'Versa in ${pot.name}' : 'Preleva da ${pot.name}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              isDeposit
-                  ? 'I soldi verranno spostati da ${provider.accountName} a ${pot.name}.'
-                  : 'I soldi verranno riportati da ${pot.name} su ${provider.accountName}.',
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: amountCtrl,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) {
+          final acc = provider.accountById(selectedAccountId);
+          return AlertDialog(
+            title: Text(isDeposit ? 'Versa in ${pot.name}' : 'Preleva da ${pot.name}'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isDeposit
+                      ? 'I soldi verranno spostati da ${acc.name} a ${pot.name}.'
+                      : 'I soldi verranno riportati da ${pot.name} su ${acc.name}.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (provider.accounts.length > 1) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedAccountId,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: isDeposit ? 'Da conto' : 'Su conto',
+                      isDense: true,
+                    ),
+                    items: provider.accounts.map((a) {
+                      return DropdownMenuItem(
+                        value: a.id,
+                        child: Row(
+                          children: [
+                            Icon(a.icon, size: 17, color: a.color),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(a.name, overflow: TextOverflow.ellipsis)),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (v) {
+                      if (v != null) setState(() => selectedAccountId = v);
+                    },
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextField(
+                  controller: amountCtrl,
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),
+                  ],
+                  decoration: const InputDecoration(
+                    labelText: 'Importo (€)',
+                    prefixIcon: Icon(Icons.euro_rounded),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: notesCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Note (opzionale)',
+                    isDense: true,
+                  ),
+                ),
               ],
-              decoration: const InputDecoration(
-                labelText: 'Importo (€)',
-                prefixIcon: Icon(Icons.euro_rounded),
-              ),
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: notesCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Note (opzionale)',
-                isDense: true,
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Annulla')),
+              FilledButton(
+                onPressed: () async {
+                  final amt = double.tryParse(amountCtrl.text.replaceAll(',', '.'));
+                  if (amt == null || amt <= 0) return;
+                  if (isDeposit) {
+                    await provider.depositToSavingsPot(
+                      pot: pot,
+                      amount: amt,
+                      accountId: selectedAccountId,
+                      notes: notesCtrl.text,
+                    );
+                  } else {
+                    await provider.withdrawFromSavingsPot(
+                      pot: pot,
+                      amount: amt,
+                      accountId: selectedAccountId,
+                      notes: notesCtrl.text,
+                    );
+                  }
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                },
+                child: Text(isDeposit ? 'Versa' : 'Preleva'),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Annulla')),
-          FilledButton(
-            onPressed: () async {
-              final amt = double.tryParse(amountCtrl.text.replaceAll(',', '.'));
-              if (amt == null || amt <= 0) return;
-              if (isDeposit) {
-                await provider.depositToSavingsPot(
-                  pot: pot,
-                  amount: amt,
-                  notes: notesCtrl.text,
-                );
-              } else {
-                await provider.withdrawFromSavingsPot(
-                  pot: pot,
-                  amount: amt,
-                  notes: notesCtrl.text,
-                );
-              }
-              if (ctx.mounted) Navigator.of(ctx).pop();
-            },
-            child: Text(isDeposit ? 'Versa' : 'Preleva'),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }

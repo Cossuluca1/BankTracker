@@ -302,7 +302,9 @@ class _RecurringScreenState extends State<RecurringScreen> {
                           ),
                         ),
                         Text(
-                          '${cat.name} • Giorno ${rec.dayOfMonth}',
+                          provider.accounts.length > 1
+                              ? '${cat.name} • ${provider.accountById(rec.accountId).name} • Giorno ${rec.dayOfMonth}'
+                              : '${cat.name} • Giorno ${rec.dayOfMonth}',
                           style: TextStyle(
                             fontSize: 12,
                             color: theme.colorScheme.onSurfaceVariant,

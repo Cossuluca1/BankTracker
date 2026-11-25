@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path/path.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../models/account_item.dart';
 import '../models/category_item.dart';
 import '../models/merchant_rule.dart';
 import '../models/pending_notification_item.dart';
@@ -48,7 +49,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       fullPath,
-      version: 4,
+      version: 5,
       onCreate: _createDB,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 3) {
@@ -59,9 +60,14 @@ class DatabaseHelper {
           // so Conto Principale only reflects confirmed/charged card movements.
           await db.execute('UPDATE recurring_expenses SET autoInsert = 0');
         }
+        if (oldVersion < 5) {
+          await _ensureLatestColumns(db);
+          await _ensureDefaultAccountSeeded(db);
+        }
       },
       onOpen: (db) async {
         await _ensureLatestColumns(db);
+        await _ensureDefaultAccountSeeded(db);
       },
     );
   }
@@ -73,10 +79,63 @@ class DatabaseHelper {
       } catch (_) {}
     }
 
+    await safeAlter('''
+      CREATE TABLE IF NOT EXISTS accounts (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        iconKey TEXT NOT NULL DEFAULT 'account_balance',
+        colorValue INTEGER NOT NULL DEFAULT 4278556265,
+        initialBalance REAL NOT NULL DEFAULT 0.0,
+        isDefault INTEGER NOT NULL DEFAULT 0,
+        sortOrder INTEGER NOT NULL DEFAULT 0,
+        createdAt TEXT NOT NULL
+      )
+    ''');
+    await safeAlter('ALTER TABLE categories ADD COLUMN monthlyBudget REAL');
     await safeAlter('ALTER TABLE recurring_expenses ADD COLUMN totalInstallments INTEGER');
     await safeAlter('ALTER TABLE recurring_expenses ADD COLUMN initialPaidInstallments INTEGER NOT NULL DEFAULT 0');
     await safeAlter('ALTER TABLE recurring_expenses ADD COLUMN reserveAllRemaining INTEGER NOT NULL DEFAULT 1');
+    await safeAlter("ALTER TABLE recurring_expenses ADD COLUMN accountId TEXT NOT NULL DEFAULT 'main'");
     await safeAlter('ALTER TABLE transactions ADD COLUMN remindDaysBefore INTEGER');
+    await safeAlter("ALTER TABLE transactions ADD COLUMN accountId TEXT NOT NULL DEFAULT 'main'");
+    await safeAlter('ALTER TABLE transactions ADD COLUMN targetAccountId TEXT');
+  }
+
+  Future<void> _ensureDefaultAccountSeeded(Database db) async {
+    try {
+      final countRes = await db.rawQuery('SELECT COUNT(*) as c FROM accounts');
+      final count = (countRes.first['c'] as num?)?.toInt() ?? 0;
+      if (count > 0) return;
+
+      final settingsRows = await db.query(
+        'app_settings',
+        where: 'key IN (?, ?)',
+        whereArgs: ['account_name', 'initial_balance'],
+      );
+      String name = 'Conto Principale';
+      double initialBal = 0.0;
+      for (final row in settingsRows) {
+        if (row['key'] == 'account_name' && (row['value'] as String).trim().isNotEmpty) {
+          name = (row['value'] as String).trim();
+        } else if (row['key'] == 'initial_balance') {
+          initialBal = double.tryParse(row['value'] as String) ?? 0.0;
+        }
+      }
+
+      await db.insert(
+        'accounts',
+        AccountItem(
+          id: AccountItem.defaultAccountId,
+          name: name,
+          iconKey: 'account_balance',
+          colorValue: 0xFF059669,
+          initialBalance: initialBal,
+          isDefault: true,
+          sortOrder: 0,
+        ).toMap(),
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    } catch (_) {}
   }
 
   Future<void> _createDB(Database db, int version) async {
@@ -88,6 +147,19 @@ class DatabaseHelper {
     ''');
 
     await db.execute('''
+      CREATE TABLE accounts (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        iconKey TEXT NOT NULL DEFAULT 'account_balance',
+        colorValue INTEGER NOT NULL DEFAULT 4278556265,
+        initialBalance REAL NOT NULL DEFAULT 0.0,
+        isDefault INTEGER NOT NULL DEFAULT 0,
+        sortOrder INTEGER NOT NULL DEFAULT 0,
+        createdAt TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
       CREATE TABLE categories (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
@@ -95,7 +167,8 @@ class DatabaseHelper {
         colorValue INTEGER NOT NULL,
         isIncome INTEGER NOT NULL DEFAULT 0,
         isSystem INTEGER NOT NULL DEFAULT 0,
-        sortOrder INTEGER NOT NULL DEFAULT 0
+        sortOrder INTEGER NOT NULL DEFAULT 0,
+        monthlyBudget REAL
       )
     ''');
 
@@ -119,6 +192,7 @@ class DatabaseHelper {
         merchantPattern TEXT,
         amount REAL NOT NULL,
         categoryId TEXT NOT NULL,
+        accountId TEXT NOT NULL DEFAULT 'main',
         dayOfMonth INTEGER NOT NULL,
         multiplier INTEGER NOT NULL DEFAULT 1,
         totalInstallments INTEGER,
@@ -142,6 +216,8 @@ class DatabaseHelper {
         type TEXT NOT NULL DEFAULT 'expense',
         categoryId TEXT NOT NULL,
         date TEXT NOT NULL,
+        accountId TEXT NOT NULL DEFAULT 'main',
+        targetAccountId TEXT,
         recurringExpenseId TEXT,
         savingsPotId TEXT,
         isFixed INTEGER NOT NULL DEFAULT 0,
@@ -225,6 +301,116 @@ class DatabaseHelper {
       conflictAlgorithm: ConflictAlgorithm.ignore,
     );
     await batch.commit(noResult: true);
+    await _ensureDefaultAccountSeeded(db);
+  }
+
+  // --- ACCOUNTS ---
+
+  Future<List<AccountItem>> getAccounts() async {
+    final db = await database;
+    var maps = await db.query(
+      'accounts',
+      orderBy: 'isDefault DESC, sortOrder ASC, createdAt ASC',
+    );
+    if (maps.isEmpty) {
+      await _ensureDefaultAccountSeeded(db);
+      maps = await db.query(
+        'accounts',
+        orderBy: 'isDefault DESC, sortOrder ASC, createdAt ASC',
+      );
+    }
+    return maps.map(AccountItem.fromMap).toList();
+  }
+
+  Future<void> upsertAccount(AccountItem account) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      if (account.isDefault) {
+        await txn.update('accounts', {'isDefault': 0});
+      }
+      await txn.insert(
+        'accounts',
+        account.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      if (account.isDefault) {
+        await txn.insert(
+          'app_settings',
+          {'key': 'account_name', 'value': account.name},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        await txn.insert(
+          'app_settings',
+          {'key': 'initial_balance', 'value': account.initialBalance.toString()},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await txn.insert(
+        'app_settings',
+        {'key': 'last_modified_at', 'value': DateTime.now().toIso8601String()},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
+  }
+
+  Future<bool> deleteAccount(String id) async {
+    final db = await database;
+    bool deleted = false;
+    await db.transaction((txn) async {
+      final all = (await txn.query(
+        'accounts',
+        orderBy: 'isDefault DESC, sortOrder ASC, createdAt ASC',
+      ))
+          .map(AccountItem.fromMap)
+          .toList();
+      if (all.length <= 1) return;
+
+      final remaining = all.where((a) => a.id != id).toList();
+      if (remaining.length == all.length) return;
+
+      final fallback = remaining.firstWhere(
+        (a) => a.isDefault,
+        orElse: () => remaining.first,
+      );
+      if (!fallback.isDefault) {
+        await txn.update(
+          'accounts',
+          {'isDefault': 1},
+          where: 'id = ?',
+          whereArgs: [fallback.id],
+        );
+      }
+
+      // Remove transfers between deleted account and fallback (they would become self-transfers)
+      await txn.delete(
+        'transactions',
+        where:
+            "type = 'accountTransfer' AND ((accountId = ? AND targetAccountId = ?) OR (accountId = ? AND targetAccountId = ?))",
+        whereArgs: [id, fallback.id, fallback.id, id],
+      );
+      await txn.update(
+        'transactions',
+        {'accountId': fallback.id},
+        where: 'accountId = ?',
+        whereArgs: [id],
+      );
+      await txn.update(
+        'transactions',
+        {'targetAccountId': fallback.id},
+        where: 'targetAccountId = ?',
+        whereArgs: [id],
+      );
+      await txn.update(
+        'recurring_expenses',
+        {'accountId': fallback.id},
+        where: 'accountId = ?',
+        whereArgs: [id],
+      );
+      await txn.delete('accounts', where: 'id = ?', whereArgs: [id]);
+      await _recordTombstone(txn, 'accounts', id);
+      deleted = true;
+    });
+    return deleted;
   }
 
   // --- SETTINGS ---
@@ -730,6 +916,25 @@ class DatabaseHelper {
         }
       }
 
+      // 1b. Merge accounts
+      final localAccIds = (await txn.query('accounts', columns: ['id']))
+          .map((r) => r['id'] as String)
+          .toSet();
+      if (incoming['accounts'] is List) {
+        for (final row in incoming['accounts'] as List) {
+          if (row is! Map<String, dynamic>) continue;
+          final id = row['id']?.toString();
+          if (id == null || isTombstoned('accounts', id)) continue;
+          if (!localAccIds.contains(id) || incomingIsNewer) {
+            await txn.insert(
+              'accounts',
+              row,
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+        }
+      }
+
       // 2. Merge categories
       final localCatIds = (await txn.query('categories', columns: ['id']))
           .map((r) => r['id'] as String)
@@ -858,7 +1063,13 @@ class DatabaseHelper {
           'savings_pots',
           'categories',
           'merchant_rules',
+          'accounts',
         }.contains(table)) {
+          if (table == 'accounts') {
+            final remainingCount =
+                ((await txn.rawQuery('SELECT COUNT(*) as c FROM accounts')).first['c'] as num?)?.toInt() ?? 0;
+            if (remainingCount <= 1) continue;
+          }
           await txn.delete(table, where: 'id = ?', whereArgs: [id]);
         }
       }
@@ -894,6 +1105,7 @@ class DatabaseHelper {
       'schemaVersion': 1,
       'exportedAt': DateTime.now().toIso8601String(),
       'app_settings': await db.query('app_settings'),
+      'accounts': await db.query('accounts'),
       'categories': await db.query('categories'),
       'savings_pots': await db.query('savings_pots'),
       'recurring_expenses': await db.query('recurring_expenses'),
@@ -911,6 +1123,7 @@ class DatabaseHelper {
     final db = await database;
     await db.transaction((txn) async {
       await txn.delete('app_settings');
+      await txn.delete('accounts');
       await txn.delete('categories');
       await txn.delete('savings_pots');
       await txn.delete('recurring_expenses');
@@ -932,6 +1145,7 @@ class DatabaseHelper {
       }
 
       await insertList('app_settings', data['app_settings']);
+      await insertList('accounts', data['accounts']);
       await insertList('categories', data['categories']);
       await insertList('savings_pots', data['savings_pots']);
       await insertList('recurring_expenses', data['recurring_expenses']);
@@ -944,6 +1158,7 @@ class DatabaseHelper {
     if (cats.isEmpty) {
       await _seedDefaults(db);
     }
+    await _ensureDefaultAccountSeeded(db);
   }
 
   Future<void> resetAllData() async {
@@ -955,6 +1170,7 @@ class DatabaseHelper {
       await txn.delete('pending_notifications');
       await txn.delete('merchant_rules');
       await txn.delete('categories');
+      await txn.delete('accounts');
       await txn.delete('app_settings');
     });
     await _seedDefaults(db);

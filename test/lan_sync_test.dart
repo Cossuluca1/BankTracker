@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spese_app/models/account_item.dart';
 import 'package:spese_app/models/recurring_expense.dart';
 import 'package:spese_app/models/transaction_item.dart';
 import 'package:spese_app/services/database_helper.dart';
@@ -52,6 +53,13 @@ void main() {
         {'key': 'account_name', 'value': 'Conto Principale'},
         {'key': 'initial_balance', 'value': '1500.0'},
       ],
+      'accounts': [
+        AccountItem(
+          id: 'acc_client',
+          name: 'Revolut Client',
+          initialBalance: 300.0,
+        ).toMap(),
+      ],
       'categories': <Map<String, dynamic>>[],
       'savings_pots': <Map<String, dynamic>>[],
       'recurring_expenses': <Map<String, dynamic>>[],
@@ -93,17 +101,23 @@ void main() {
     );
     expect(okRes.success, isTrue);
 
-    // Host DB now has BOTH tx_host AND tx_client
+    // Host DB now has BOTH tx_host AND tx_client, plus synced acc_client
     final hostTxs = await db.getAllTransactions();
     expect(hostTxs.map((t) => t.id).toSet(), {'tx_host', 'tx_client'});
+    final hostAccounts = await db.getAccounts();
+    expect(hostAccounts.any((a) => a.id == 'acc_client'), isTrue);
 
-    // Client received merged snapshot containing BOTH tx_host AND tx_client AND rec_host
+    // Client received merged snapshot containing BOTH tx_host AND tx_client AND rec_host AND accounts
     expect(receivedMergedOnClient, isNotNull);
     final clientReceivedTxIds = (receivedMergedOnClient!['transactions'] as List)
         .map((m) => (m as Map)['id'])
         .toSet();
     expect(clientReceivedTxIds, {'tx_host', 'tx_client'});
     expect((receivedMergedOnClient!['recurring_expenses'] as List).length, 1);
+    final clientReceivedAccIds = (receivedMergedOnClient!['accounts'] as List)
+        .map((m) => (m as Map)['id'])
+        .toSet();
+    expect(clientReceivedAccIds.contains('acc_client'), isTrue);
 
     // 3. Test deletion tombstone propagation
     await db.deleteTransaction('tx_client');

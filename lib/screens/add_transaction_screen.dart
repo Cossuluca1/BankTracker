@@ -22,13 +22,17 @@ class AddTransactionScreen extends StatefulWidget {
   State<AddTransactionScreen> createState() => _AddTransactionScreenState();
 }
 
+enum _EntryMode { expense, income, transfer }
+
 class _AddTransactionScreenState extends State<AddTransactionScreen> {
   final _formKey = GlobalKey<FormState>();
-  late bool _isExpense;
+  late _EntryMode _mode;
   late TextEditingController _amountCtrl;
   late TextEditingController _titleCtrl;
   late TextEditingController _notesCtrl;
   late String _categoryId;
+  late String _accountId;
+  String? _targetAccountId;
   late DateTime _selectedDate;
   late bool _isFixed;
 
@@ -43,6 +47,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   int _futureRemindDays = 2;
 
   bool get _isEditing => widget.initialTransaction != null;
+  bool get _isExpense => _mode == _EntryMode.expense;
+  bool get _isTransfer => _mode == _EntryMode.transfer;
 
   bool get _isFutureDate {
     final now = DateTime.now();
@@ -54,34 +60,38 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   @override
   void initState() {
     super.initState();
+    final provider = context.read<BankTrackerProvider>();
     final tx = widget.initialTransaction;
     if (tx != null) {
-      _isExpense = tx.isExpense;
+      _mode = tx.isExpense ? _EntryMode.expense : _EntryMode.income;
       _amountCtrl = TextEditingController(text: tx.amount.toStringAsFixed(2));
       _titleCtrl = TextEditingController(text: tx.title);
       _notesCtrl = TextEditingController(text: tx.notes ?? '');
       _categoryId = tx.categoryId;
+      _accountId = tx.accountId;
       _selectedDate = tx.date;
       _isFixed = tx.isFixed;
       _enableFutureReminder = tx.remindDaysBefore != null;
       _futureRemindDays = tx.remindDaysBefore ?? 2;
-      final linkedRec =
-          context.read<BankTrackerProvider>().recurringById(tx.recurringExpenseId);
+      final linkedRec = provider.recurringById(tx.recurringExpenseId);
       if (linkedRec != null) {
         _isInstallment = linkedRec.isInstallment;
         _totalInstallments = linkedRec.totalInstallments ?? 3;
         _reserveAllRemaining = linkedRec.reserveAllRemaining;
       }
     } else {
-      _isExpense = widget.initialIsExpense;
+      _mode = widget.initialIsExpense ? _EntryMode.expense : _EntryMode.income;
       _amountCtrl = TextEditingController();
       _titleCtrl = TextEditingController();
       _notesCtrl = TextEditingController();
       _categoryId = _isExpense ? 'spesa' : 'stipendio';
+      _accountId = provider.selectedHomeAccountId ?? provider.defaultAccount.id;
       _selectedDate = DateTime.now();
       _isFixed = false;
       _enableFutureReminder = true;
     }
+    final others = provider.accounts.where((a) => a.id != _accountId).toList();
+    _targetAccountId = others.isNotEmpty ? others.first.id : null;
   }
 
   @override
@@ -96,6 +106,22 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final accounts = provider.accounts;
+    final canTransfer = !_isEditing && accounts.length >= 2;
+    if (_isTransfer && !canTransfer) {
+      _mode = _EntryMode.expense;
+    }
+
+    final validAccountId = accounts.any((a) => a.id == _accountId)
+        ? _accountId
+        : provider.defaultAccount.id;
+    final targetCandidates = accounts.where((a) => a.id != validAccountId).toList();
+    final String? validTargetAccountId = targetCandidates.isEmpty
+        ? null
+        : (targetCandidates.any((a) => a.id == _targetAccountId)
+            ? _targetAccountId
+            : targetCandidates.first.id);
+
     final categories = _isExpense ? provider.expenseCategories : provider.incomeCategories;
     final validCat = categories.any((c) => c.id == _categoryId)
         ? _categoryId
@@ -104,9 +130,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _isEditing
-              ? (_isExpense ? 'Modifica Spesa' : 'Modifica Entrata')
-              : (_isExpense ? 'Nuova Spesa' : 'Nuova Entrata'),
+          _isTransfer
+              ? 'Giroconto tra Conti'
+              : (_isEditing
+                  ? (_isExpense ? 'Modifica Spesa' : 'Modifica Entrata')
+                  : (_isExpense ? 'Nuova Spesa' : 'Nuova Entrata')),
         ),
         actions: [
           if (_isEditing)
@@ -126,24 +154,32 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(
-                        value: true,
+                  SegmentedButton<_EntryMode>(
+                    segments: [
+                      const ButtonSegment(
+                        value: _EntryMode.expense,
                         label: Text('Uscita'),
                         icon: Icon(Icons.arrow_upward_rounded, color: AppColors.expense),
                       ),
-                      ButtonSegment(
-                        value: false,
+                      const ButtonSegment(
+                        value: _EntryMode.income,
                         label: Text('Entrata'),
                         icon: Icon(Icons.arrow_downward_rounded, color: AppColors.income),
                       ),
+                      if (canTransfer)
+                        const ButtonSegment(
+                          value: _EntryMode.transfer,
+                          label: Text('Giroconto'),
+                          icon: Icon(Icons.swap_horiz_rounded, color: AppColors.info),
+                        ),
                     ],
-                    selected: {_isExpense},
+                    selected: {_mode},
                     onSelectionChanged: (sel) {
                       setState(() {
-                        _isExpense = sel.first;
-                        _categoryId = _isExpense ? 'spesa' : 'stipendio';
+                        _mode = sel.first;
+                        if (!_isTransfer) {
+                          _categoryId = _isExpense ? 'spesa' : 'stipendio';
+                        }
                       });
                     },
                   ),
@@ -158,7 +194,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     style: MoneyFormatter.tabular(
                       theme.textTheme.displaySmall?.copyWith(
                         fontWeight: FontWeight.w900,
-                        color: _isExpense ? AppColors.expense : AppColors.income,
+                        color: _isTransfer
+                            ? AppColors.info
+                            : (_isExpense ? AppColors.expense : AppColors.income),
                       ),
                     ),
                     decoration: InputDecoration(
@@ -178,52 +216,147 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     },
                   ),
                   const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _titleCtrl,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      labelText: 'Titolo / Esercente *',
-                      hintText: _isExpense
-                          ? 'Es. Conad, Affitto, PayPal 3 rate'
-                          : 'Es. Stipendio, Rimborso',
-                      prefixIcon: const Icon(Icons.storefront_outlined),
+                  if (_isTransfer) ...[
+                    DropdownButtonFormField<String>(
+                      initialValue: validAccountId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Da conto',
+                        prefixIcon: Icon(Icons.outbox_rounded),
+                      ),
+                      items: accounts
+                          .map((a) => DropdownMenuItem(
+                                value: a.id,
+                                child: Text(
+                                  '${a.name} (${MoneyFormatter.format(provider.balanceForAccount(a.id), discreet: provider.discreetMode)})',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setState(() {
+                            _accountId = v;
+                            if (_targetAccountId == v) {
+                              final other = accounts.firstWhere((a) => a.id != v);
+                              _targetAccountId = other.id;
+                            }
+                          });
+                        }
+                      },
                     ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Inserisci un titolo'
-                        : null,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Categoria',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
+                    const SizedBox(height: 14),
+                    DropdownButtonFormField<String>(
+                      initialValue: validTargetAccountId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'A conto',
+                        prefixIcon: Icon(Icons.move_to_inbox_rounded),
+                      ),
+                      items: targetCandidates
+                          .map((a) => DropdownMenuItem(
+                                value: a.id,
+                                child: Text(
+                                  '${a.name} (${MoneyFormatter.format(provider.balanceForAccount(a.id), discreet: provider.discreetMode)})',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setState(() => _targetAccountId = v);
+                        }
+                      },
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: categories.map((cat) {
-                      final selected = cat.id == validCat;
-                      return ChoiceChip(
-                        avatar: Icon(
-                          cat.icon,
-                          size: 16,
-                          color: selected ? Colors.white : cat.color,
+                    const SizedBox(height: 8),
+                    Text(
+                      'Il giroconto sposta fondi tra i tuoi conti senza alterare spese, entrate o budget.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ] else ...[
+                    TextFormField(
+                      controller: _titleCtrl,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(
+                        labelText: 'Titolo / Esercente *',
+                        hintText: _isExpense
+                            ? 'Es. Conad, Affitto, PayPal 3 rate'
+                            : 'Es. Stipendio, Rimborso',
+                        prefixIcon: const Icon(Icons.storefront_outlined),
+                      ),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Inserisci un titolo'
+                          : null,
+                    ),
+                    if (accounts.length > 1) ...[
+                      const SizedBox(height: 14),
+                      DropdownButtonFormField<String>(
+                        initialValue: validAccountId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Conto / Carta',
+                          prefixIcon: Icon(Icons.account_balance_wallet_outlined),
                         ),
-                        label: Text(cat.name),
-                        selected: selected,
-                        selectedColor: cat.color,
-                        labelStyle: TextStyle(
-                          color: selected ? Colors.white : null,
-                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                          fontSize: 12.5,
-                        ),
-                        onSelected: (_) => setState(() => _categoryId = cat.id),
-                      );
-                    }).toList(),
-                  ),
+                        items: accounts
+                            .map((a) => DropdownMenuItem(
+                                  value: a.id,
+                                  child: Row(
+                                    children: [
+                                      Icon(a.icon, size: 17, color: a.color),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          a.name,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) {
+                            setState(() => _accountId = v);
+                          }
+                        },
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    Text(
+                      'Categoria',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: categories.map((cat) {
+                        final selected = cat.id == validCat;
+                        return ChoiceChip(
+                          avatar: Icon(
+                            cat.icon,
+                            size: 16,
+                            color: selected ? Colors.white : cat.color,
+                          ),
+                          label: Text(cat.name),
+                          selected: selected,
+                          selectedColor: cat.color,
+                          labelStyle: TextStyle(
+                            color: selected ? Colors.white : null,
+                            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                            fontSize: 12.5,
+                          ),
+                          onSelected: (_) => setState(() => _categoryId = cat.id),
+                        );
+                      }).toList(),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   InkWell(
                     borderRadius: BorderRadius.circular(14),
@@ -518,14 +651,20 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    icon: const Icon(Icons.check_rounded),
+                    icon: Icon(_isTransfer ? Icons.swap_horiz_rounded : Icons.check_rounded),
                     label: Text(
-                      _isEditing
-                          ? 'Salva Modifiche'
-                          : (_isExpense ? 'Salva Spesa' : 'Salva Entrata'),
+                      _isTransfer
+                          ? 'Conferma Giroconto'
+                          : (_isEditing
+                              ? 'Salva Modifiche'
+                              : (_isExpense ? 'Salva Spesa' : 'Salva Entrata')),
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                     ),
-                    onPressed: () => _save(validCat),
+                    onPressed: () => _save(
+                      validCat,
+                      validAccountId,
+                      validTargetAccountId,
+                    ),
                   ),
                 ],
               ),
@@ -536,12 +675,30 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     );
   }
 
-  Future<void> _save(String categoryId) async {
+  Future<void> _save(
+    String categoryId,
+    String accountId,
+    String? targetAccountId,
+  ) async {
     if (!_formKey.currentState!.validate()) return;
     final provider = context.read<BankTrackerProvider>();
     final amount = double.parse(_amountCtrl.text.replaceAll(',', '.'));
-    final title = _titleCtrl.text.trim();
     final notes = _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim();
+
+    if (_isTransfer) {
+      if (targetAccountId == null || targetAccountId == accountId) return;
+      await provider.addAccountTransfer(
+        fromAccountId: accountId,
+        toAccountId: targetAccountId,
+        amount: amount,
+        date: _selectedDate,
+        notes: notes,
+      );
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+
+    final title = _titleCtrl.text.trim();
 
     final int? oneOffRemindDays =
         (_isExpense && !_isFixed && _isFutureDate && _enableFutureReminder)
@@ -557,6 +714,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           type: _isExpense ? TransactionType.expense : TransactionType.income,
           categoryId: categoryId,
           date: _selectedDate,
+          accountId: accountId,
           isFixed: _isExpense ? _isFixed : false,
           notes: notes,
           remindDaysBefore: oneOffRemindDays,
@@ -568,6 +726,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         if (linkedRec != null) {
           await provider.saveRecurringExpense(
             linkedRec.copyWith(
+              accountId: accountId,
               totalInstallments: _isInstallment ? _totalInstallments : null,
               clearInstallments: !_isInstallment,
               reserveAllRemaining: _reserveAllRemaining,
@@ -581,6 +740,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         amount: amount,
         categoryId: categoryId,
         date: _selectedDate,
+        accountId: accountId,
         totalInstallments: _isInstallment ? _totalInstallments : null,
         reserveAllRemaining: _reserveAllRemaining,
         alreadyPaidThisMonth: _alreadyPaidThisMonth,
@@ -593,6 +753,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         type: _isExpense ? TransactionType.expense : TransactionType.income,
         categoryId: categoryId,
         date: _selectedDate,
+        accountId: accountId,
         isFixed: false,
         notes: notes,
         remindDaysBefore: oneOffRemindDays,

@@ -46,6 +46,12 @@ class TransactionTile extends StatelessWidget {
           discreet: discreet,
           showPlus: true,
         );
+      case TransactionType.accountTransfer:
+        amountColor = AppColors.info;
+        signedFormatted = MoneyFormatter.format(
+          transaction.amount,
+          discreet: discreet,
+        );
     }
 
     return Dismissible(
@@ -70,7 +76,7 @@ class TransactionTile extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         onTap: () {
-          if (transaction.isSavingsTransfer) {
+          if (transaction.isSavingsTransfer || transaction.isAccountTransfer) {
             _showTransferInfo(context);
           } else {
             Navigator.of(context).push(
@@ -84,10 +90,15 @@ class TransactionTile extends StatelessWidget {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: category.color.withValues(alpha: 0.14),
+            color: (transaction.isAccountTransfer ? AppColors.info : category.color)
+                .withValues(alpha: 0.14),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(category.icon, color: category.color, size: 20),
+          child: Icon(
+            transaction.isAccountTransfer ? Icons.swap_horiz_rounded : category.icon,
+            color: transaction.isAccountTransfer ? AppColors.info : category.color,
+            size: 20,
+          ),
         ),
         title: Row(
           children: [
@@ -124,7 +135,11 @@ class TransactionTile extends StatelessWidget {
           ],
         ),
         subtitle: Text(
-          '${category.name} • $dateLabel',
+          transaction.isAccountTransfer
+              ? 'Giroconto • $dateLabel'
+              : (provider.accounts.length > 1
+                  ? '${category.name} • ${provider.accountById(transaction.accountId).name} • $dateLabel'
+                  : '${category.name} • $dateLabel'),
           style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurfaceVariant,
@@ -166,13 +181,17 @@ class TransactionTile extends StatelessWidget {
   }
 
   void _showTransferInfo(BuildContext context) {
+    final isAccTransfer = transaction.isAccountTransfer;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(transaction.title),
         content: Text(
-          'Trasferimento salvadanaio del ${DateFormat('dd/MM/yyyy').format(transaction.date)}.\n'
-          'Se lo elimini, il saldo del salvadanaio verrà ripristinato automaticamente.',
+          isAccTransfer
+              ? 'Giroconto tra conti del ${DateFormat('dd/MM/yyyy').format(transaction.date)}.\n'
+                  'Se lo elimini, i saldi di entrambi i conti verranno aggiornati automaticamente.'
+              : 'Trasferimento salvadanaio del ${DateFormat('dd/MM/yyyy').format(transaction.date)}.\n'
+                  'Se lo elimini, il saldo del salvadanaio verrà ripristinato automaticamente.',
         ),
         actions: [
           TextButton(

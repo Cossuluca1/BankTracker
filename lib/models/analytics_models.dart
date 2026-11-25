@@ -94,3 +94,22 @@ class MonthComparison {
     return ((currentIncome - previousIncome) / previousIncome) * 100.0;
   }
 }
+
+class CategoryBudgetStatus {
+  final CategoryItem category;
+  final double spentVariable;
+  final double budget;
+
+  const CategoryBudgetStatus({
+    required this.category,
+    required this.spentVariable,
+    required this.budget,
+  });
+
+  double get ratio => budget > 0 ? spentVariable / budget : 0.0;
+  double get clampedProgress => ratio.clamp(0.0, 1.0);
+  double get remaining => budget - spentVariable;
+  bool get isWarning => ratio >= 0.8 && ratio < 1.0;
+  bool get isExceeded => ratio >= 1.0;
+  bool get needsAlert => ratio >= 0.8;
+}

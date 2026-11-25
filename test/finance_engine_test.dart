@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spese_app/models/account_item.dart';
 import 'package:spese_app/models/category_item.dart';
 import 'package:spese_app/models/recurring_expense.dart';
 import 'package:spese_app/models/savings_pot.dart';
@@ -427,6 +428,262 @@ void main() {
       expect(top.first.merchantName, 'Conad');
       expect(top.first.total, 150.0);
       expect(top.first.count, 2);
+    });
+  });
+
+  group('Multi-Account Balances, Giroconti & Monthly Variable Budgets', () {
+    test('computes per-account balances, handles Giroconto neutrally across totals, and filters reserves by account', () {
+      final now = DateTime(2026, 11, 20, 12, 0);
+      final upTo = FinanceEngine.endOfTodayExclusive(now);
+      final accounts = [
+        AccountItem(
+          id: 'main',
+          name: 'BPER',
+          initialBalance: 1000.0,
+          isDefault: true,
+        ),
+        AccountItem(
+          id: 'postepay',
+          name: 'PostePay',
+          initialBalance: 200.0,
+        ),
+      ];
+
+      final txs = [
+        TransactionItem(
+          id: 'e1',
+          title: 'Conad',
+          amount: 100.0,
+          type: TransactionType.expense,
+          categoryId: 'spesa',
+          accountId: 'main',
+          date: DateTime(2026, 11, 10),
+        ),
+        TransactionItem(
+          id: 'e2',
+          title: 'Amazon',
+          amount: 50.0,
+          type: TransactionType.expense,
+          categoryId: 'shopping',
+          accountId: 'postepay',
+          date: DateTime(2026, 11, 12),
+        ),
+        // Giroconto 300€ from BPER -> PostePay
+        TransactionItem(
+          id: 'tr1',
+          title: 'Giroconto: BPER → PostePay',
+          amount: 300.0,
+          type: TransactionType.accountTransfer,
+          categoryId: 'altro',
+          accountId: 'main',
+          targetAccountId: 'postepay',
+          date: DateTime(2026, 11, 15),
+        ),
+        // Future expense on postepay (+5 days)
+        TransactionItem(
+          id: 'f1',
+          title: 'Cena futura',
+          amount: 40.0,
+          type: TransactionType.expense,
+          categoryId: 'ristoranti',
+          accountId: 'postepay',
+          date: DateTime(2026, 11, 25),
+        ),
+      ];
+
+      final mainBal = FinanceEngine.computeAccountBalance(
+        account: accounts[0],
+        allTransactions: txs,
+        upToExclusive: upTo,
+      );
+      final ppBal = FinanceEngine.computeAccountBalance(
+        account: accounts[1],
+        allTransactions: txs,
+        upToExclusive: upTo,
+      );
+      final allBal = FinanceEngine.computeAllAccountsBalance(
+        accounts: accounts,
+        allTransactions: txs,
+        upToExclusive: upTo,
+      );
+
+      // BPER: 1000 - 100 - 300 = 600; PostePay: 200 - 50 + 300 = 450; Total = 1050
+      expect(mainBal, 600.0);
+      expect(ppBal, 450.0);
+      expect(allBal, 1050.0);
+
+      // Giroconto is excluded from month expenses & income
+      final summary = FinanceEngine.computeMonthSummary(
+        monthTransactions: FinanceEngine.filterByMonth(txs, 2026, 11),
+        recurringExpenses: const [],
+        paidRecurringIdsInMonth: const {},
+        includePendingFixed: false,
+      );
+      expect(summary.totalRealExpenses, 190.0); // 100 + 50 + 40 (no 300 transfer)
+      expect(summary.income, 0.0);
+
+      // Future expense reserve filtered by account
+      expect(
+        FinanceEngine.computeFutureExpensesWithinDays(
+          allTransactions: txs,
+          now: now,
+          accountId: 'main',
+        ),
+        0.0,
+      );
+      expect(
+        FinanceEngine.computeFutureExpensesWithinDays(
+          allTransactions: txs,
+          now: now,
+          accountId: 'postepay',
+        ),
+        40.0,
+      );
+
+      // Recurring reserve filtered by account
+      final recs = [
+        RecurringExpense(
+          id: 'r_main',
+          title: 'Affitto',
+          amount: 500.0,
+          categoryId: 'casa',
+          accountId: 'main',
+          dayOfMonth: 5,
+        ),
+        RecurringExpense(
+          id: 'r_pp',
+          title: 'Netflix',
+          amount: 15.0,
+          categoryId: 'abbonamenti',
+          accountId: 'postepay',
+          dayOfMonth: 10,
+        ),
+      ];
+      expect(
+        FinanceEngine.computeRecurringReserve(
+          recurringExpenses: recs,
+          paidRecurringIds: const {},
+          accountId: 'main',
+        ).totalReservedFromBalance,
+        500.0,
+      );
+      expect(
+        FinanceEngine.computeRecurringReserve(
+          recurringExpenses: recs,
+          paidRecurringIds: const {},
+          accountId: 'postepay',
+        ).totalReservedFromBalance,
+        15.0,
+      );
+      expect(
+        FinanceEngine.computeRecurringReserve(
+          recurringExpenses: recs,
+          paidRecurringIds: const {},
+        ).totalReservedFromBalance,
+        515.0,
+      );
+    });
+
+    test('computeCategoryBudgets counts ONLY variable expenses across all accounts and sets 80%/100% flags', () {
+      final cats = CategoryItem.defaultCategories.map((c) {
+        if (c.id == 'ristoranti') return c.copyWith(monthlyBudget: 100.0);
+        if (c.id == 'shopping') return c.copyWith(monthlyBudget: 200.0);
+        if (c.id == 'casa') return c.copyWith(monthlyBudget: 500.0);
+        if (c.id == 'trasporti') return c.copyWith(monthlyBudget: 100.0);
+        return c;
+      }).toList();
+
+      final txs = [
+        // Ristoranti variable across 2 accounts: 70 + 50 = 120 / 100 -> 120% (exceeded)
+        TransactionItem(
+          id: 'v1',
+          title: 'Pizzeria',
+          amount: 70.0,
+          type: TransactionType.expense,
+          categoryId: 'ristoranti',
+          accountId: 'main',
+          date: DateTime(2026, 11, 4),
+        ),
+        TransactionItem(
+          id: 'v2',
+          title: 'Sushi',
+          amount: 50.0,
+          type: TransactionType.expense,
+          categoryId: 'ristoranti',
+          accountId: 'postepay',
+          date: DateTime(2026, 11, 8),
+        ),
+        // Shopping variable: 170 / 200 -> 85% (warning)
+        TransactionItem(
+          id: 'v3',
+          title: 'Scarpe',
+          amount: 170.0,
+          type: TransactionType.expense,
+          categoryId: 'shopping',
+          accountId: 'main',
+          date: DateTime(2026, 11, 10),
+        ),
+        // Casa fixed expense 450€ (MUST BE EXCLUDED!) + variable 20€ -> 4% (ok)
+        TransactionItem(
+          id: 'fix1',
+          title: 'Affitto',
+          amount: 450.0,
+          type: TransactionType.expense,
+          categoryId: 'casa',
+          accountId: 'main',
+          isFixed: true,
+          date: DateTime(2026, 11, 1),
+        ),
+        TransactionItem(
+          id: 'v4',
+          title: 'Lampadine',
+          amount: 20.0,
+          type: TransactionType.expense,
+          categoryId: 'casa',
+          accountId: 'main',
+          date: DateTime(2026, 11, 11),
+        ),
+        // Giroconto (MUST BE EXCLUDED!)
+        TransactionItem(
+          id: 'tr1',
+          title: 'Giroconto',
+          amount: 300.0,
+          type: TransactionType.accountTransfer,
+          categoryId: 'trasporti',
+          accountId: 'main',
+          targetAccountId: 'postepay',
+          date: DateTime(2026, 11, 12),
+        ),
+      ];
+
+      final statuses = FinanceEngine.computeCategoryBudgets(
+        allTransactions: txs,
+        categories: cats,
+        year: 2026,
+        month: 11,
+      );
+
+      expect(statuses.length, 4);
+      // Sorted by ratio descending: ristoranti (1.20), shopping (0.85), casa (0.04), trasporti (0.0)
+      expect(statuses[0].category.id, 'ristoranti');
+      expect(statuses[0].spentVariable, 120.0);
+      expect(statuses[0].isExceeded, isTrue);
+      expect(statuses[0].isWarning, isFalse);
+      expect(statuses[0].needsAlert, isTrue);
+      expect(statuses[0].remaining, -20.0);
+
+      expect(statuses[1].category.id, 'shopping');
+      expect(statuses[1].spentVariable, 170.0);
+      expect(statuses[1].isExceeded, isFalse);
+      expect(statuses[1].isWarning, isTrue);
+      expect(statuses[1].needsAlert, isTrue);
+
+      expect(statuses[2].category.id, 'casa');
+      expect(statuses[2].spentVariable, 20.0); // 450€ fixed was excluded!
+      expect(statuses[2].needsAlert, isFalse);
+
+      expect(statuses[3].category.id, 'trasporti');
+      expect(statuses[3].spentVariable, 0.0); // transfer excluded!
     });
   });
 }

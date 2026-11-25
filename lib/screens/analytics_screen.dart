@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../models/category_item.dart';
 import '../providers/bank_tracker_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bar_actions.dart';
@@ -17,6 +19,7 @@ class AnalyticsScreen extends StatelessWidget {
 
     final cashFlows = provider.cashFlowHistory;
     final categoryStats = provider.selectedMonthCategoryStats;
+    final categoryBudgets = provider.selectedMonthCategoryBudgets;
     final topMerchants = provider.selectedMonthTopMerchants;
     final comparison = provider.selectedMonthComparison;
     final monthSummary = provider.selectedMonthSummary;
@@ -172,6 +175,153 @@ class AnalyticsScreen extends StatelessWidget {
                       ),
                     ],
                   ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          // MONTHLY VARIABLE BUDGETS PER CATEGORY
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Budget Mensili (Spese Variabili)',
+                              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Solo spese variabili • Tutti i conti (escluse fisse)',
+                              style: TextStyle(fontSize: 11.5, color: Colors.grey),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => _openManageBudgetsSheet(context),
+                        icon: const Icon(Icons.tune_rounded, size: 17),
+                        label: Text(categoryBudgets.isEmpty ? 'Imposta' : 'Gestisci'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (categoryBudgets.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.pie_chart_outline_rounded, size: 22, color: AppColors.emerald),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Imposta un budget mensile per le categorie variabili (es. Ristoranti, Shopping, Svago) e ricevi un avviso visivo in Home all\'80%.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    ...categoryBudgets.map((b) {
+                      final color = b.isExceeded
+                          ? AppColors.expense
+                          : (b.isWarning ? AppColors.warning : AppColors.emerald);
+                      final pct = (b.ratio * 100).round();
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => _openSingleBudgetDialog(context, b.category),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(b.category.icon, size: 17, color: b.category.color),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      b.category.name,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: color.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      '$pct%',
+                                      style: MoneyFormatter.tabular(TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: color,
+                                      )),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '${MoneyFormatter.format(b.spentVariable, discreet: discreet)} / ${MoneyFormatter.format(b.budget, discreet: discreet)}',
+                                    style: MoneyFormatter.tabular(const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12.5,
+                                    )),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: LinearProgressIndicator(
+                                  value: b.clampedProgress,
+                                  minHeight: 7,
+                                  backgroundColor: color.withValues(alpha: 0.14),
+                                  valueColor: AlwaysStoppedAnimation(color),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                b.isExceeded
+                                    ? 'Sforato di ${MoneyFormatter.format(-b.remaining, discreet: discreet)}'
+                                    : 'Residuo: ${MoneyFormatter.format(b.remaining, discreet: discreet)}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: (b.isExceeded || b.isWarning)
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: b.isExceeded
+                                      ? AppColors.expense
+                                      : (b.isWarning
+                                          ? AppColors.warning
+                                          : theme.colorScheme.onSurfaceVariant),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
                 ],
               ),
             ),
@@ -349,7 +499,9 @@ class AnalyticsScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   ),
                   Text(
-                    'Conto principale + Salvadanai',
+                    provider.accounts.length > 1
+                        ? 'Tutti i conti + Salvadanai'
+                        : 'Conto principale + Salvadanai',
                     style: TextStyle(
                       fontSize: 12,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -360,6 +512,166 @@ class AnalyticsScreen extends StatelessWidget {
                 ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openManageBudgetsSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetCtx) {
+        final provider = sheetCtx.watch<BankTrackerProvider>();
+        final expenseCats = provider.expenseCategories;
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(sheetCtx).size.height * 0.72,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 4, 20, 4),
+                  child: Text(
+                    'Budget Mensili per Categoria',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: Text(
+                    'Conta solo le spese variabili del mese (escluse spese fisse e giroconti).',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(sheetCtx).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                    itemCount: expenseCats.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, idx) {
+                      final cat = expenseCats[idx];
+                      return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                        leading: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: cat.color.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(cat.icon, color: cat.color, size: 18),
+                        ),
+                        title: Text(
+                          cat.name,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                        ),
+                        subtitle: Text(
+                          cat.hasMonthlyBudget
+                              ? 'Limite: ${MoneyFormatter.format(cat.monthlyBudget!)} / mese'
+                              : 'Nessun budget impostato',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        trailing: const Icon(Icons.edit_outlined, size: 18),
+                        onTap: () => _openSingleBudgetDialog(sheetCtx, cat),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _openSingleBudgetDialog(
+    BuildContext context,
+    CategoryItem cat,
+  ) async {
+    final ctrl = TextEditingController(
+      text: cat.hasMonthlyBudget ? cat.monthlyBudget!.toStringAsFixed(2) : '',
+    );
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(cat.icon, color: cat.color, size: 22),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Budget ${cat.name}',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Imposta il tetto mensile per le spese variabili in "${cat.name}". Lascia vuoto per rimuovere il budget.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'^\d*[\.,]?\d{0,2}')),
+              ],
+              decoration: const InputDecoration(
+                labelText: 'Budget mensile (€)',
+                hintText: 'Es. 250.00',
+                prefixIcon: Icon(Icons.euro_rounded),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (cat.hasMonthlyBudget)
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: AppColors.expense),
+              onPressed: () async {
+                await context
+                    .read<BankTrackerProvider>()
+                    .setCategoryMonthlyBudget(cat, null);
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: const Text('Rimuovi'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Annulla'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final raw = ctrl.text.trim().replaceAll(',', '.');
+              final parsed = raw.isEmpty ? null : double.tryParse(raw);
+              await context.read<BankTrackerProvider>().setCategoryMonthlyBudget(
+                    cat,
+                    (parsed != null && parsed > 0) ? parsed : null,
+                  );
+              if (ctx.mounted) Navigator.of(ctx).pop();
+            },
+            child: const Text('Salva'),
           ),
         ],
       ),

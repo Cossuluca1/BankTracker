@@ -9,6 +9,8 @@ class CategoryItem {
   final bool isIncome;
   final bool isSystem;
   final int sortOrder;
+  /// Optional monthly variable-expense budget cap in €. Null = no budget.
+  final double? monthlyBudget;
 
   const CategoryItem({
     required this.id,
@@ -18,10 +20,12 @@ class CategoryItem {
     this.isIncome = false,
     this.isSystem = false,
     this.sortOrder = 0,
+    this.monthlyBudget,
   });
 
   IconData get icon => IconCatalog.getIcon(iconKey);
   Color get color => Color(colorValue);
+  bool get hasMonthlyBudget => monthlyBudget != null && monthlyBudget! > 0;
 
   Map<String, dynamic> toMap() {
     return {
@@ -32,10 +36,12 @@ class CategoryItem {
       'isIncome': isIncome ? 1 : 0,
       'isSystem': isSystem ? 1 : 0,
       'sortOrder': sortOrder,
+      'monthlyBudget': monthlyBudget,
     };
   }
 
   factory CategoryItem.fromMap(Map<String, dynamic> map) {
+    final parsedBudget = (map['monthlyBudget'] as num?)?.toDouble();
     return CategoryItem(
       id: map['id'] as String,
       name: map['name'] as String,
@@ -44,6 +50,8 @@ class CategoryItem {
       isIncome: (map['isIncome'] as int? ?? 0) == 1,
       isSystem: (map['isSystem'] as int? ?? 0) == 1,
       sortOrder: (map['sortOrder'] as num?)?.toInt() ?? 0,
+      monthlyBudget:
+          (parsedBudget != null && parsedBudget > 0) ? parsedBudget : null,
     );
   }
 
@@ -55,7 +63,11 @@ class CategoryItem {
     bool? isIncome,
     bool? isSystem,
     int? sortOrder,
+    double? monthlyBudget,
+    bool clearBudget = false,
   }) {
+    final nextBudget =
+        clearBudget ? null : (monthlyBudget ?? this.monthlyBudget);
     return CategoryItem(
       id: id ?? this.id,
       name: name ?? this.name,
@@ -64,6 +76,8 @@ class CategoryItem {
       isIncome: isIncome ?? this.isIncome,
       isSystem: isSystem ?? this.isSystem,
       sortOrder: sortOrder ?? this.sortOrder,
+      monthlyBudget:
+          (nextBudget != null && nextBudget > 0) ? nextBudget : null,
     );
   }
 

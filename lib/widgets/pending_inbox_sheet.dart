@@ -127,6 +127,7 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
   late TextEditingController _titleCtrl;
   late TextEditingController _amountCtrl;
   late String _categoryId;
+  late String _accountId;
   late bool _isExpense;
   bool _learnRule = true;
 
@@ -136,6 +137,7 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
     _titleCtrl = TextEditingController(text: widget.item.parsedMerchant);
     _amountCtrl = TextEditingController(text: widget.item.parsedAmount.toStringAsFixed(2));
     _categoryId = widget.item.suggestedCategoryId;
+    _accountId = context.read<BankTrackerProvider>().defaultAccount.id;
     _isExpense = widget.item.isExpense;
   }
 
@@ -267,6 +269,34 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
                 if (v != null) setState(() => _categoryId = v);
               },
             ),
+            if (provider.accounts.length > 1) ...[
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: provider.accounts.any((a) => a.id == _accountId)
+                    ? _accountId
+                    : provider.defaultAccount.id,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Conto / Carta',
+                  isDense: true,
+                ),
+                items: provider.accounts.map((a) {
+                  return DropdownMenuItem(
+                    value: a.id,
+                    child: Row(
+                      children: [
+                        Icon(a.icon, size: 17, color: a.color),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(a.name, overflow: TextOverflow.ellipsis)),
+                      ],
+                    ),
+                  );
+                }).toList(),
+                onChanged: (v) {
+                  if (v != null) setState(() => _accountId = v);
+                },
+              ),
+            ],
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
@@ -300,6 +330,7 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
                       amount: amt,
                       categoryId: validCat,
                       isExpense: _isExpense,
+                      accountId: _accountId,
                       learnRuleForAutoSave: _learnRule,
                     );
                   },

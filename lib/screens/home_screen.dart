@@ -22,10 +22,13 @@ class HomeScreen extends StatelessWidget {
     final discreet = provider.discreetMode;
     final now = DateTime.now();
 
-    final reserve = provider.liveRecurringReserve;
-    final futureExpenses = provider.futureExpensesReserve;
-    final spendable = provider.spendableBalance;
-    final currentBalance = provider.currentMainBalance;
+    final reserve = provider.activeHomeRecurringReserve;
+    final futureExpenses = provider.activeHomeFutureExpensesReserve;
+    final spendable = provider.activeHomeSpendableBalance;
+    final currentBalance = provider.activeHomeBalance;
+    final selectedAcc = provider.selectedHomeAccount;
+    final accounts = provider.accounts;
+    final budgetAlerts = provider.currentMonthBudgetAlerts;
     final monthSummary = provider.selectedMonthSummary;
     final pendingNotifs = provider.pendingNotifications;
     final dueSoonAlerts = provider.dueSoonAlerts();
@@ -35,6 +38,7 @@ class HomeScreen extends StatelessWidget {
     final upcomingFixed = provider.recurringExpenses
         .where((r) =>
             r.isActive &&
+            (selectedAcc == null || r.accountId == selectedAcc.id) &&
             !r.isCompleted(linkedCounts[r.id] ?? 0) &&
             !paidIdsNow.contains(r.id))
         .toList()
@@ -100,7 +104,9 @@ class HomeScreen extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(10),
                                 onTap: () => showDialog(
                                   context: context,
-                                  builder: (_) => const BalanceEditDialog(),
+                                  builder: (_) => BalanceEditDialog(
+                                    accountId: selectedAcc?.id,
+                                  ),
                                 ),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
@@ -114,15 +120,15 @@ class HomeScreen extends StatelessWidget {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(
-                                        Icons.account_balance_outlined,
+                                      Icon(
+                                        selectedAcc?.icon ?? Icons.account_balance_outlined,
                                         size: 14,
                                         color: Colors.white70,
                                       ),
                                       const SizedBox(width: 6),
                                       Flexible(
                                         child: Text(
-                                          '${provider.accountName}: ${MoneyFormatter.format(currentBalance, discreet: discreet)}',
+                                          '${selectedAcc != null ? selectedAcc.name : (accounts.length > 1 ? "Tutti i conti" : provider.accountName)}: ${MoneyFormatter.format(currentBalance, discreet: discreet)}',
                                           overflow: TextOverflow.ellipsis,
                                           style: MoneyFormatter.tabular(const TextStyle(
                                             color: Colors.white,
@@ -254,6 +260,60 @@ class HomeScreen extends StatelessWidget {
 
                   const SizedBox(height: 12),
 
+                  // MULTI-ACCOUNT HORIZONTAL STRIP
+                  SizedBox(
+                    height: 76,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        if (accounts.length > 1)
+                          _AccountStripCard(
+                            label: 'Tutti i conti',
+                            amountText: MoneyFormatter.format(
+                              provider.currentMainBalance,
+                              discreet: discreet,
+                            ),
+                            icon: Icons.account_balance_wallet_rounded,
+                            accentColor: AppColors.emerald,
+                            selected: selectedAcc == null,
+                            onTap: () => provider.setSelectedHomeAccount(null),
+                          ),
+                        ...accounts.map((acc) {
+                          final bal = provider.balanceForAccount(acc.id);
+                          return _AccountStripCard(
+                            label: acc.name,
+                            amountText: MoneyFormatter.format(bal, discreet: discreet),
+                            icon: acc.icon,
+                            accentColor: acc.color,
+                            selected: selectedAcc?.id == acc.id,
+                            onTap: () => provider.setSelectedHomeAccount(
+                              selectedAcc?.id == acc.id ? null : acc.id,
+                            ),
+                            onLongPress: () => showAccountFormDialog(context, initial: acc),
+                          );
+                        }),
+                        if (accounts.length > 1)
+                          _AccountActionChip(
+                            icon: Icons.swap_horiz_rounded,
+                            label: 'Giroconto',
+                            color: AppColors.info,
+                            onTap: () => showAccountTransferDialog(
+                              context,
+                              initialFromAccountId: selectedAcc?.id,
+                            ),
+                          ),
+                        _AccountActionChip(
+                          icon: Icons.add_card_rounded,
+                          label: 'Nuovo conto',
+                          color: AppColors.emerald,
+                          onTap: () => showAccountFormDialog(context),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
                   // PATRIMONIO & SALVADANAI STRIP
                   Card(
                     child: InkWell(
@@ -333,6 +393,116 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+
+                  // BUDGET ALERTS BANNER (categories >= 80% variable spend this month)
+                  if (budgetAlerts.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Card(
+                      color: (budgetAlerts.any((b) => b.isExceeded)
+                              ? AppColors.expense
+                              : AppColors.warning)
+                          .withValues(alpha: 0.09),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: BorderSide(
+                          color: (budgetAlerts.any((b) => b.isExceeded)
+                                  ? AppColors.expense
+                                  : AppColors.warning)
+                              .withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => onGoToTab(4),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.pie_chart_outline_rounded,
+                                    size: 18,
+                                    color: budgetAlerts.any((b) => b.isExceeded)
+                                        ? AppColors.expense
+                                        : AppColors.warning,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Expanded(
+                                    child: Text(
+                                      'Avviso Budget Mensile',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    'Vedi Analisi',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              ...budgetAlerts.take(3).map((b) {
+                                final color = b.isExceeded
+                                    ? AppColors.expense
+                                    : AppColors.warning;
+                                final pct = (b.ratio * 100).round();
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Icon(b.category.icon, size: 15, color: b.category.color),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              b.category.name,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 12.5,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          Text(
+                                            '${MoneyFormatter.format(b.spentVariable, discreet: discreet)} / ${MoneyFormatter.format(b.budget, discreet: discreet)} ($pct%)',
+                                            style: MoneyFormatter.tabular(TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: color,
+                                            )),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(4),
+                                        child: LinearProgressIndicator(
+                                          value: b.clampedProgress,
+                                          minHeight: 5,
+                                          backgroundColor: color.withValues(alpha: 0.16),
+                                          valueColor: AlwaysStoppedAnimation(color),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
 
                   // DUE-SOON FIXED EXPENSE ALERT BANNER (<= notifyDaysBefore, default 2 days)
                   if (dueSoonAlerts.isNotEmpty) ...[
@@ -759,6 +929,149 @@ class _HeroMetric extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _AccountStripCard extends StatelessWidget {
+  final String label;
+  final String amountText;
+  final IconData icon;
+  final Color accentColor;
+  final bool selected;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  const _AccountStripCard({
+    required this.label,
+    required this.amountText,
+    required this.icon,
+    required this.accentColor,
+    required this.selected,
+    required this.onTap,
+    this.onLongPress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: selected
+            ? accentColor.withValues(alpha: 0.14)
+            : theme.cardTheme.color,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: selected
+                ? accentColor
+                : theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
+            width: selected ? 1.6 : 1.0,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 126, maxWidth: 165),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 15, color: accentColor),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: selected
+                              ? accentColor
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    amountText,
+                    style: MoneyFormatter.tabular(const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                    )),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountActionChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _AccountActionChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: theme.cardTheme.color,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: color.withValues(alpha: 0.4),
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 19, color: color),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

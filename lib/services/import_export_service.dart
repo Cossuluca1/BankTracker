@@ -193,6 +193,7 @@ class ImportExportService {
         TransactionType.income => 'Entrata',
         TransactionType.savingsDeposit => 'Versamento Salvadanaio',
         TransactionType.savingsWithdrawal => 'Prelievo Salvadanaio',
+        TransactionType.accountTransfer => 'Giroconto',
       };
       final signed = tx.mainAccountDelta;
       final amountStr = signed.toStringAsFixed(2).replaceAll('.', ',');

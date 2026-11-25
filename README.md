@@ -6,31 +6,30 @@ Applicazione **Flutter 100% offline** per **Android**, **iOS** e **Linux Desktop
 
 ## Funzionalità Principali
 
-### 1. Saldo Spendibile Reale & Moltiplicatore Mesi Futuri
-- **Conto principale continuo** su ciclo mese solare (1° – fine mese): il saldo del conto si trascina correttamente tra un mese e l'altro.
-- **Spese Fisse Mensili (giorno 1–31)** con **moltiplicatore intero (`1x`, `2x`, `3x`, `4x`...)**:
-  - `1x`: riserva solo il mese corrente finché non è pagato.
-  - `2x`: riserva questo mese + il mese successivo nel **Saldo Spendibile Reale**. Una volta pagato il mese corrente, il saldo conto scende di `1x` e il mese successivo resta comunque protetto (nessun doppio conteggio).
-  - `3x`: riserva questo mese + i 2 mesi successivi.
-  - Le statistiche mensili contano sempre e solo l'importo reale (`1x`) speso nel mese.
-- **Auto-inserimento intelligente**, deduplicazione con le notifiche bancarie e **promemoria locali schedulati in background**.
+### 1. Multi-Conto / Più Carte, Giroconti & Saldo Spendibile Reale
+- **Multi-conto & Carte**: gestisci più conti bancari, carte prepagate o contanti (`Tutti i conti` o filtro per singolo conto direttamente dalla Home), con conto predefinito, icona e colore personalizzabili e **Giroconti** tra conti (esclusi da spese, entrate, statistiche e budget).
+- **Saldo effettivo su carta (fino a oggi)**: ogni conto è un ledger continuo che mostra i soldi realmente presenti sulla carta oggi, senza scalare in anticipo spese fisse non pagate, rate future o spese programmate con data futura.
+- **Spese Fisse Mensili & Piani a Rate (1–60 rate)** con riserva sul **Saldo Spendibile Reale**:
+  - **Ricorrente mensile infinita**: riserva la rata del mese corrente finché non è confermata.
+  - **Piano a Rate finito (1–60 rate)**: con opzione per bloccare subito tutte le rate residue o solo il mese corrente, stepper rapido `− / +` su piani attivi e completati e `autoInsert` spento di default.
+  - **Finestra spese future ≤ 40 giorni**: le spese una-tantum programmate entro i prossimi 40 giorni vengono accantonate dal Saldo Spendibile Reale senza alterare il saldo attuale della carta.
 
-### 2. Sincronizzazione Universale Notifiche Bancarie (Android, 100% Offline)
-- Servizio nativo Android (`BankNotificationListenerService`) che ascolta in locale le notifiche di **qualsiasi app bancaria o wallet** scelta dall'utente (BPER, Intesa Sanpaolo, UniCredit, Fineco, PostePay, Revolut, N26, BBVA, HYPE, Satispay, PayPal, Google Wallet, ecc., più qualsiasi altra app installata sul telefono).
-- Riconosce sia **uscite** (pagamenti carta, addebiti, bonifici in uscita) sia **entrate** (bonifici ricevuti, accrediti, rimborsi) e filtra codici OTP / promozioni.
-- **Modalità ibrida intelligente**: gli esercenti già appresi vengono registrati subito; i nuovi passano dall'**Inbox "Da confermare"** dove con 1 tocco confermi categoria e insegni la regola per le volte successive.
+### 2. Budget Mensili per Categoria (Solo Spese Variabili)
+- Tetto mensile opzionale configurabile per ogni categoria di uscita (da **Analisi → Budget Mensili** o da **Impostazioni → Categorie**).
+- Conta **esclusivamente le spese variabili** (`isExpense && !isFixed`) del mese su tutti i conti, escludendo spese fisse e giroconti.
+- Soglie visive chiare senza notifiche push invasive: verde `< 80%`, ambra `80–99%`, rosso `≥ 100%`, con banner compatto in Home visibile solo quando almeno una categoria raggiunge l'80%.
+
+### 3. Sincronizzazione Universale Notifiche Bancarie (Android, 100% Offline)
+- Servizio nativo Android (`BankNotificationListenerService`, flavor `autobank`) con coda persistente e rebind automatico (incluso supporto Xiaomi/MIUI) che ascolta in locale le notifiche di **38 app bancarie/wallet preconfigurate** (BPER, Intesa Sanpaolo, UniCredit, Fineco, PostePay, Revolut, N26, BBVA, HYPE, Satispay, PayPal, Scalapay, Google Wallet, ecc.) più qualsiasi altra app installata sul telefono.
+- Riconosce sia **uscite** sia **entrate**, filtra codici OTP / promozioni senza scartare pagamenti contactless e applica **deduplicazione cross-app entro ±60s** (es. Google Wallet + BPER sullo stesso pagamento) con arricchimento automatico dell'esercente in Inbox.
+- **Modalità ibrida intelligente**: gli esercenti già appresi vengono registrati subito sul conto predefinito; i nuovi passano dall'**Inbox "Da confermare"** dove puoi scegliere conto, categoria e memorizzare la regola.
 - Include un **Simulatore Parser** nelle Impostazioni per testare qualsiasi testo di notifica.
 
-### 3. Salvadanai & Risparmi Separati
-- Conti risparmio separati dal conto principale (es. Fondo Emergenze, Conto Deposito, Vacanze) con obiettivo opzionale.
-- Versamenti e prelievi aggiornano automaticamente sia il salvadanaio sia il saldo del conto principale senza falsare le statistiche di spesa.
-
-### 4. Analisi Approfondite, Categorie Custom & Backup Offline
-- **5 tab responsive** (Bottom Bar su Android, NavigationRail su Linux Desktop): `Home`, `Fisse`, `Movimenti`, `Salvadanai`, `Analisi` + `Impostazioni`.
-- **Analisi**: confronto col mese precedente (`+% / -%`), grafico Entrate vs Uscite (6M/12M), Fisse vs Variabili, ciambella categorie con media giornaliera e media 6 mesi, **Top Esercenti** e andamento **Patrimonio Totale**.
-- **Categorie personalizzabili** (nome, icona, colore).
-- **Modalità discreta** (icona occhio per oscurare gli importi in pubblico).
-- **Importazione estratti conto CSV** con anti-duplicati, **Esportazione CSV** e **Backup/Ripristino JSON completo** per spostare i dati tra Android e PC Linux.
+### 4. Salvadanai, Analisi Approfondite & Sync Wi-Fi LAN
+- **Salvadanai & Risparmi Separati**: conti risparmio con obiettivo opzionale; versamenti e prelievi supportano la scelta del conto di origine/destinazione senza falsare le statistiche di spesa.
+- **5 tab responsive** (Bottom Bar su mobile, NavigationRail su Linux Desktop): `Home`, `Fisse`, `Movimenti`, `Salvadanai`, `Analisi` + `Impostazioni`.
+- **Analisi**: confronto col mese precedente (`+% / -%`), grafico Entrate vs Uscite (6M/12M), Fisse vs Variabili, **Budget Mensili (Spese Variabili)**, ciambella categorie con media giornaliera e media 6M, **Top Esercenti** e andamento **Patrimonio Totale**.
+- **Categorie personalizzabili**, **Modalità discreta**, **Sync Wi-Fi Locale P2P** (con PIN a 6 cifre, zero cloud), **Import/Export CSV** e **Backup/Ripristino JSON completo** (inclusi conti multipli e budget).
 
 ---
 

@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:intl/intl.dart';
+import '../models/account_item.dart';
 import '../models/analytics_models.dart';
 import '../models/category_item.dart';
 import '../models/recurring_expense.dart';
@@ -95,12 +96,64 @@ class FinanceEngine {
     return desiredCurrentBalance - deltaSum;
   }
 
+  /// Continuous real balance of a single account up to [upToExclusive] (or all transactions if null).
+  static double computeAccountBalance({
+    required AccountItem account,
+    required List<TransactionItem> allTransactions,
+    DateTime? upToExclusive,
+  }) {
+    double balance = account.initialBalance;
+    for (final tx in allTransactions) {
+      if (upToExclusive != null && !tx.date.isBefore(upToExclusive)) {
+        continue;
+      }
+      balance += tx.deltaForAccount(account.id);
+    }
+    return balance;
+  }
+
+  /// Given the desired current balance of a single account, solves for its required initialBalance.
+  static double solveInitialBalanceForAccount({
+    required String accountId,
+    required double desiredCurrentBalance,
+    required List<TransactionItem> allTransactions,
+    DateTime? upToExclusive,
+  }) {
+    double deltaSum = 0.0;
+    for (final tx in allTransactions) {
+      if (upToExclusive != null && !tx.date.isBefore(upToExclusive)) {
+        continue;
+      }
+      deltaSum += tx.deltaForAccount(accountId);
+    }
+    return desiredCurrentBalance - deltaSum;
+  }
+
+  /// Combined liquid balance across all accounts up to [upToExclusive].
+  static double computeAllAccountsBalance({
+    required List<AccountItem> accounts,
+    required List<TransactionItem> allTransactions,
+    DateTime? upToExclusive,
+  }) {
+    double total = 0.0;
+    for (final acc in accounts) {
+      total += computeAccountBalance(
+        account: acc,
+        allTransactions: allTransactions,
+        upToExclusive: upToExclusive,
+      );
+    }
+    return total;
+  }
+
   /// Sum of future-dated expenses strictly after [now]'s calendar day and within [windowDays] days (inclusive).
   /// Excluded from actual card balance until due, but deducted from Spendable Balance.
+  /// If [accountId] is provided, filters only expenses on that account.
   static double computeFutureExpensesWithinDays({
     required List<TransactionItem> allTransactions,
     required DateTime now,
     int windowDays = futureExpenseReserveWindowDays,
+    String? accountId,
   }) {
     final tomorrowStart = endOfTodayExclusive(now);
     final windowEndExclusive =
@@ -109,6 +162,7 @@ class FinanceEngine {
     double total = 0.0;
     for (final tx in allTransactions) {
       if (!tx.isExpense) continue;
+      if (accountId != null && tx.accountId != accountId) continue;
       if (!tx.date.isBefore(tomorrowStart) &&
           tx.date.isBefore(windowEndExclusive)) {
         total += tx.amount;
@@ -142,6 +196,7 @@ class FinanceEngine {
     required List<RecurringExpense> recurringExpenses,
     required Set<String> paidRecurringIds,
     Map<String, int> linkedCountsByRecurringId = const {},
+    String? accountId,
   }) {
     double monthlyPlanned = 0.0;
     double paidThisMonth = 0.0;
@@ -150,6 +205,7 @@ class FinanceEngine {
 
     for (final r in recurringExpenses) {
       if (!r.isActive) continue;
+      if (accountId != null && r.accountId != accountId) continue;
       final linkedCount = linkedCountsByRecurringId[r.id] ?? 0;
       final isPaidThisMonth = paidRecurringIds.contains(r.id);
 
@@ -252,6 +308,8 @@ class FinanceEngine {
           savingsDeposited += tx.amount;
         case TransactionType.savingsWithdrawal:
           savingsWithdrawn += tx.amount;
+        case TransactionType.accountTransfer:
+          break;
       }
     }
 
@@ -496,5 +554,39 @@ class FinanceEngine {
       previousIncome: prevInc,
       dailyAverageExpense: currExp / elapsedDays,
     );
+  }
+
+  /// Monthly variable-expense budget progress per category across all accounts.
+  /// Only non-fixed expenses (`isExpense && !isFixed`) in `(year, month)` count toward budgets.
+  static List<CategoryBudgetStatus> computeCategoryBudgets({
+    required List<TransactionItem> allTransactions,
+    required List<CategoryItem> categories,
+    required int year,
+    required int month,
+  }) {
+    final spentByCat = <String, double>{};
+    for (final tx in allTransactions) {
+      if (!tx.isExpense || tx.isFixed) continue;
+      if (tx.date.year == year && tx.date.month == month) {
+        spentByCat[tx.categoryId] = (spentByCat[tx.categoryId] ?? 0.0) + tx.amount;
+      }
+    }
+
+    final statuses = <CategoryBudgetStatus>[];
+    for (final cat in categories) {
+      if (cat.isIncome || !cat.hasMonthlyBudget) continue;
+      statuses.add(CategoryBudgetStatus(
+        category: cat,
+        spentVariable: spentByCat[cat.id] ?? 0.0,
+        budget: cat.monthlyBudget!,
+      ));
+    }
+
+    statuses.sort((a, b) {
+      final rCmp = b.ratio.compareTo(a.ratio);
+      if (rCmp != 0) return rCmp;
+      return b.spentVariable.compareTo(a.spentVariable);
+    });
+    return statuses;
   }
 }
