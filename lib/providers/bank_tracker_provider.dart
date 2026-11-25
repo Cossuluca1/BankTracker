@@ -39,6 +39,7 @@ class BankTrackerProvider extends ChangeNotifier {
   bool _bankSyncEnabled = true;
   bool _hasAndroidBankSync = false;
   bool _androidListenerGranted = false;
+  bool _androidListenerConnected = false;
   Set<String> _monitoredPackages = BankSourceApp.defaultMonitoredPackages;
   String _lastSyncHost = '';
   DateTime? _lastSyncedAt;
@@ -82,6 +83,7 @@ class BankTrackerProvider extends ChangeNotifier {
   bool get discreetMode => _discreetMode;
   bool get bankSyncEnabled => _bankSyncEnabled;
   bool get androidListenerGranted => _androidListenerGranted;
+  bool get androidListenerConnected => _androidListenerConnected;
   bool get supportsAndroidBankSync => _hasAndroidBankSync;
   Set<String> get monitoredPackages => Set.unmodifiable(_monitoredPackages);
   String get lastSyncHost => _lastSyncHost;
@@ -262,11 +264,21 @@ class BankTrackerProvider extends ChangeNotifier {
       await reloadAll();
       await checkAndApplyAutoRecurring();
       await syncNativeNotificationListener();
+      if (_hasAndroidBankSync &&
+          _androidListenerGranted &&
+          !_androidListenerConnected) {
+        await _native.requestNotificationListenerRebind();
+        _androidListenerConnected =
+            await _native.isNotificationListenerConnected();
+      }
       await drainBackgroundBankNotifications();
 
       _liveNotifSub?.cancel();
-      _liveNotifSub = _native.liveNotifications.listen((raw) {
-        ingestRawBankNotification(raw);
+      _liveNotifSub = _native.liveNotifications.listen((raw) async {
+        final drained = await drainBackgroundBankNotifications();
+        if (drained == 0) {
+          await ingestRawBankNotification(raw);
+        }
       });
     } catch (e) {
       debugPrint('BankTrackerProvider init error: $e');
@@ -309,7 +321,14 @@ class BankTrackerProvider extends ChangeNotifier {
       try {
         final decoded = jsonDecode(savedPkgs);
         if (decoded is List) {
-          _monitoredPackages = decoded.map((e) => e.toString()).toSet();
+          final loaded = decoded.map((e) => e.toString()).toSet();
+          // Ensure real BPER Android package is included for users who already had legacy BPER saved
+          if (loaded.contains('it.bper.smartbanking') &&
+              !loaded.contains('it.gruppobper.ams.android.bper')) {
+            loaded.add('it.gruppobper.ams.android.bper');
+            await _db.setSetting('monitored_packages', jsonEncode(loaded.toList()));
+          }
+          _monitoredPackages = loaded;
         }
       } catch (_) {}
     }
@@ -325,6 +344,9 @@ class BankTrackerProvider extends ChangeNotifier {
       _hasAndroidBankSync = await _native.hasNotificationListenerFeature();
       _androidListenerGranted = _hasAndroidBankSync
           ? await _native.isNotificationListenerEnabled()
+          : false;
+      _androidListenerConnected = _androidListenerGranted
+          ? await _native.isNotificationListenerConnected()
           : false;
     }
 
@@ -730,11 +752,35 @@ class BankTrackerProvider extends ChangeNotifier {
   Future<void> refreshAndroidPermissionState() async {
     if (!_native.supportsBankNotificationListener) return;
     _androidListenerGranted = await _native.isNotificationListenerEnabled();
+    _androidListenerConnected = _androidListenerGranted
+        ? await _native.isNotificationListenerConnected()
+        : false;
+    if (_hasAndroidBankSync &&
+        _androidListenerGranted &&
+        !_androidListenerConnected) {
+      await _native.requestNotificationListenerRebind();
+      _androidListenerConnected = await _native.isNotificationListenerConnected();
+    }
     notifyListeners();
+  }
+
+  Future<bool> rebindAndroidNotificationListener() async {
+    if (!_native.supportsBankNotificationListener) return false;
+    final requested = await _native.requestNotificationListenerRebind();
+    _androidListenerGranted = await _native.isNotificationListenerEnabled();
+    _androidListenerConnected = _androidListenerGranted
+        ? await _native.isNotificationListenerConnected()
+        : false;
+    notifyListeners();
+    return requested;
   }
 
   Future<void> openNotificationListenerSettings() async {
     await _native.openNotificationListenerSettings();
+  }
+
+  Future<void> openAutostartOrAppSettings() async {
+    await _native.openAutostartOrAppSettings();
   }
 
   Future<void> setBankSyncEnabled(bool enabled) async {
@@ -808,6 +854,72 @@ class BankTrackerProvider extends ChangeNotifier {
     final minuteKey = raw.timestamp.millisecondsSinceEpoch ~/ 60000;
     final extHash = 'notif|${raw.packageName}|${parsed.amount.toStringAsFixed(2)}|$minuteKey';
     if (await _db.hasTransactionWithExternalHash(extHash)) {
+      return false;
+    }
+    final alreadyInInbox = _pendingNotifications.any(
+      (p) =>
+          p.packageName == raw.packageName &&
+          (p.parsedAmount - parsed.amount).abs() < 0.005 &&
+          (p.receivedAt.millisecondsSinceEpoch ~/ 60000) == minuteKey,
+    );
+    if (alreadyInInbox) {
+      return false;
+    }
+
+    // Cross-app deduplication (e.g. Google Wallet + BPER, PayPal + BPER) within ±60 seconds
+    const crossAppWindow = Duration(seconds: 60);
+    final matchingCrossAppTx = _allTransactions.any((tx) {
+      if (tx.source != TransactionSource.notification) return false;
+      final sameDirection = (parsed.isExpense && tx.isExpense) ||
+          (!parsed.isExpense && tx.isIncome);
+      if (!sameDirection) return false;
+      if ((tx.amount - parsed.amount).abs() >= 0.005) return false;
+      if (tx.date.difference(raw.timestamp).abs() > crossAppWindow) {
+        return false;
+      }
+      final hashParts = tx.externalHash?.split('|');
+      final txPkg = (hashParts != null &&
+              hashParts.length >= 2 &&
+              hashParts[0] == 'notif')
+          ? hashParts[1]
+          : null;
+      if (txPkg != null) {
+        return txPkg != raw.packageName;
+      }
+      return tx.sourceApp != null && tx.sourceApp != parsed.sourceApp;
+    });
+    if (matchingCrossAppTx) {
+      return false;
+    }
+
+    PendingNotificationItem? matchingCrossAppInbox;
+    for (final p in _pendingNotifications) {
+      if (p.packageName == raw.packageName) continue;
+      if (p.isExpense != parsed.isExpense) continue;
+      if ((p.parsedAmount - parsed.amount).abs() >= 0.005) continue;
+      if (p.receivedAt.difference(raw.timestamp).abs() > crossAppWindow) {
+        continue;
+      }
+      matchingCrossAppInbox = p;
+      break;
+    }
+    if (matchingCrossAppInbox != null) {
+      final existingIsGeneric = BankNotificationParser.isGenericMerchantName(
+        matchingCrossAppInbox.parsedMerchant,
+      );
+      final incomingIsGeneric = BankNotificationParser.isGenericMerchantName(
+        parsed.merchant,
+      );
+      if (existingIsGeneric && !incomingIsGeneric) {
+        final enriched = matchingCrossAppInbox.copyWith(
+          parsedMerchant: parsed.merchant,
+          suggestedCategoryId: parsed.suggestedCategoryId,
+          matchedRecurringId: parsed.matchedRecurringId ??
+              matchingCrossAppInbox.matchedRecurringId,
+        );
+        await _db.insertPendingNotification(enriched);
+        await reloadAll();
+      }
       return false;
     }
 

@@ -76,10 +76,37 @@ class NativeBridgeService {
     }
   }
 
+  Future<bool> isNotificationListenerConnected() async {
+    if (!supportsBankNotificationListener) return false;
+    try {
+      final res = await _methodChannel.invokeMethod<bool>('isNotificationListenerConnected');
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> requestNotificationListenerRebind() async {
+    if (!supportsBankNotificationListener) return false;
+    try {
+      final res = await _methodChannel.invokeMethod<bool>('requestNotificationListenerRebind');
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> openNotificationListenerSettings() async {
     if (!supportsBankNotificationListener) return;
     try {
       await _methodChannel.invokeMethod('openNotificationListenerSettings');
+    } catch (_) {}
+  }
+
+  Future<void> openAutostartOrAppSettings() async {
+    if (!supportsBankNotificationListener) return;
+    try {
+      await _methodChannel.invokeMethod('openAutostartOrAppSettings');
     } catch (_) {}
   }
 

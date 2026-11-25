@@ -1,8 +1,99 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:spese_app/models/bank_source_app.dart';
 import 'package:spese_app/models/merchant_rule.dart';
 import 'package:spese_app/models/recurring_expense.dart';
+import 'package:spese_app/providers/bank_tracker_provider.dart';
+import 'package:spese_app/screens/settings_screen.dart';
 import 'package:spese_app/services/bank_notification_parser.dart';
+import 'package:spese_app/services/database_helper.dart';
 import 'package:spese_app/services/import_export_service.dart';
+import 'package:spese_app/services/native_bridge_service.dart';
+import 'package:spese_app/services/notification_service.dart';
+import 'package:spese_app/services/reminder_planner.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+class _NoopDeliveryAdapter implements NotificationDeliveryAdapter {
+  @override
+  Future<void> cancelAll() async {}
+
+  @override
+  Future<void> schedule(ScheduledReminder reminder) async {}
+}
+
+class _FakeNativeBridge implements NativeBridgeService {
+  bool featureAvailable = true;
+  bool listenerGranted = true;
+  bool listenerConnected = false;
+  int rebindCalls = 0;
+  int autostartSettingsCalls = 0;
+  Set<String> lastSyncedPackages = {};
+  bool? lastSyncedEnabled;
+  final List<RawBankNotification> queued = [];
+  final StreamController<RawBankNotification> liveController =
+      StreamController<RawBankNotification>.broadcast();
+
+  @override
+  bool get supportsBankNotificationListener => true;
+
+  @override
+  Future<bool> hasNotificationListenerFeature() async => featureAvailable;
+
+  @override
+  Future<bool> isNotificationListenerEnabled() async => listenerGranted;
+
+  @override
+  Future<bool> isNotificationListenerConnected() async => listenerConnected;
+
+  @override
+  Future<bool> requestNotificationListenerRebind() async {
+    rebindCalls++;
+    return true;
+  }
+
+  @override
+  Future<void> openNotificationListenerSettings() async {}
+
+  @override
+  Future<void> openAutostartOrAppSettings() async {
+    autostartSettingsCalls++;
+  }
+
+  @override
+  Future<void> syncNotificationConfig({
+    required bool enabled,
+    required Set<String> monitoredPackages,
+  }) async {
+    lastSyncedEnabled = enabled;
+    lastSyncedPackages = Set<String>.from(monitoredPackages);
+  }
+
+  @override
+  Future<List<RawBankNotification>> drainPendingNotifications() async {
+    final copy = List<RawBankNotification>.from(queued);
+    queued.clear();
+    return copy;
+  }
+
+  @override
+  Stream<RawBankNotification> get liveNotifications => liveController.stream;
+
+  @override
+  Future<List<InstalledAppInfo>> getInstalledApps() async => const [];
+
+  @override
+  Future<String?> pickTextFile({String dialogTitle = 'Seleziona file'}) async => null;
+
+  @override
+  Future<String?> saveTextFile({
+    required String fileName,
+    required String mimeType,
+    required String content,
+  }) async => null;
+}
 
 void main() {
   group('Universal BankNotificationParser', () {
@@ -113,6 +204,68 @@ void main() {
       expect(parsed.shouldAutoSave, isTrue);
       expect(parsed.suggestedCategoryId, 'abbonamenti');
     });
+
+    test('includes real BPER Android package (it.gruppobper.ams.android.bper) and Scalapay in defaults', () {
+      expect(
+        BankSourceApp.defaultMonitoredPackages,
+        contains('it.gruppobper.ams.android.bper'),
+      );
+      expect(
+        BankSourceApp.resolveAppName('it.gruppobper.ams.android.bper'),
+        'BPER Banca',
+      );
+      expect(
+        BankSourceApp.defaultMonitoredPackages,
+        contains('com.scalapay.scalapay_customer_app'),
+      );
+    });
+
+    test('parses Euro/Eur case-insensitively and does not drop contactless payments mentioning PIN', () {
+      final bperEuro = BankNotificationParser.parse(
+        packageName: 'it.gruppobper.ams.android.bper',
+        appName: 'BPER',
+        title: 'BPER Banca',
+        body: 'Pagamento contactless senza PIN di 14,50 Euro presso BAR CENTRALE',
+        receivedAt: DateTime(2026, 11, 25, 10, 15),
+        rules: const [],
+        activeRecurring: const [],
+        paidRecurringIdsThisMonth: const {},
+      );
+
+      expect(bperEuro, isNotNull);
+      expect(bperEuro!.amount, closeTo(14.50, 0.001));
+      expect(bperEuro.isExpense, isTrue);
+      expect(bperEuro.sourceApp, 'BPER Banca');
+      expect(bperEuro.merchant, 'Bar Centrale');
+
+      final walletEur = BankNotificationParser.parse(
+        packageName: 'com.google.android.apps.walletnfcrel',
+        appName: 'Wallet',
+        title: 'Esselunga',
+        body: 'Eur 29,90 con Mastercard ****1234',
+        receivedAt: DateTime(2026, 11, 25, 10, 16),
+        rules: const [],
+        activeRecurring: const [],
+        paidRecurringIdsThisMonth: const {},
+      );
+
+      expect(walletEur, isNotNull);
+      expect(walletEur!.amount, closeTo(29.90, 0.001));
+      expect(walletEur.merchant, 'Esselunga');
+
+      // Real PIN reset / OTP security notification must STILL be filtered out
+      final pinNoise = BankNotificationParser.parse(
+        packageName: 'it.gruppobper.ams.android.bper',
+        appName: 'BPER',
+        title: 'Sicurezza carta',
+        body: 'Il tuo codice PIN temporaneo per carta 1234',
+        receivedAt: DateTime(2026, 11, 25, 10, 17),
+        rules: const [],
+        activeRecurring: const [],
+        paidRecurringIdsThisMonth: const {},
+      );
+      expect(pinNoise, isNull);
+    });
   });
 
   group('ImportExportService CSV & JSON', () {
@@ -170,6 +323,268 @@ Data;Causale;Dare;Avere
       expect(preview.newTransactions[0].amount, closeTo(35.50, 0.01));
       expect(preview.newTransactions[1].isIncome, isTrue);
       expect(preview.newTransactions[1].amount, closeTo(50.0, 0.01));
+    });
+  });
+
+  group('Seam 2: BankTrackerProvider notification ingestion, rebind & package migration', () {
+    setUp(() async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      await DatabaseHelper.setTestDatabasePath(inMemoryDatabasePath);
+    });
+
+    test('detects disconnected listener and requests rebind on init and resume', () async {
+      final native = _FakeNativeBridge()
+        ..listenerGranted = true
+        ..listenerConnected = false;
+      final provider = BankTrackerProvider(
+        notifications: NotificationService.withAdapter(_NoopDeliveryAdapter()),
+        native: native,
+        autoInit: false,
+      );
+
+      await provider.init();
+      expect(provider.androidListenerGranted, isTrue);
+      expect(provider.androidListenerConnected, isFalse);
+      expect(native.rebindCalls, 1);
+
+      // On resume while still disconnected, requests rebind again
+      await provider.onAppResumed();
+      expect(native.rebindCalls, 2);
+
+      // Once system binds listener, status flips to connected and stops rebinding
+      native.listenerConnected = true;
+      await provider.onAppResumed();
+      expect(provider.androidListenerConnected, isTrue);
+      expect(native.rebindCalls, 2);
+
+      provider.dispose();
+      await native.liveController.close();
+    });
+
+    test('drains queued background notifications and deduplicates live + resume delivery', () async {
+      final native = _FakeNativeBridge()..listenerConnected = true;
+      final provider = BankTrackerProvider(
+        notifications: NotificationService.withAdapter(_NoopDeliveryAdapter()),
+        native: native,
+        autoInit: false,
+      );
+
+      final purchaseTime = DateTime(2026, 11, 25, 11, 15);
+      final bperNotif = RawBankNotification(
+        packageName: 'it.gruppobper.ams.android.bper',
+        appName: 'BPER',
+        title: 'BPER Banca',
+        body: 'Pagamento autorizzato di 18,90 Euro presso CONAD SUPERSTORE',
+        timestamp: purchaseTime,
+      );
+
+      // Simulate native service always persisting to queue BEFORE emitting live signal
+      native.queued.add(bperNotif);
+      await provider.init();
+
+      expect(provider.pendingNotifications.length, 1);
+      expect(provider.pendingNotifications.first.parsedAmount, closeTo(18.90, 0.001));
+      expect(provider.pendingNotifications.first.appName, 'BPER Banca');
+
+      // Simulate duplicate delivery of the exact same notification via live stream
+      native.liveController.add(bperNotif);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(provider.pendingNotifications.length, 1);
+
+      // Simulate a new Google Wallet notification queued + live-signaled while running
+      final walletNotif = RawBankNotification(
+        packageName: 'com.google.android.apps.walletnfcrel',
+        appName: 'Wallet',
+        title: 'Bar Centrale',
+        body: 'Hai pagato 3,50 € con Mastercard',
+        timestamp: DateTime(2026, 11, 25, 11, 20),
+      );
+      native.queued.add(walletNotif);
+      native.liveController.add(walletNotif);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await provider.onAppResumed();
+
+      expect(provider.pendingNotifications.length, 2);
+
+      provider.dispose();
+      await native.liveController.close();
+    });
+
+    test('auto-merges real BPER package into existing saved monitored_packages', () async {
+      await DatabaseHelper.instance.setSetting(
+        'monitored_packages',
+        jsonEncode(['it.bper.smartbanking', 'com.google.android.apps.walletnfcrel']),
+      );
+
+      final native = _FakeNativeBridge()..listenerConnected = true;
+      final provider = BankTrackerProvider(
+        notifications: NotificationService.withAdapter(_NoopDeliveryAdapter()),
+        native: native,
+        autoInit: false,
+      );
+
+      await provider.init();
+
+      expect(
+        provider.monitoredPackages,
+        contains('it.gruppobper.ams.android.bper'),
+      );
+      expect(
+        native.lastSyncedPackages,
+        contains('it.gruppobper.ams.android.bper'),
+      );
+
+      provider.dispose();
+      await native.liveController.close();
+    });
+
+    test('deduplicates cross-app notification within 60s when first was auto-saved (even across minute boundary)', () async {
+      final native = _FakeNativeBridge()..listenerConnected = true;
+      final provider = BankTrackerProvider(
+        notifications: NotificationService.withAdapter(_NoopDeliveryAdapter()),
+        native: native,
+        autoInit: false,
+      );
+      await provider.init();
+      await provider.saveMerchantRule(
+        MerchantRule(
+          id: '',
+          merchantPattern: 'conad',
+          displayName: 'Conad',
+          categoryId: 'spesa',
+          autoSave: true,
+        ),
+        isNew: true,
+      );
+
+      // Wallet arrives at 12:00:55 and auto-saves
+      await provider.ingestRawBankNotification(
+        RawBankNotification(
+          packageName: 'com.google.android.apps.walletnfcrel',
+          appName: 'Google Wallet',
+          title: 'Conad',
+          body: 'Hai pagato 24,90 € con Mastercard',
+          timestamp: DateTime(2026, 11, 25, 12, 0, 55),
+        ),
+      );
+      expect(provider.allTransactions.length, 1);
+      expect(provider.pendingNotifications, isEmpty);
+
+      // BPER arrives 15 seconds later at 12:01:10 (different clock minute, <= 60s)
+      final secondAccepted = await provider.ingestRawBankNotification(
+        RawBankNotification(
+          packageName: 'it.gruppobper.ams.android.bper',
+          appName: 'BPER Banca',
+          title: 'BPER Banca',
+          body: 'Pagamento autorizzato di 24,90 Euro presso CONAD SUPERSTORE',
+          timestamp: DateTime(2026, 11, 25, 12, 1, 10),
+        ),
+      );
+
+      expect(secondAccepted, isFalse);
+      expect(provider.allTransactions.length, 1);
+      expect(provider.pendingNotifications, isEmpty);
+
+      provider.dispose();
+      await native.liveController.close();
+    });
+
+    test('deduplicates cross-app Inbox notifications within 60s and enriches generic merchant name', () async {
+      final native = _FakeNativeBridge()..listenerConnected = true;
+      final provider = BankTrackerProvider(
+        notifications: NotificationService.withAdapter(_NoopDeliveryAdapter()),
+        native: native,
+        autoInit: false,
+      );
+      await provider.init();
+
+      // 1. Wallet arrives with generic title -> falls back to "Pagamento Google Wallet" in Inbox
+      await provider.ingestRawBankNotification(
+        RawBankNotification(
+          packageName: 'com.google.android.apps.walletnfcrel',
+          appName: 'Google Wallet',
+          title: 'Google Wallet',
+          body: 'Pagamento effettuato di 24,90 €',
+          timestamp: DateTime(2026, 11, 25, 12, 0, 10),
+        ),
+      );
+      expect(provider.pendingNotifications.length, 1);
+      expect(provider.pendingNotifications.first.parsedMerchant, 'Pagamento Google Wallet');
+
+      // 2. BPER arrives 15s later with real merchant "CONAD SUPERSTORE" -> enriches Inbox item, no duplicate
+      await provider.ingestRawBankNotification(
+        RawBankNotification(
+          packageName: 'it.gruppobper.ams.android.bper',
+          appName: 'BPER Banca',
+          title: 'BPER Banca',
+          body: 'Pagamento autorizzato di 24,90 Euro presso CONAD SUPERSTORE',
+          timestamp: DateTime(2026, 11, 25, 12, 0, 25),
+        ),
+      );
+      expect(provider.pendingNotifications.length, 1);
+      expect(provider.pendingNotifications.first.parsedMerchant, 'Conad Superstore');
+      expect(provider.pendingNotifications.first.suggestedCategoryId, 'spesa');
+
+      // 3. Another purchase > 60s later (65s after first) is NOT deduplicated
+      await provider.ingestRawBankNotification(
+        RawBankNotification(
+          packageName: 'com.paypal.android.p2pmobile',
+          appName: 'PayPal',
+          title: 'PayPal',
+          body: 'Hai pagato 24,90 € presso Amazon',
+          timestamp: DateTime(2026, 11, 25, 12, 1, 20),
+        ),
+      );
+      expect(provider.pendingNotifications.length, 2);
+
+      provider.dispose();
+      await native.liveController.close();
+    });
+  });
+
+  group('Seam 3: SettingsScreen disconnected listener warning & MIUI controls', () {
+    setUp(() async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      await DatabaseHelper.setTestDatabasePath(inMemoryDatabasePath);
+    });
+
+    testWidgets('shows disconnected warning with Ricollega & Avvio automatico when granted but not bound', (tester) async {
+      final native = _FakeNativeBridge()
+        ..listenerGranted = true
+        ..listenerConnected = false;
+      final provider = BankTrackerProvider(
+        notifications: NotificationService.withAdapter(_NoopDeliveryAdapter()),
+        native: native,
+        autoInit: false,
+      );
+      await tester.runAsync(() async {
+        await provider.init();
+      });
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<BankTrackerProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: SettingsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Servizio notifiche scollegato'), findsOneWidget);
+      expect(find.text('Ricollega'), findsOneWidget);
+      expect(find.text('Avvio automatico / Batteria'), findsOneWidget);
+
+      await tester.tap(find.text('Ricollega'));
+      await tester.pumpAndSettle();
+      expect(native.rebindCalls, greaterThanOrEqualTo(2));
+
+      await tester.tap(find.text('Avvio automatico / Batteria'));
+      await tester.pumpAndSettle();
+      expect(native.autostartSettingsCalls, 1);
+
+      provider.dispose();
+      await native.liveController.close();
     });
   });
 }

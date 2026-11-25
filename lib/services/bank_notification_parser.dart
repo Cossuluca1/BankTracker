@@ -32,10 +32,14 @@ class ParsedBankNotification {
 class BankNotificationParser {
   static const List<String> _noiseKeywords = [
     'codice otp',
-    'otp',
     'codice di sicurezza',
     'codice temporaneo',
     'codice verifica',
+    'codice pin',
+    'pin temporaneo',
+    'il tuo pin',
+    'nuovo pin',
+    'reset pin',
     'verification code',
     'security code',
     'conferma l\'accesso',
@@ -48,8 +52,9 @@ class BankNotificationParser {
     'promozione',
     'invita un amico',
     'password',
-    'pin ',
   ];
+
+  static final RegExp _otpWordRegex = RegExp(r'\botp\b', caseSensitive: false);
 
   static const List<String> _incomeKeywords = [
     'accredito',
@@ -212,6 +217,7 @@ class BankNotificationParser {
     final lower = combined.toLowerCase();
 
     // 1. Filter out OTP / login / promotional noise
+    if (_otpWordRegex.hasMatch(lower)) return null;
     for (final noise in _noiseKeywords) {
       if (lower.contains(noise)) return null;
     }
@@ -331,13 +337,15 @@ class BankNotificationParser {
   }
 
   static _AmountExtraction? _extractAmount(String text) {
-    // Pattern 1: currency BEFORE amount (e.g. "€ 12,50", "-€45.90", "+EUR 1.250,00")
+    // Pattern 1: currency BEFORE amount (e.g. "€ 12,50", "-€45.90", "+EUR 1.250,00", "Eur 29,90", "Euro 14,50")
     final beforeRegex = RegExp(
-      r'([+-])?\s*(?:€|\bEUR\b|\beur\b)\s*([+-])?\s*(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:([.,])(\d{1,2}))?',
+      r'([+-])?\s*(?:€|\bEUR(?:O)?\b)\s*([+-])?\s*(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:([.,])(\d{1,2}))?',
+      caseSensitive: false,
     );
-    // Pattern 2: currency AFTER amount (e.g. "12,50 €", "-45,00 EUR", "1.250,00€")
+    // Pattern 2: currency AFTER amount (e.g. "12,50 €", "-45,00 EUR", "14,50 Euro", "1.250,00€")
     final afterRegex = RegExp(
-      r'([+-])?\s*(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:([.,])(\d{1,2}))?\s*(?:€|(?:EUR|eur)\b)',
+      r'([+-])?\s*(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:([.,])(\d{1,2}))?\s*(?:€|\bEUR(?:O)?\b)',
+      caseSensitive: false,
     );
 
     final m1 = beforeRegex.firstMatch(text);
@@ -415,6 +423,14 @@ class BankNotificationParser {
     }
 
     return isExpense ? 'Pagamento $fallbackAppName' : 'Accredito $fallbackAppName';
+  }
+
+  /// True when [merchant] is a generic fallback label (e.g. "Pagamento Google Wallet").
+  static bool isGenericMerchantName(String merchant) {
+    final lower = merchant.trim().toLowerCase();
+    return lower.isEmpty ||
+        lower.startsWith('pagamento ') ||
+        lower.startsWith('accredito ');
   }
 
   static String _cleanMerchantName(String raw) {

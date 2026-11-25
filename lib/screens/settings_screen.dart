@@ -75,36 +75,65 @@ class SettingsScreen extends StatelessWidget {
                 Card(
                   child: Column(
                     children: [
-                      if (provider.supportsAndroidBankSync)
+                      if (provider.supportsAndroidBankSync) ...[
                         ListTile(
                           leading: Icon(
-                            provider.androidListenerGranted
+                            (provider.androidListenerGranted &&
+                                    provider.androidListenerConnected)
                                 ? Icons.verified_user_rounded
                                 : Icons.warning_amber_rounded,
-                            color: provider.androidListenerGranted
+                            color: (provider.androidListenerGranted &&
+                                    provider.androidListenerConnected)
                                 ? AppColors.emerald
                                 : AppColors.warning,
                           ),
                           title: Text(
-                            provider.androidListenerGranted
-                                ? 'Accesso notifiche Android attivo'
-                                : 'Permesso notifiche bancarie non attivo',
+                            !provider.androidListenerGranted
+                                ? 'Permesso notifiche bancarie non attivo'
+                                : (provider.androidListenerConnected
+                                    ? 'Accesso notifiche Android attivo'
+                                    : 'Servizio notifiche scollegato'),
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           subtitle: Text(
-                            provider.androidListenerGranted
-                                ? 'BankTracker ascolta in locale le notifiche delle app selezionate.'
-                                : 'Tocca per abilitare BankTracker nelle impostazioni Android.',
+                            !provider.androidListenerGranted
+                                ? 'Tocca per abilitare BankTracker nelle impostazioni Android.'
+                                : (provider.androidListenerConnected
+                                    ? 'BankTracker ascolta in locale le notifiche delle app selezionate.'
+                                    : 'Permesso attivo ma Android/MIUI ha scollegato il servizio. Tocca Ricollega e abilita Avvio automatico.'),
                             style: const TextStyle(fontSize: 12),
                           ),
                           trailing: FilledButton.tonal(
                             onPressed: () async {
-                              await provider.openNotificationListenerSettings();
+                              if (!provider.androidListenerGranted) {
+                                await provider.openNotificationListenerSettings();
+                              } else if (!provider.androidListenerConnected) {
+                                await provider.rebindAndroidNotificationListener();
+                              } else {
+                                await provider.openNotificationListenerSettings();
+                              }
                             },
-                            child: Text(provider.androidListenerGranted ? 'Gestisci' : 'Attiva'),
+                            child: Text(
+                              !provider.androidListenerGranted
+                                  ? 'Attiva'
+                                  : (provider.androidListenerConnected
+                                      ? 'Gestisci'
+                                      : 'Ricollega'),
+                            ),
                           ),
-                        )
-                      else
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(Icons.battery_saver_rounded),
+                          title: const Text('Avvio automatico / Batteria'),
+                          subtitle: const Text(
+                            'Su Xiaomi/MIUI attiva Avvio automatico e imposta Risparmio energetico su "Nessuna restrizione"',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => provider.openAutostartOrAppSettings(),
+                        ),
+                      ] else
                         const ListTile(
                           leading: Icon(Icons.verified_outlined, color: AppColors.info),
                           title: Text('Edizione Pubblica / Desktop', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -390,7 +419,7 @@ class SettingsScreen extends StatelessWidget {
     final bodyCtrl = TextEditingController(
       text: 'Pagamento autorizzato di € 24,90 presso CONAD SUPERSTORE con carta ****1234',
     );
-    String pkg = 'it.bper.smartbanking';
+    String pkg = 'it.gruppobper.ams.android.bper';
 
     await showDialog<void>(
       context: context,
@@ -409,7 +438,7 @@ class SettingsScreen extends StatelessWidget {
                     ActionChip(
                       label: const Text('BPER Carta', style: TextStyle(fontSize: 11)),
                       onPressed: () => setState(() {
-                        pkg = 'it.bper.smartbanking';
+                        pkg = 'it.gruppobper.ams.android.bper';
                         titleCtrl.text = 'BPER Banca';
                         bodyCtrl.text =
                             'Pagamento autorizzato di € 24,90 presso CONAD SUPERSTORE con carta ****1234';

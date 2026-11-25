@@ -5,8 +5,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -50,6 +52,12 @@ class MainActivity : FlutterActivity() {
                     "isNotificationListenerEnabled" -> {
                         result.success(isNotificationServiceEnabled())
                     }
+                    "isNotificationListenerConnected" -> {
+                        result.success(BankNotificationListenerService.isConnected)
+                    }
+                    "requestNotificationListenerRebind" -> {
+                        result.success(requestNotificationRebind())
+                    }
                     "openNotificationListenerSettings" -> {
                         try {
                             val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
@@ -59,6 +67,10 @@ class MainActivity : FlutterActivity() {
                         } catch (e: Exception) {
                             result.error("SETTINGS_ERROR", e.message, null)
                         }
+                    }
+                    "openAutostartOrAppSettings" -> {
+                        openAutostartOrAppSettings()
+                        result.success(true)
                     }
                     "setNotificationConfig" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: true
@@ -136,11 +148,58 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onDestroy() {
+        BankNotificationListenerService.liveCallback = null
+        super.onDestroy()
+    }
+
     private fun isNotificationServiceEnabled(): Boolean {
         val cn = ComponentName(this, BankNotificationListenerService::class.java)
         val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
             ?: return false
-        return flat.contains(cn.flattenToString())
+        return flat.split(":").any { entry ->
+            val parsed = ComponentName.unflattenFromString(entry)
+            parsed == cn || entry == cn.flattenToString()
+        }
+    }
+
+    private fun requestNotificationRebind(): Boolean {
+        if (!hasNotificationServiceDeclared() || !isNotificationServiceEnabled()) {
+            return false
+        }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                val cn = ComponentName(this, BankNotificationListenerService::class.java)
+                NotificationListenerService.requestRebind(cn)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        } else {
+            false
+        }
+    }
+
+    private fun openAutostartOrAppSettings() {
+        val candidates = listOf(
+            Intent().setComponent(
+                ComponentName(
+                    "com.miui.securitycenter",
+                    "com.miui.permcenter.autostart.AutoStartManagementActivity"
+                )
+            ),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", packageName, null)
+            }
+        )
+        for (intent in candidates) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                return
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun loadLaunchableApps(): List<Map<String, String>> {

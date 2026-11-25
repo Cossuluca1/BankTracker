@@ -12,6 +12,7 @@ class BankSourceApp {
 
   static const List<BankSourceApp> knownApps = [
     // Major Italian banks
+    BankSourceApp(packageName: 'it.gruppobper.ams.android.bper', displayName: 'BPER Banca', group: 'Banca IT'),
     BankSourceApp(packageName: 'it.bper.smartbanking', displayName: 'BPER Banca', group: 'Banca IT'),
     BankSourceApp(packageName: 'it.bper.bpercard', displayName: 'BPER Card', group: 'Banca IT'),
     BankSourceApp(packageName: 'com.latuabancaperandroid', displayName: 'Intesa Sanpaolo', group: 'Banca IT'),
@@ -47,6 +48,7 @@ class BankSourceApp {
     BankSourceApp(packageName: 'com.google.android.apps.walletnfcrel', displayName: 'Google Wallet', group: 'Wallet & Carte'),
     BankSourceApp(packageName: 'com.satispay.customer', displayName: 'Satispay', group: 'Wallet & Carte'),
     BankSourceApp(packageName: 'com.paypal.android.p2pmobile', displayName: 'PayPal', group: 'Wallet & Carte'),
+    BankSourceApp(packageName: 'com.scalapay.scalapay_customer_app', displayName: 'Scalapay', group: 'Wallet & Carte'),
     BankSourceApp(packageName: 'it.icbpi.mobile', displayName: 'Nexi Pay', group: 'Wallet & Carte'),
     BankSourceApp(packageName: 'com.americanexpress.android.acctsvcs.it', displayName: 'American Express', group: 'Wallet & Carte'),
     BankSourceApp(packageName: 'com.sumup.pay', displayName: 'SumUp Pay', group: 'Wallet & Carte'),
