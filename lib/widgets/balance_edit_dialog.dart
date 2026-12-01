@@ -120,8 +120,8 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
                   color: theme.colorScheme.primary,
                 ),
               ),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.euro_rounded),
+              decoration: InputDecoration(
+                prefixIcon: Icon(MoneyFormatter.currencyIcon),
                 hintText: '0.00',
               ),
             ),
@@ -222,8 +222,10 @@ Future<void> showAccountFormDialog(
                   FilteringTextInputFormatter.allow(RegExp(r'^-?\d*[\.,]?\d{0,2}')),
                 ],
                 decoration: InputDecoration(
-                  labelText: isNew ? 'Saldo attuale (€)' : 'Saldo reale oggi (€)',
-                  prefixIcon: const Icon(Icons.euro_rounded),
+                  labelText: isNew
+                      ? MoneyFormatter.currencyLabel('Saldo attuale')
+                      : MoneyFormatter.currencyLabel('Saldo reale oggi'),
+                  prefixIcon: Icon(MoneyFormatter.currencyIcon),
                   isDense: true,
                 ),
               ),
@@ -265,7 +267,7 @@ Future<void> showAccountFormDialog(
                         border: Border.all(
                           color: sel
                               ? Color(colorVal)
-                              : Colors.grey.withValues(alpha: 0.3),
+                              : Theme.of(ctx).colorScheme.outlineVariant,
                         ),
                       ),
                       child: Icon(
@@ -485,9 +487,9 @@ Future<void> showAccountTransferDialog(
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),
                 ],
-                decoration: const InputDecoration(
-                  labelText: 'Importo (€) *',
-                  prefixIcon: Icon(Icons.euro_rounded),
+                decoration: InputDecoration(
+                  labelText: '${MoneyFormatter.currencyLabel('Importo')} *',
+                  prefixIcon: Icon(MoneyFormatter.currencyIcon),
                   isDense: true,
                 ),
               ),

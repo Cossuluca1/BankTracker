@@ -475,4 +475,59 @@ void main() {
 
     await tester.runAsync(() => DatabaseHelper.instance.close());
   });
+
+  testWidgets('Compact 360px phone with 1.35x text scale & dark mode renders all tabs without overflow', (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.35;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    late BankTrackerProvider provider;
+    await tester.runAsync(() async {
+      await DatabaseHelper.setTestDatabasePath(inMemoryDatabasePath);
+      provider = BankTrackerProvider(autoInit: false);
+      await provider.reloadAll();
+      await provider.setLanguagePreference('it');
+      await provider.setThemeMode(ThemeMode.dark);
+      await provider.setCurrentMainBalance(1850.0);
+      await provider.addTransaction(
+        title: 'Supermercato Conad',
+        amount: 64.50,
+        type: TransactionType.expense,
+        categoryId: 'spesa',
+        date: DateTime.now(),
+      );
+    });
+
+    await tester.pumpWidget(BankTrackerApp(providerOverride: provider));
+    await tester.pumpAndSettle();
+
+    // Home renders cleanly at 360px & 1.35x text scale
+    expect(find.text('Saldo Spendibile Reale'), findsOneWidget);
+
+    // Switch across all remaining tabs and verify zero layout exceptions
+    final navBar = find.byType(NavigationBar);
+    for (final tab in ['Fisse', 'Movimenti', 'Salvadanai', 'Analisi']) {
+      await tester.tap(find.descendant(of: navBar, matching: find.text(tab)));
+      await tester.pumpAndSettle();
+    }
+
+    // Verify Analytics 2+1 compact layout shows daily average strip
+    expect(find.text('Media / giorno'), findsOneWidget);
+
+    // Verify Transactions search clear button appears and clears query
+    await tester.tap(find.descendant(of: navBar, matching: find.text('Movimenti')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Conad');
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.close_rounded), findsNothing);
+
+    expect(tester.takeException(), isNull);
+    await tester.runAsync(() => DatabaseHelper.instance.close());
+  });
 }

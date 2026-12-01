@@ -79,14 +79,19 @@ class _RecurringScreenState extends State<RecurringScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        l10n.monthlyFixedCommitment,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurfaceVariant,
+                      Expanded(
+                        child: Text(
+                          l10n.monthlyFixedCommitment,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
@@ -172,24 +177,36 @@ class _RecurringScreenState extends State<RecurringScreen> {
                 padding: const EdgeInsets.all(28),
                 child: Column(
                   children: [
-                    Icon(
-                      Icons.event_repeat_rounded,
-                      size: 52,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: AppColors.fixedAccent.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(
+                        Icons.event_repeat_rounded,
+                        size: 28,
+                        color: AppColors.fixedAccent,
+                      ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     Text(
                       l10n.noFixedEmptyTitle,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      style: theme.textTheme.titleMedium,
+                      textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 6),
                     Text(
                       l10n.noFixedEmptySubtitle,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.tonalIcon(
+                      onPressed: () => _openForm(context),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(l10n.newFixed),
                     ),
                   ],
                 ),

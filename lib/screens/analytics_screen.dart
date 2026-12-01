@@ -42,38 +42,101 @@ class AnalyticsScreen extends StatelessWidget {
           const MonthSelector(),
           const SizedBox(height: 12),
 
-          // KPI COMPARISON ROW (vs previous month + daily average)
-          Row(
-            children: [
-              Expanded(
-                child: _KpiCard(
-                  label: l10n.monthExpenses,
-                  value: MoneyFormatter.format(comparison.currentExpenses, discreet: discreet),
-                  deltaPercent: comparison.expenseDeltaPercent,
-                  invertDeltaColors: true, // lower expenses = green
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _KpiCard(
-                  label: l10n.monthIncome,
-                  value: MoneyFormatter.format(comparison.currentIncome, discreet: discreet),
-                  deltaPercent: comparison.incomeDeltaPercent,
-                  invertDeltaColors: false,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _KpiCard(
-                  label: 'Media / giorno',
-                  value: MoneyFormatter.format(
-                    comparison.dailyAverageExpense,
-                    discreet: discreet,
+          // KPI COMPARISON (adaptive: 2+1 on compact phones, 3-up on wide screens)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final expensesCard = _KpiCard(
+                label: l10n.monthExpenses,
+                value: MoneyFormatter.format(comparison.currentExpenses, discreet: discreet),
+                deltaPercent: comparison.expenseDeltaPercent,
+                invertDeltaColors: true, // lower expenses = green
+              );
+              final incomeCard = _KpiCard(
+                label: l10n.monthIncome,
+                value: MoneyFormatter.format(comparison.currentIncome, discreet: discreet),
+                deltaPercent: comparison.incomeDeltaPercent,
+                invertDeltaColors: false,
+              );
+              if (constraints.maxWidth >= 460) {
+                return Row(
+                  children: [
+                    Expanded(child: expensesCard),
+                    const SizedBox(width: 10),
+                    Expanded(child: incomeCard),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _KpiCard(
+                        label: 'Media / giorno',
+                        value: MoneyFormatter.format(
+                          comparison.dailyAverageExpense,
+                          discreet: discreet,
+                        ),
+                        subtitle: 'Spese giornaliere',
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: expensesCard),
+                      const SizedBox(width: 10),
+                      Expanded(child: incomeCard),
+                    ],
                   ),
-                  subtitle: 'Spese giornaliere',
-                ),
-              ),
-            ],
+                  const SizedBox(height: 10),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              Icons.calendar_today_rounded,
+                              size: 16,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Media / giorno',
+                                  style: theme.textTheme.labelMedium,
+                                ),
+                                Text(
+                                  'Spese giornaliere',
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            MoneyFormatter.format(
+                              comparison.dailyAverageExpense,
+                              discreet: discreet,
+                            ),
+                            style: MoneyFormatter.tabular(const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                            )),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
 
           const SizedBox(height: 14),
@@ -88,22 +151,28 @@ class AnalyticsScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        l10n.incomeVsExpenses,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      Expanded(
+                        child: Text(
+                          l10n.incomeVsExpenses,
+                          style: theme.textTheme.titleMedium,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       SegmentedButton<int>(
                         showSelectedIcon: false,
                         style: const ButtonStyle(
-                          visualDensity: VisualDensity.compact,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.standard,
                         ),
                         segments: const [
-                          ButtonSegment(value: 6, label: Text('6M', style: TextStyle(fontSize: 11))),
-                          ButtonSegment(value: 12, label: Text('12M', style: TextStyle(fontSize: 11))),
+                          ButtonSegment(value: 6, label: Text('6M', style: TextStyle(fontSize: 12))),
+                          ButtonSegment(value: 12, label: Text('12M', style: TextStyle(fontSize: 12))),
                         ],
                         selected: {provider.analyticsMonths},
-                        onSelectionChanged: (s) => provider.setAnalyticsMonths(s.first),
+                        onSelectionChanged: (s) {
+                          HapticFeedback.selectionClick();
+                          provider.setAnalyticsMonths(s.first);
+                        },
                       ),
                     ],
                   ),
@@ -156,8 +225,10 @@ class AnalyticsScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    alignment: WrapAlignment.spaceBetween,
                     children: [
                       Text(
                         'Fisse: ${MoneyFormatter.format(monthSummary.fixedPaid, discreet: discreet)} (${(fixedRatio * 100).toStringAsFixed(0)}%)',
@@ -204,7 +275,10 @@ class AnalyticsScreen extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(
                               '${l10n.filterVariable} • ${l10n.allAccounts}',
-                              style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ],
                         ),
@@ -639,10 +713,10 @@ class AnalyticsScreen extends StatelessWidget {
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'^\d*[\.,]?\d{0,2}')),
               ],
-              decoration: const InputDecoration(
-                labelText: 'Budget mensile (€)',
+              decoration: InputDecoration(
+                labelText: MoneyFormatter.currencyLabel('Budget mensile'),
                 hintText: 'Es. 250.00',
-                prefixIcon: Icon(Icons.euro_rounded),
+                prefixIcon: Icon(MoneyFormatter.currencyIcon),
               ),
             ),
           ],
@@ -701,33 +775,33 @@ class _KpiCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               label,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 5),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
                 value,
                 style: MoneyFormatter.tabular(const TextStyle(
-                  fontSize: 15,
+                  fontSize: 17,
                   fontWeight: FontWeight.w900,
                 )),
               ),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 6),
             if (deltaPercent != null)
               _DeltaBadge(
                 deltaPercent: deltaPercent!,
@@ -737,7 +811,7 @@ class _KpiCard extends StatelessWidget {
               Text(
                 subtitle ?? 'vs mese prec. —',
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 11.5,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 maxLines: 1,

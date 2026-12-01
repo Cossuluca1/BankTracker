@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../l10n/l10n_ext.dart';
@@ -23,8 +24,15 @@ class TransactionsScreen extends StatefulWidget {
 }
 
 class _TransactionsScreenState extends State<TransactionsScreen> {
+  final TextEditingController _searchCtrl = TextEditingController();
   _TxFilter _filter = _TxFilter.all;
   String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -101,9 +109,21 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
+              controller: _searchCtrl,
+              textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: l10n.searchMerchantHint,
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                suffixIcon: _query.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 19),
+                        tooltip: l10n.close,
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _query = '');
+                        },
+                      )
+                    : null,
                 isDense: true,
               ),
               onChanged: (v) => setState(() => _query = v),
@@ -133,19 +153,29 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  l10n.txCountLabel(filtered.length),
-                  style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                ),
-                Text(
-                  l10n.netLabel(
-                    MoneyFormatter.format(totalFiltered, discreet: discreet, showPlus: true),
+                Flexible(
+                  child: Text(
+                    l10n.txCountLabel(filtered.length),
+                    style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  style: MoneyFormatter.tabular(TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: totalFiltered >= 0 ? AppColors.income : AppColors.expense,
-                  )),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    l10n.netLabel(
+                      MoneyFormatter.format(totalFiltered, discreet: discreet, showPlus: true),
+                    ),
+                    style: MoneyFormatter.tabular(TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: totalFiltered >= 0 ? AppColors.income : AppColors.expense,
+                    )),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                  ),
                 ),
               ],
             ),
@@ -154,49 +184,89 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           Expanded(
             child: filtered.isEmpty
                 ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.receipt_long_rounded,
-                          size: 48,
-                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          l10n.noTxThisMonth,
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Icon(
+                              (_query.isNotEmpty || _filter != _TxFilter.all)
+                                  ? Icons.filter_alt_off_rounded
+                                  : Icons.receipt_long_rounded,
+                              size: 28,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            l10n.noTxThisMonth,
+                            style: theme.textTheme.titleSmall,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 14),
+                          if (_query.isNotEmpty || _filter != _TxFilter.all)
+                            FilledButton.tonalIcon(
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() {
+                                  _query = '';
+                                  _filter = _TxFilter.all;
+                                });
+                              },
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: Text(l10n.all),
+                            )
+                          else
+                            FilledButton.tonalIcon(
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const AddTransactionScreen(),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.add_rounded, size: 18),
+                              label: Text(l10n.newExpense),
+                            ),
+                        ],
+                      ),
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
                     itemCount: grouped.length,
                     itemBuilder: (_, idx) {
                       final entry = grouped[idx];
+                      final items = entry.$2;
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+                            padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
                             child: Text(
                               entry.$1,
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.w800,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ),
                           Card(
-                            child: ListView.separated(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: entry.$2.length,
-                              separatorBuilder: (_, _) => const Divider(height: 1),
-                              itemBuilder: (_, i) =>
-                                  TransactionTile(transaction: entry.$2[i]),
+                            child: Column(
+                              children: [
+                                for (int i = 0; i < items.length; i++) ...[
+                                  if (i > 0) const Divider(height: 1),
+                                  TransactionTile(transaction: items[i]),
+                                ],
+                              ],
                             ),
                           ),
                         ],
@@ -211,10 +281,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   Widget _chip(_TxFilter filter, String label) {
     return FilterChip(
-      label: Text(label, style: const TextStyle(fontSize: 12)),
+      label: Text(label, style: const TextStyle(fontSize: 12.5)),
       selected: _filter == filter,
-      visualDensity: VisualDensity.compact,
-      onSelected: (_) => setState(() => _filter = filter),
+      onSelected: (_) {
+        HapticFeedback.selectionClick();
+        setState(() => _filter = filter);
+      },
     );
   }
 

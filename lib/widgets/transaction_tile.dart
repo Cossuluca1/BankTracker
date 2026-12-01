@@ -88,18 +88,20 @@ class TransactionTile extends StatelessWidget {
             );
           }
         },
-        leading: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: (transaction.isAccountTransfer ? AppColors.info : category.color)
-                .withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(
-            transaction.isAccountTransfer ? Icons.swap_horiz_rounded : category.icon,
-            color: transaction.isAccountTransfer ? AppColors.info : category.color,
-            size: 20,
+        leading: ExcludeSemantics(
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: (transaction.isAccountTransfer ? AppColors.info : category.color)
+                  .withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              transaction.isAccountTransfer ? Icons.swap_horiz_rounded : category.icon,
+              color: transaction.isAccountTransfer ? AppColors.info : category.color,
+              size: 20,
+            ),
           ),
         ),
         title: Row(
@@ -185,6 +187,7 @@ class TransactionTile extends StatelessWidget {
 
   void _showTransferInfo(BuildContext context) {
     final isAccTransfer = transaction.isAccountTransfer;
+    final l10n = context.l10n;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -199,7 +202,7 @@ class TransactionTile extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Chiudi'),
+            child: Text(l10n.close),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.expense),
@@ -207,7 +210,7 @@ class TransactionTile extends StatelessWidget {
               Navigator.of(ctx).pop();
               context.read<BankTrackerProvider>().deleteTransaction(transaction.id);
             },
-            child: const Text('Elimina'),
+            child: Text(l10n.delete),
           ),
         ],
       ),
@@ -224,7 +227,7 @@ class _MiniBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2.5),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.13),
         borderRadius: BorderRadius.circular(6),
@@ -232,7 +235,7 @@ class _MiniBadge extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
           color: color,
         ),

@@ -195,16 +195,31 @@ class _BankTrackerShellState extends State<BankTrackerShell>
         index: _currentIndex,
         children: screens,
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
-        destinations: navItems.map((item) {
-          return NavigationDestination(
-            icon: _badgedIcon(item.$1, item.$4),
-            selectedIcon: _badgedIcon(item.$2, item.$4),
-            label: item.$3,
-          );
-        }).toList(),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: Theme.of(context).dividerTheme.color ??
+                  Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+        ),
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (idx) {
+            if (idx != _currentIndex) {
+              HapticFeedback.selectionClick();
+              setState(() => _currentIndex = idx);
+            }
+          },
+          destinations: navItems.map((item) {
+            return NavigationDestination(
+              icon: _badgedIcon(item.$1, item.$4),
+              selectedIcon: _badgedIcon(item.$2, item.$4),
+              label: item.$3,
+            );
+          }).toList(),
+        ),
       ),
     );
   }

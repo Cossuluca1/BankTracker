@@ -1039,7 +1039,9 @@ class _CategoriesScreen extends StatelessWidget {
                           color: sel ? Color(colorVal).withValues(alpha: 0.2) : null,
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: sel ? Color(colorVal) : Colors.grey.withValues(alpha: 0.25),
+                            color: sel
+                                ? Color(colorVal)
+                                : Theme.of(ctx).colorScheme.outlineVariant,
                           ),
                         ),
                         child: Icon(IconCatalog.getIcon(k), size: 18, color: Color(colorVal)),

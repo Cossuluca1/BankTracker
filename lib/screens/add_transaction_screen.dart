@@ -145,6 +145,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           if (_isEditing)
             IconButton(
               icon: const Icon(Icons.delete_outline_rounded, color: AppColors.expense),
+              tooltip: l10n.delete,
               onPressed: _delete,
             ),
         ],
@@ -206,10 +207,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ),
                     decoration: InputDecoration(
                       labelText: (_isExpense && _isFixed && _isInstallment)
-                          ? 'Importo singola rata (€) *'
-                          : 'Importo (€) *',
+                          ? '${MoneyFormatter.currencyLabel('Importo singola rata')} *'
+                          : '${l10n.amountWithSymbol(MoneyFormatter.currencySymbol)} *',
                       hintText: '0.00',
-                      prefixIcon: const Icon(Icons.euro_rounded),
+                      prefixIcon: Icon(MoneyFormatter.currencyIcon),
                     ),
                     onChanged: (_) => setState(() {}),
                     validator: (v) {

@@ -40,78 +40,124 @@ class SavingsScreen extends StatelessWidget {
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF0F172A), Color(0xFF0369A1)],
+                stops: [0.0, 0.52, 1.0],
+                colors: [
+                  Color(0xFF0B1220),
+                  Color(0xFF0D2A45),
+                  Color(0xFF0369A1),
+                ],
               ),
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(AppRadii.hero),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.12),
+              ),
+              boxShadow: AppTheme.heroShadow(theme.brightness),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   l10n.totalSavingsLabel,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  style: const TextStyle(
+                    color: AppColors.heroTextSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  MoneyFormatter.format(provider.totalSavings, discreet: discreet),
-                  style: MoneyFormatter.tabular(const TextStyle(
-                    color: Colors.white,
-                    fontSize: 34,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.8,
-                  )),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    MoneyFormatter.format(provider.totalSavings, discreet: discreet),
+                    style: MoneyFormatter.tabular(const TextStyle(
+                      color: AppColors.heroTextPrimary,
+                      fontSize: 34,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.8,
+                    )),
+                  ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(14),
+                    color: Colors.white.withValues(alpha: 0.09),
+                    borderRadius: BorderRadius.circular(AppRadii.input),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.08),
+                    ),
                   ),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            provider.accounts.length > 1
-                                ? l10n.allAccounts
-                                : provider.accountName,
-                            style: const TextStyle(color: Colors.white60, fontSize: 11),
-                          ),
-                          Text(
-                            MoneyFormatter.format(
-                              provider.currentMainBalance,
-                              discreet: discreet,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              provider.accounts.length > 1
+                                  ? l10n.allAccounts
+                                  : provider.accountName,
+                              style: const TextStyle(
+                                color: AppColors.heroTextMuted,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            style: MoneyFormatter.tabular(const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14,
-                            )),
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                MoneyFormatter.format(
+                                  provider.currentMainBalance,
+                                  discreet: discreet,
+                                ),
+                                style: MoneyFormatter.tabular(const TextStyle(
+                                  color: AppColors.heroTextPrimary,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14.5,
+                                )),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            l10n.totalNetWorth,
-                            style: const TextStyle(color: Colors.white60, fontSize: 11),
-                          ),
-                          Text(
-                            MoneyFormatter.format(
-                              provider.totalNetWorth,
-                              discreet: discreet,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              l10n.totalNetWorth,
+                              style: const TextStyle(
+                                color: AppColors.heroTextMuted,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            style: MoneyFormatter.tabular(const TextStyle(
-                              color: Color(0xFF7DD3FC),
-                              fontWeight: FontWeight.w900,
-                              fontSize: 15,
-                            )),
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                MoneyFormatter.format(
+                                  provider.totalNetWorth,
+                                  discreet: discreet,
+                                ),
+                                style: MoneyFormatter.tabular(const TextStyle(
+                                  color: AppColors.heroInfo,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 15.5,
+                                )),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -119,7 +165,11 @@ class SavingsScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 const Text(
                   'Ogni versamento sposta soldi dal conto principale al salvadanaio senza risultare una spesa nelle statistiche.',
-                  style: TextStyle(color: Colors.white60, fontSize: 11),
+                  style: TextStyle(
+                    color: AppColors.heroTextMuted,
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
                 ),
               ],
             ),
@@ -132,24 +182,36 @@ class SavingsScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(28),
                 child: Column(
                   children: [
-                    Icon(
-                      Icons.savings_outlined,
-                      size: 52,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: AppColors.info.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(
+                        Icons.savings_outlined,
+                        size: 28,
+                        color: AppColors.info,
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    const Text(
+                    const SizedBox(height: 14),
+                    Text(
                       'Nessun salvadanaio ancora creato',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      style: theme.textTheme.titleMedium,
+                      textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 6),
                     Text(
                       'Crea conti risparmio separati (es. Fondo Emergenze, Libretto, Vacanze) e sposta fondi con un tocco.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.tonalIcon(
+                      onPressed: () => _openPotForm(context),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(l10n.newPotBtn),
                     ),
                   ],
                 ),
@@ -348,9 +410,9 @@ class SavingsScreen extends StatelessWidget {
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),
                   ],
-                  decoration: const InputDecoration(
-                    labelText: 'Importo (€)',
-                    prefixIcon: Icon(Icons.euro_rounded),
+                  decoration: InputDecoration(
+                    labelText: MoneyFormatter.currencyLabel('Importo'),
+                    prefixIcon: Icon(MoneyFormatter.currencyIcon),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -431,8 +493,8 @@ class SavingsScreen extends StatelessWidget {
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),
                   ],
-                  decoration: const InputDecoration(
-                    labelText: 'Saldo attuale (€)',
+                  decoration: InputDecoration(
+                    labelText: MoneyFormatter.currencyLabel('Saldo attuale'),
                     isDense: true,
                   ),
                 ),
@@ -443,8 +505,8 @@ class SavingsScreen extends StatelessWidget {
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),
                   ],
-                  decoration: const InputDecoration(
-                    labelText: 'Obiettivo opzionale (€)',
+                  decoration: InputDecoration(
+                    labelText: MoneyFormatter.currencyLabel('Obiettivo opzionale'),
                     hintText: 'Lascia vuoto se non serve',
                     isDense: true,
                   ),
@@ -477,7 +539,9 @@ class SavingsScreen extends StatelessWidget {
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: sel ? Color(colorVal) : Colors.grey.withValues(alpha: 0.3),
+                            color: sel
+                                ? Color(colorVal)
+                                : Theme.of(ctx).colorScheme.outlineVariant,
                           ),
                         ),
                         child: Icon(IconCatalog.getIcon(k), size: 20, color: Color(colorVal)),
