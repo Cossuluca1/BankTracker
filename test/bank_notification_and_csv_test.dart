@@ -35,9 +35,43 @@ class _FakeNativeBridge implements NativeBridgeService {
   final List<RawBankNotification> queued = [];
   final StreamController<RawBankNotification> liveController =
       StreamController<RawBankNotification>.broadcast();
+  final StreamController<String> widgetActionController =
+      StreamController<String>.broadcast();
+  final List<Map<String, dynamic>> widgetUpdates = [];
+  String? initialWidgetAction;
 
   @override
   bool get supportsBankNotificationListener => true;
+
+  @override
+  bool get supportsAndroidHomeWidget => true;
+
+  @override
+  Stream<String> get widgetActions => widgetActionController.stream;
+
+  @override
+  Future<String?> consumeInitialWidgetAction() async {
+    final a = initialWidgetAction;
+    initialWidgetAction = null;
+    return a;
+  }
+
+  @override
+  Future<void> updateHomeWidget({
+    required String spendableFormatted,
+    required bool isNegative,
+    required bool discreetMode,
+    bool forceSyncHidden = false,
+    String subtitle = 'Spendibile Reale',
+  }) async {
+    widgetUpdates.add({
+      'spendableFormatted': spendableFormatted,
+      'isNegative': isNegative,
+      'discreetMode': discreetMode,
+      'forceSyncHidden': forceSyncHidden,
+      'subtitle': subtitle,
+    });
+  }
 
   @override
   Future<bool> hasNotificationListenerFeature() async => featureAvailable;
@@ -585,6 +619,34 @@ Data;Causale;Dare;Avere
 
       provider.dispose();
       await native.liveController.close();
+      await native.widgetActionController.close();
+    });
+
+    test('Home widget syncs spendable balance on balance update and forces discreet sync on toggleDiscreetMode', () async {
+      await DatabaseHelper.setTestDatabasePath(inMemoryDatabasePath);
+      final native = _FakeNativeBridge();
+      final provider = BankTrackerProvider(
+        notifications: NotificationService.withAdapter(_NoopDeliveryAdapter()),
+        native: native,
+        autoInit: false,
+      );
+      await provider.reloadAll();
+      await provider.setLanguagePreference('it');
+      native.widgetUpdates.clear();
+
+      await provider.setCurrentMainBalance(1250.50);
+      expect(native.widgetUpdates, isNotEmpty);
+      expect(native.widgetUpdates.last['spendableFormatted'], contains('1.250,50'));
+      expect(native.widgetUpdates.last['isNegative'], isFalse);
+      expect(native.widgetUpdates.last['forceSyncHidden'], isFalse);
+
+      await provider.toggleDiscreetMode();
+      expect(native.widgetUpdates.last['discreetMode'], isTrue);
+      expect(native.widgetUpdates.last['forceSyncHidden'], isTrue);
+
+      provider.dispose();
+      await native.liveController.close();
+      await native.widgetActionController.close();
     });
   });
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../models/app_locale_config.dart';
 
 class AppColors {
   // Brand & accents
@@ -163,22 +164,65 @@ class AppTheme {
 }
 
 class MoneyFormatter {
-  static final _full = NumberFormat.currency(locale: 'it_IT', symbol: '€');
-  static final _compact = NumberFormat.compactSimpleCurrency(locale: 'it_IT');
+  static String _localeTag = 'it_IT';
+  static AppCurrency _currency = AppCurrency.eur;
+  static NumberFormat _full = NumberFormat.currency(locale: 'it_IT', symbol: '€');
+  static NumberFormat _compact = NumberFormat.compactCurrency(
+    locale: 'it_IT',
+    symbol: '€',
+  );
+
+  static String get currentLocaleTag => _localeTag;
+  static AppCurrency get currentCurrency => _currency;
+  static String get currencySymbol => _currency.symbol;
+
+  static void configure({
+    required String localeTag,
+    required AppCurrency currency,
+  }) {
+    _localeTag = localeTag;
+    _currency = currency;
+    _full = NumberFormat.currency(locale: localeTag, symbol: currency.symbol);
+    _compact = NumberFormat.compactCurrency(
+      locale: localeTag,
+      symbol: currency.symbol,
+    );
+  }
 
   static String format(
     double value, {
     bool discreet = false,
     bool showPlus = false,
+    String? localeTag,
+    AppCurrency? currency,
   }) {
-    if (discreet) return '•••• €';
+    final effectiveCurrency = currency ?? _currency;
+    if (discreet) return '•••• ${effectiveCurrency.symbol}';
     final prefix = (showPlus && value > 0) ? '+' : '';
-    return '$prefix${_full.format(value)}';
+    final formatter = (localeTag != null || currency != null)
+        ? NumberFormat.currency(
+            locale: localeTag ?? _localeTag,
+            symbol: effectiveCurrency.symbol,
+          )
+        : _full;
+    return '$prefix${formatter.format(value)}';
   }
 
-  static String compact(double value, {bool discreet = false}) {
+  static String compact(
+    double value, {
+    bool discreet = false,
+    String? localeTag,
+    AppCurrency? currency,
+  }) {
     if (discreet) return '••';
-    return _compact.format(value);
+    final effectiveCurrency = currency ?? _currency;
+    final formatter = (localeTag != null || currency != null)
+        ? NumberFormat.compactCurrency(
+            locale: localeTag ?? _localeTag,
+            symbol: effectiveCurrency.symbol,
+          )
+        : _compact;
+    return formatter.format(value);
   }
 
   static TextStyle tabular(TextStyle? base) {

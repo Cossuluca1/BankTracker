@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/recurring_expense.dart';
 import '../providers/bank_tracker_provider.dart';
+import '../services/finance_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bar_actions.dart';
 import '../widgets/multiplier_stepper.dart';
@@ -22,34 +24,47 @@ class _RecurringScreenState extends State<RecurringScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final discreet = provider.discreetMode;
     final list = provider.recurringExpenses;
     final reserve = provider.liveRecurringReserve;
     final paidNow = provider.paidRecurringIdsCurrentMonth;
     final linkedCounts = provider.linkedInstallmentCounts;
     final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
 
-    final activeList = <RecurringExpense>[];
+    final dueThisMonthList = <RecurringExpense>[];
+    final otherMonthsPeriodicList = <RecurringExpense>[];
     final completedList = <RecurringExpense>[];
     for (final r in list) {
       final linked = linkedCounts[r.id] ?? 0;
       if (r.isCompleted(linked)) {
         completedList.add(r);
+      } else if (r.isPeriodic && !r.isDueInMonth(now.year, now.month)) {
+        otherMonthsPeriodicList.add(r);
       } else {
-        activeList.add(r);
+        dueThisMonthList.add(r);
       }
     }
+    otherMonthsPeriodicList.sort((a, b) {
+      final nextA = a.nextDueDateOnOrAfter(today);
+      final nextB = b.nextDueDateOnOrAfter(today);
+      return nextA.compareTo(nextB);
+    });
+    final totalActiveCount =
+        dueThisMonthList.where((e) => e.isActive).length +
+        otherMonthsPeriodicList.where((e) => e.isActive).length;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Spese Fisse & Rate'),
+        title: Text(l10n.fixedAndInstallmentsTitle),
         actions: buildGlobalAppBarActions(context),
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab_recurring',
         onPressed: () => _openForm(context),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Nuova Fissa'),
+        label: Text(l10n.newFixed),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
@@ -65,7 +80,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Impegno Fisso Mensile',
+                        l10n.monthlyFixedCommitment,
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -79,7 +94,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '${activeList.where((e) => e.isActive).length} attive',
+                          l10n.activeCountBadge(totalActiveCount),
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -103,7 +118,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                     children: [
                       Expanded(
                         child: _InfoPill(
-                          label: 'Da pagare mese',
+                          label: l10n.dueThisMonthPill,
                           value: MoneyFormatter.format(
                             reserve.pendingThisMonth,
                             discreet: discreet,
@@ -114,9 +129,15 @@ class _RecurringScreenState extends State<RecurringScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _InfoPill(
-                          label: 'Riserva rate future',
+                          label: reserve.upcomingPeriodicReserve > 0 &&
+                                  reserve.futureMultiplierReserve == 0
+                              ? l10n.periodicReservePill
+                              : (reserve.upcomingPeriodicReserve > 0
+                                  ? l10n.installmentsAndPeriodicPill
+                                  : l10n.futureInstallmentsReservePill),
                           value: MoneyFormatter.format(
-                            reserve.futureMultiplierReserve,
+                            reserve.futureMultiplierReserve +
+                                reserve.upcomingPeriodicReserve,
                             discreet: discreet,
                           ),
                           color: AppColors.fixedAccent,
@@ -127,7 +148,9 @@ class _RecurringScreenState extends State<RecurringScreen> {
                   if (reserve.totalReservedFromBalance > 0) ...[
                     const SizedBox(height: 10),
                     Text(
-                      'Totale bloccato sul Saldo Spendibile: ${MoneyFormatter.format(reserve.totalReservedFromBalance, discreet: discreet)}',
+                      l10n.totalReservedOnSpendable(
+                        MoneyFormatter.format(reserve.totalReservedFromBalance, discreet: discreet),
+                      ),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -141,7 +164,9 @@ class _RecurringScreenState extends State<RecurringScreen> {
           ),
           const SizedBox(height: 14),
 
-          if (activeList.isEmpty && completedList.isEmpty)
+          if (dueThisMonthList.isEmpty &&
+              otherMonthsPeriodicList.isEmpty &&
+              completedList.isEmpty)
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(28),
@@ -153,13 +178,13 @@ class _RecurringScreenState extends State<RecurringScreen> {
                       color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Nessuna spesa fissa configurata',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                    Text(
+                      l10n.noFixedEmptyTitle,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Aggiungi spese ricorrenti mensili (Affitto, Netflix, Bollette) oppure piani A Rate (es. 3 rate PayPal, finanziamenti) per proteggere il saldo reale.',
+                      l10n.noFixedEmptySubtitle,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,
@@ -171,19 +196,72 @@ class _RecurringScreenState extends State<RecurringScreen> {
               ),
             )
           else ...[
-            ...activeList.map((rec) {
+            ...dueThisMonthList.map((rec) {
               final linked = linkedCounts[rec.id] ?? 0;
+              final dueThisMonth = rec.dueDateForMonth(now.year, now.month);
+              final isPaid = rec.isPeriodic
+                  ? provider.isRecurringPaidForOccurrence(rec, dueThisMonth)
+                  : paidNow.contains(rec.id);
               return _buildRecurringCard(
                 context: context,
                 provider: provider,
                 rec: rec,
                 linkedCount: linked,
-                isPaidThisMonth: paidNow.contains(rec.id),
+                isPaidForOccurrence: isPaid,
+                occurrenceDueDate: dueThisMonth,
                 now: now,
                 discreet: discreet,
                 isCompletedSection: false,
+                isOtherMonthPeriodic: false,
               );
             }),
+
+            // Separate section for Periodic Recurring Expenses due in OTHER months
+            if (otherMonthsPeriodicList.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.event_repeat_rounded,
+                      size: 18,
+                      color: AppColors.fixedAccent,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l10n.upcomingPeriodicSection(otherMonthsPeriodicList.length),
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ...otherMonthsPeriodicList.map((rec) {
+                final linked = linkedCounts[rec.id] ?? 0;
+                final nextDue = rec.nextDueDateOnOrAfter(
+                  DateTime(now.year, now.month + 1, 1),
+                );
+                final isPaidEarly =
+                    provider.isRecurringPaidForOccurrence(rec, nextDue);
+                return _buildRecurringCard(
+                  context: context,
+                  provider: provider,
+                  rec: rec,
+                  linkedCount: linked,
+                  isPaidForOccurrence: isPaidEarly,
+                  occurrenceDueDate: nextDue,
+                  now: now,
+                  discreet: discreet,
+                  isCompletedSection: false,
+                  isOtherMonthPeriodic: true,
+                );
+              }),
+            ],
 
             // Collapsible Completed Installments section
             if (completedList.isNotEmpty) ...[
@@ -194,12 +272,12 @@ class _RecurringScreenState extends State<RecurringScreen> {
                     ListTile(
                       leading: const Icon(Icons.task_alt_rounded, color: AppColors.emerald),
                       title: Text(
-                        'Rate Completate (${completedList.length})',
+                        l10n.completedInstallmentsTitle(completedList.length),
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                       ),
-                      subtitle: const Text(
-                        'Piani a rate conclusi — non incidono più sul saldo',
-                        style: TextStyle(fontSize: 11.5),
+                      subtitle: Text(
+                        l10n.completedInstallmentsSubtitle,
+                        style: const TextStyle(fontSize: 11.5),
                       ),
                       trailing: Icon(
                         _showCompleted
@@ -215,15 +293,19 @@ class _RecurringScreenState extends State<RecurringScreen> {
                         child: Column(
                           children: completedList.map((rec) {
                             final linked = linkedCounts[rec.id] ?? 0;
+                            final dueThisMonth =
+                                rec.dueDateForMonth(now.year, now.month);
                             return _buildRecurringCard(
                               context: context,
                               provider: provider,
                               rec: rec,
                               linkedCount: linked,
-                              isPaidThisMonth: paidNow.contains(rec.id),
+                              isPaidForOccurrence: paidNow.contains(rec.id),
+                              occurrenceDueDate: dueThisMonth,
                               now: now,
                               discreet: discreet,
                               isCompletedSection: true,
+                              isOtherMonthPeriodic: false,
                             );
                           }).toList(),
                         ),
@@ -244,15 +326,30 @@ class _RecurringScreenState extends State<RecurringScreen> {
     required BankTrackerProvider provider,
     required RecurringExpense rec,
     required int linkedCount,
-    required bool isPaidThisMonth,
+    required bool isPaidForOccurrence,
+    required DateTime occurrenceDueDate,
     required DateTime now,
     required bool discreet,
     required bool isCompletedSection,
+    required bool isOtherMonthPeriodic,
   }) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final cat = provider.categoryById(rec.categoryId);
-    final dueDate = rec.dueDateForMonth(now.year, now.month);
-    final dueStr = DateFormat('d MMM', 'it_IT').format(dueDate);
+    final today = DateTime(now.year, now.month, now.day);
+    final daysUntilDue = occurrenceDueDate.difference(today).inDays;
+    final isWithinReserveWindow = isOtherMonthPeriodic &&
+        rec.isActive &&
+        !isPaidForOccurrence &&
+        daysUntilDue >= 0 &&
+        daysUntilDue <= FinanceEngine.futureExpenseReserveWindowDays;
+    final dueStr = occurrenceDueDate.year != now.year
+        ? DateFormat('d MMM yyyy', provider.effectiveIntlLocale).format(occurrenceDueDate)
+        : DateFormat('d MMM', provider.effectiveIntlLocale).format(occurrenceDueDate);
+    final freqLabel = l10n.frequencyLabelFor(rec.intervalMonths);
+    final freqUnit = rec.isInstallment
+        ? l10n.unitPerMonthInstallment
+        : l10n.frequencyUnitFor(rec.intervalMonths);
 
     final paidInst = rec.paidCount(linkedCount);
     final remInst = rec.remainingCount(linkedCount);
@@ -265,9 +362,11 @@ class _RecurringScreenState extends State<RecurringScreen> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: BorderSide(
-            color: (isPaidThisMonth || isCompletedSection)
+            color: (isPaidForOccurrence || isCompletedSection)
                 ? AppColors.emerald.withValues(alpha: 0.45)
-                : theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
+                : (isWithinReserveWindow
+                    ? AppColors.fixedAccent.withValues(alpha: 0.5)
+                    : theme.colorScheme.outlineVariant.withValues(alpha: 0.6)),
           ),
         ),
         child: Padding(
@@ -302,9 +401,13 @@ class _RecurringScreenState extends State<RecurringScreen> {
                           ),
                         ),
                         Text(
-                          provider.accounts.length > 1
-                              ? '${cat.name} • ${provider.accountById(rec.accountId).name} • Giorno ${rec.dayOfMonth}'
-                              : '${cat.name} • Giorno ${rec.dayOfMonth}',
+                          rec.isPeriodic
+                              ? (provider.accounts.length > 1
+                                  ? '${cat.name} • ${provider.accountById(rec.accountId).name} • $freqLabel'
+                                  : '${cat.name} • $freqLabel ($dueStr)')
+                              : (provider.accounts.length > 1
+                                  ? '${cat.name} • ${provider.accountById(rec.accountId).name} • ${l10n.dayNumber(rec.dayOfMonth)}'
+                                  : '${cat.name} • ${l10n.dayNumber(rec.dayOfMonth)}'),
                           style: TextStyle(
                             fontSize: 12,
                             color: theme.colorScheme.onSurfaceVariant,
@@ -324,7 +427,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                         )),
                       ),
                       Text(
-                        rec.isInstallment ? 'al mese' : 'ogni mese',
+                        freqUnit,
                         style: TextStyle(
                           fontSize: 10.5,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -336,12 +439,12 @@ class _RecurringScreenState extends State<RecurringScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Mode Box: either "Ricorrente ogni mese" or "A Rate (N mesi)" with inline controls
+              // Mode Box: "Ricorrente" (mensile o periodica) or "A Rate (N mesi)"
               if (!isCompletedSection)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                   decoration: BoxDecoration(
-                    color: rec.isInstallment
+                    color: (rec.isInstallment || rec.isPeriodic)
                         ? AppColors.fixedAccent.withValues(alpha: 0.08)
                         : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
                     borderRadius: BorderRadius.circular(12),
@@ -354,9 +457,11 @@ class _RecurringScreenState extends State<RecurringScreen> {
                           Icon(
                             rec.isInstallment
                                 ? Icons.layers_rounded
-                                : Icons.all_inclusive_rounded,
+                                : (rec.isPeriodic
+                                    ? Icons.event_repeat_rounded
+                                    : Icons.all_inclusive_rounded),
                             size: 16,
-                            color: rec.isInstallment
+                            color: (rec.isInstallment || rec.isPeriodic)
                                 ? AppColors.fixedAccent
                                 : theme.colorScheme.onSurfaceVariant,
                           ),
@@ -367,12 +472,14 @@ class _RecurringScreenState extends State<RecurringScreen> {
                               children: [
                                 Text(
                                   rec.isInstallment
-                                      ? 'Piano a Rate ($paidInst/${rec.totalInstallments} pagate)'
-                                      : 'Ricorrente ogni mese',
+                                      ? l10n.installmentPlanProgress(paidInst, rec.totalInstallments!)
+                                      : (rec.isPeriodic
+                                          ? '$freqLabel • $dueStr'
+                                          : l10n.recurringMonthlyTitle),
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w800,
-                                    color: rec.isInstallment
+                                    color: (rec.isInstallment || rec.isPeriodic)
                                         ? AppColors.fixedAccent
                                         : theme.colorScheme.onSurface,
                                   ),
@@ -380,9 +487,15 @@ class _RecurringScreenState extends State<RecurringScreen> {
                                 Text(
                                   rec.isInstallment
                                       ? (rec.reserveAllRemaining
-                                          ? 'Residuo: $remInst rat${remInst == 1 ? "a" : "e"} (${MoneyFormatter.format(remAmount, discreet: discreet)} bloccati)'
-                                          : 'Residuo: $remInst rat${remInst == 1 ? "a" : "e"} (${MoneyFormatter.format(remAmount, discreet: discreet)} • scala solo mese)')
-                                      : 'Si ripete ogni mese senza scadenza',
+                                          ? 'Residuo: $remInst ${remInst == 1 ? l10n.installmentWordSingular : l10n.installmentWordPlural} (${MoneyFormatter.format(remAmount, discreet: discreet)})'
+                                          : 'Residuo: $remInst ${remInst == 1 ? l10n.installmentWordSingular : l10n.installmentWordPlural} (${MoneyFormatter.format(remAmount, discreet: discreet)})')
+                                      : (rec.isPeriodic
+                                          ? (isWithinReserveWindow
+                                              ? l10n.periodicWithin40Subtitle(daysUntilDue)
+                                              : (isOtherMonthPeriodic
+                                                  ? l10n.periodicFarSubtitle(freqUnit)
+                                                  : l10n.periodicDueThisMonthSubtitle(freqUnit)))
+                                          : l10n.recurringMonthlySubtitle),
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: theme.colorScheme.onSurfaceVariant,
@@ -397,12 +510,12 @@ class _RecurringScreenState extends State<RecurringScreen> {
                               value: rec.totalInstallments!,
                               min: paidInst > 1 ? paidInst : 1,
                               max: 60,
-                              suffix: 'rate',
-                              singularSuffix: 'rata',
+                              suffix: l10n.installmentWordPlural,
+                              singularSuffix: l10n.installmentWordSingular,
                               onChanged: (val) =>
                                   provider.updateRecurringInstallments(rec, val),
                             )
-                          else
+                          else if (!rec.isPeriodic)
                             TextButton(
                               style: TextButton.styleFrom(
                                 visualDensity: VisualDensity.compact,
@@ -410,9 +523,9 @@ class _RecurringScreenState extends State<RecurringScreen> {
                               ),
                               onPressed: () =>
                                   provider.updateRecurringInstallments(rec, 3),
-                              child: const Text(
-                                'Passa a rate',
-                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                              child: Text(
+                                l10n.switchToInstallments,
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                               ),
                             ),
                         ],
@@ -478,26 +591,36 @@ class _RecurringScreenState extends State<RecurringScreen> {
                 children: [
                   if (!isCompletedSection)
                     _TagChip(
-                      icon: isPaidThisMonth
+                      icon: isPaidForOccurrence
                           ? Icons.check_circle_rounded
-                          : Icons.schedule_rounded,
-                      label: isPaidThisMonth
-                          ? 'Pagata questo mese'
-                          : 'Prevista il $dueStr',
-                      color: isPaidThisMonth ? AppColors.emerald : AppColors.warning,
+                          : (isWithinReserveWindow
+                              ? Icons.lock_clock_rounded
+                              : Icons.schedule_rounded),
+                      label: isPaidForOccurrence
+                          ? (isOtherMonthPeriodic
+                              ? l10n.paidEarlyTag
+                              : l10n.paidThisMonthTag)
+                          : (isWithinReserveWindow
+                              ? l10n.reservedTag(dueStr)
+                              : l10n.expectedOnTag(dueStr)),
+                      color: isPaidForOccurrence
+                          ? AppColors.emerald
+                          : (isWithinReserveWindow
+                              ? AppColors.fixedAccent
+                              : AppColors.warning),
                     ),
                   if (rec.autoInsert && !isCompletedSection)
-                    const _TagChip(
+                    _TagChip(
                       icon: Icons.bolt_rounded,
-                      label: 'Auto',
+                      label: l10n.autoTag,
                       color: AppColors.info,
                     ),
                   if (rec.enableNotification && !isCompletedSection)
                     _TagChip(
                       icon: Icons.notifications_outlined,
                       label: rec.notifyDaysBefore == 0
-                          ? 'Avviso stesso giorno'
-                          : 'Avviso -${rec.notifyDaysBefore}gg',
+                          ? l10n.remindSameDayTag
+                          : l10n.remindDaysBeforeTag(rec.notifyDaysBefore),
                       color: Colors.amber.shade700,
                     ),
                 ],
@@ -507,7 +630,10 @@ class _RecurringScreenState extends State<RecurringScreen> {
               const SizedBox(height: 6),
               Row(
                 children: [
-                  if (!isCompletedSection && !isPaidThisMonth && rec.isActive)
+                  if (!isCompletedSection &&
+                      !isPaidForOccurrence &&
+                      rec.isActive &&
+                      (!isOtherMonthPeriodic || isWithinReserveWindow))
                     FilledButton.tonalIcon(
                       style: FilledButton.styleFrom(
                         visualDensity: VisualDensity.compact,
@@ -515,15 +641,18 @@ class _RecurringScreenState extends State<RecurringScreen> {
                       icon: const Icon(Icons.check_rounded, size: 16),
                       label: Text(
                         rec.isInstallment
-                            ? 'Registra rata ${paidInst + 1}/${rec.totalInstallments}'
-                            : 'Registra ora',
+                            ? l10n.registerInstallmentBtn(paidInst + 1, rec.totalInstallments!)
+                            : (isOtherMonthPeriodic
+                                ? l10n.registerEarlyBtn
+                                : l10n.registerNowBtn),
                         style: const TextStyle(fontSize: 12),
                       ),
                       onPressed: () {
                         provider.registerRecurringManually(
                           rec,
-                          year: now.year,
-                          month: now.month,
+                          year: occurrenceDueDate.year,
+                          month: occurrenceDueDate.month,
+                          transactionDate: isOtherMonthPeriodic ? now : null,
                         );
                       },
                     )
@@ -584,19 +713,18 @@ class _RecurringScreenState extends State<RecurringScreen> {
   }
 
   Future<void> _confirmDelete(BuildContext context, RecurringExpense rec) async {
+    final l10n = context.l10n;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Elimina spesa fissa'),
-        content: Text(
-          'Rimuovere "${rec.title}"?\nLe transazioni già registrate resteranno nello storico.',
-        ),
+        title: Text(l10n.deleteFixedTitle),
+        content: Text(l10n.deleteFixedContent(rec.title)),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Annulla')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(l10n.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.expense),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Elimina'),
+            child: Text(l10n.delete),
           ),
         ],
       ),

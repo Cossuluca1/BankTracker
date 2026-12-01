@@ -9,10 +9,12 @@ Applicazione **Flutter 100% offline** per **Android**, **iOS** e **Linux Desktop
 ### 1. Multi-Conto / Più Carte, Giroconti & Saldo Spendibile Reale
 - **Multi-conto & Carte**: gestisci più conti bancari, carte prepagate o contanti (`Tutti i conti` o filtro per singolo conto direttamente dalla Home), con conto predefinito, icona e colore personalizzabili e **Giroconti** tra conti (esclusi da spese, entrate, statistiche e budget).
 - **Saldo effettivo su carta (fino a oggi)**: ogni conto è un ledger continuo che mostra i soldi realmente presenti sulla carta oggi, senza scalare in anticipo spese fisse non pagate, rate future o spese programmate con data futura.
-- **Spese Fisse Mensili & Piani a Rate (1–60 rate)** con riserva sul **Saldo Spendibile Reale**:
+- **Spese Fisse, Periodiche & Piani a Rate (1–60 rate)** con riserva sul **Saldo Spendibile Reale**:
   - **Ricorrente mensile infinita**: riserva la rata del mese corrente finché non è confermata.
+  - **Scadenze periodiche (Bimestrale, Trimestrale, Semestrale, Annuale)**: bollo auto, assicurazione, TARI, bollette bimestrali, con prossima data di scadenza, promemoria fino a 30 giorni prima (orizzonte 12 mesi), sezione dedicata in *Fisse* e riserva integrale sullo Spendibile solo nel mese di scadenza o entro i 40 giorni precedenti (con gestione pagamento anticipato).
   - **Piano a Rate finito (1–60 rate)**: con opzione per bloccare subito tutte le rate residue o solo il mese corrente, stepper rapido `− / +` su piani attivi e completati e `autoInsert` spento di default.
   - **Finestra spese future ≤ 40 giorni**: le spese una-tantum programmate entro i prossimi 40 giorni vengono accantonate dal Saldo Spendibile Reale senza alterare il saldo attuale della carta.
+- **Widget Home Screen Android (Compatto 4×1)**: widget nativo Kotlin adattivo al tema Chiaro/Scuro di Android con **Saldo Spendibile Reale** (tutti i conti), icona occhio per toggle privacy istantaneo (`••••`, allineato alla Modalità discreta) e pulsante rapido **`+`** che apre direttamente *Nuova Spesa*.
 
 ### 2. Budget Mensili per Categoria (Solo Spese Variabili)
 - Tetto mensile opzionale configurabile per ogni categoria di uscita (da **Analisi → Budget Mensili** o da **Impostazioni → Categorie**).
@@ -29,7 +31,7 @@ Applicazione **Flutter 100% offline** per **Android**, **iOS** e **Linux Desktop
 - **Salvadanai & Risparmi Separati**: conti risparmio con obiettivo opzionale; versamenti e prelievi supportano la scelta del conto di origine/destinazione senza falsare le statistiche di spesa.
 - **5 tab responsive** (Bottom Bar su mobile, NavigationRail su Linux Desktop): `Home`, `Fisse`, `Movimenti`, `Salvadanai`, `Analisi` + `Impostazioni`.
 - **Analisi**: confronto col mese precedente (`+% / -%`), grafico Entrate vs Uscite (6M/12M), Fisse vs Variabili, **Budget Mensili (Spese Variabili)**, ciambella categorie con media giornaliera e media 6M, **Top Esercenti** e andamento **Patrimonio Totale**.
-- **Categorie personalizzabili**, **Modalità discreta**, **Sync Wi-Fi Locale P2P** (con PIN a 6 cifre, zero cloud), **Import/Export CSV** e **Backup/Ripristino JSON completo** (inclusi conti multipli e budget).
+- **Categorie personalizzabili**, **5 lingue (Italiano, English, Español, Français, Deutsch)** con rilevamento lingua di sistema, **selettore valuta (€ / $ / £ / CHF)** locale al dispositivo, **Modalità discreta**, **Sync Wi-Fi Locale P2P** (con PIN a 6 cifre, zero cloud), **Import/Export CSV** e **Backup/Ripristino JSON completo** (inclusi conti multipli, scadenze periodiche e budget).
 
 ---
 

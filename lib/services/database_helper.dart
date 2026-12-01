@@ -49,7 +49,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       fullPath,
-      version: 5,
+      version: 6,
       onCreate: _createDB,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 3) {
@@ -63,6 +63,9 @@ class DatabaseHelper {
         if (oldVersion < 5) {
           await _ensureLatestColumns(db);
           await _ensureDefaultAccountSeeded(db);
+        }
+        if (oldVersion < 6) {
+          await _ensureLatestColumns(db);
         }
       },
       onOpen: (db) async {
@@ -92,6 +95,9 @@ class DatabaseHelper {
       )
     ''');
     await safeAlter('ALTER TABLE categories ADD COLUMN monthlyBudget REAL');
+    await safeAlter('ALTER TABLE recurring_expenses ADD COLUMN intervalMonths INTEGER NOT NULL DEFAULT 1');
+    await safeAlter('ALTER TABLE recurring_expenses ADD COLUMN anchorYear INTEGER');
+    await safeAlter('ALTER TABLE recurring_expenses ADD COLUMN anchorMonth INTEGER');
     await safeAlter('ALTER TABLE recurring_expenses ADD COLUMN totalInstallments INTEGER');
     await safeAlter('ALTER TABLE recurring_expenses ADD COLUMN initialPaidInstallments INTEGER NOT NULL DEFAULT 0');
     await safeAlter('ALTER TABLE recurring_expenses ADD COLUMN reserveAllRemaining INTEGER NOT NULL DEFAULT 1');
@@ -194,6 +200,9 @@ class DatabaseHelper {
         categoryId TEXT NOT NULL,
         accountId TEXT NOT NULL DEFAULT 'main',
         dayOfMonth INTEGER NOT NULL,
+        intervalMonths INTEGER NOT NULL DEFAULT 1,
+        anchorYear INTEGER,
+        anchorMonth INTEGER,
         multiplier INTEGER NOT NULL DEFAULT 1,
         totalInstallments INTEGER,
         initialPaidInstallments INTEGER NOT NULL DEFAULT 0,

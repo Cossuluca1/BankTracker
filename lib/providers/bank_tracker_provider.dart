@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../models/account_item.dart';
 import '../models/analytics_models.dart';
+import '../models/app_locale_config.dart';
 import '../models/bank_source_app.dart';
 import '../models/category_item.dart';
 import '../models/merchant_rule.dart';
@@ -20,6 +22,7 @@ import '../services/lan_sync_service.dart';
 import '../services/native_bridge_service.dart';
 import '../services/notification_service.dart';
 import '../services/reminder_planner.dart';
+import '../theme/app_theme.dart';
 
 class BankTrackerProvider extends ChangeNotifier {
   final DatabaseHelper _db;
@@ -36,6 +39,8 @@ class BankTrackerProvider extends ChangeNotifier {
   String _accountName = 'Conto Principale';
   double _initialBalance = 0.0;
   ThemeMode _themeMode = ThemeMode.system;
+  String _languagePreference = AppLocaleConfig.systemCode;
+  AppCurrency _currency = AppCurrency.eur;
   bool _discreetMode = false;
   bool _bankSyncEnabled = true;
   bool _hasAndroidBankSync = false;
@@ -111,6 +116,19 @@ class BankTrackerProvider extends ChangeNotifier {
     return defaultAccount;
   }
   ThemeMode get themeMode => _themeMode;
+  String get languagePreference => _languagePreference;
+  AppCurrency get currency => _currency;
+  Locale get effectiveLocale => AppLocaleConfig.resolveEffectiveLocale(
+        _languagePreference,
+        PlatformDispatcher.instance.locale,
+      );
+  String get effectiveLanguageCode => effectiveLocale.languageCode;
+  String get effectiveIntlLocale =>
+      AppLocaleConfig.intlLocaleFor(effectiveLanguageCode);
+  Locale? get materialAppLocale =>
+      _languagePreference == AppLocaleConfig.systemCode
+          ? effectiveLocale
+          : Locale(_languagePreference);
   bool get discreetMode => _discreetMode;
   bool get bankSyncEnabled => _bankSyncEnabled;
   bool get androidListenerGranted => _androidListenerGranted;
@@ -232,15 +250,29 @@ class BankTrackerProvider extends ChangeNotifier {
       ),
       linkedInstallmentCounts: linkedInstallmentCounts,
       now: ref,
+      languageCode: effectiveLanguageCode,
     );
   }
 
-  /// Live reserve breakdown (current month pending + future installment reserves).
+  /// True if a specific occurrence [dueDate] of [rec] has already been paid
+  /// (including early payment within the 40-day reserve window for periodic expenses).
+  bool isRecurringPaidForOccurrence(RecurringExpense rec, DateTime dueDate) {
+    return FinanceEngine.isRecurringOccurrencePaid(
+      recurring: rec,
+      dueDate: dueDate,
+      allTransactions: _allTransactions,
+    );
+  }
+
+  /// Live reserve breakdown (current month pending + future installment reserves +
+  /// upcoming non-monthly periodic bills within 40 days).
   RecurringReserveBreakdown get liveRecurringReserve =>
       FinanceEngine.computeRecurringReserve(
         recurringExpenses: _recurringExpenses,
         paidRecurringIds: paidRecurringIdsCurrentMonth,
         linkedCountsByRecurringId: linkedInstallmentCounts,
+        now: DateTime.now(),
+        allTransactions: _allTransactions,
       );
 
   RecurringReserveBreakdown recurringReserveForAccount(String? accountId) =>
@@ -249,6 +281,8 @@ class BankTrackerProvider extends ChangeNotifier {
         paidRecurringIds: paidRecurringIdsCurrentMonth,
         linkedCountsByRecurringId: linkedInstallmentCounts,
         accountId: accountId,
+        now: DateTime.now(),
+        allTransactions: _allTransactions,
       );
 
   RecurringReserveBreakdown get activeHomeRecurringReserve =>
@@ -260,6 +294,10 @@ class BankTrackerProvider extends ChangeNotifier {
         recurringExpenses: _recurringExpenses,
         paidRecurringIds: paidRecurringIdsSelectedMonth,
         linkedCountsByRecurringId: linkedInstallmentCounts,
+        now: DateTime.now(),
+        allTransactions: _allTransactions,
+        targetYear: selectedYear,
+        targetMonth: selectedMonthNumber,
       );
 
   /// Real disposable spendable money right now (across all accounts).
@@ -302,6 +340,9 @@ class BankTrackerProvider extends ChangeNotifier {
       paidRecurringIdsInMonth: paidRecurringIdsSelectedMonth,
       includePendingFixed: !isPastMonth,
       linkedCountsByRecurringId: linkedInstallmentCounts,
+      year: selectedYear,
+      month: selectedMonthNumber,
+      allTransactions: _allTransactions,
     );
   }
 
@@ -311,6 +352,7 @@ class BankTrackerProvider extends ChangeNotifier {
         currentTotalSavings: totalSavings,
         monthsCount: _analyticsMonths,
         anchorDate: DateTime.now(),
+        localeTag: effectiveIntlLocale,
       );
 
   List<CategoryBudgetStatus> get currentMonthCategoryBudgets {
@@ -419,6 +461,10 @@ class BankTrackerProvider extends ChangeNotifier {
       'dark' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
+    _languagePreference =
+        AppLocaleConfig.normalizePreference(settings['app_language']);
+    _currency = AppCurrency.fromCode(settings['currency_code']);
+    _applyLocaleAndCurrencyFormatter();
 
     final savedPkgs = settings['monitored_packages'];
     if (savedPkgs != null && savedPkgs.isNotEmpty) {
@@ -465,7 +511,49 @@ class BankTrackerProvider extends ChangeNotifier {
     }
 
     _isLoading = false;
+    await _syncHomeWidget(forceSyncHidden: false);
     notifyListeners();
+  }
+
+  void _applyLocaleAndCurrencyFormatter() {
+    MoneyFormatter.configure(
+      localeTag: effectiveIntlLocale,
+      currency: _currency,
+    );
+  }
+
+  String _localizedWidgetSubtitle({required bool multiAccount}) {
+    final code = effectiveLanguageCode;
+    if (multiAccount) {
+      return switch (code) {
+        'en' => 'Spendable • All accounts',
+        'es' => 'Disponible • Todas las cuentas',
+        'fr' => 'Disponible • Tous les comptes',
+        'de' => 'Verfügbar • Alle Konten',
+        _ => 'Spendibile • Tutti i conti',
+      };
+    }
+    return switch (code) {
+      'en' => 'Real Spendable',
+      'es' => 'Disponible Real',
+      'fr' => 'Disponible Réel',
+      'de' => 'Verfügbar',
+      _ => 'Spendibile Reale',
+    };
+  }
+
+  Future<void> _syncHomeWidget({bool forceSyncHidden = false}) async {
+    final spendable = spendableBalance;
+    final subtitle = _localizedWidgetSubtitle(
+      multiAccount: _accounts.length > 1,
+    );
+    await _native.updateHomeWidget(
+      spendableFormatted: MoneyFormatter.format(spendable, discreet: false),
+      isNegative: spendable < 0,
+      discreetMode: _discreetMode,
+      forceSyncHidden: forceSyncHidden,
+      subtitle: subtitle,
+    );
   }
 
   // --- NAVIGATION & UI PREFERENCES ---
@@ -493,6 +581,7 @@ class BankTrackerProvider extends ChangeNotifier {
   Future<void> toggleDiscreetMode() async {
     _discreetMode = !_discreetMode;
     await _db.setSetting('discreet_mode', _discreetMode.toString());
+    await _syncHomeWidget(forceSyncHidden: true);
     notifyListeners();
   }
 
@@ -505,6 +594,24 @@ class BankTrackerProvider extends ChangeNotifier {
     };
     await _db.setSetting('theme_mode', val);
     notifyListeners();
+  }
+
+  Future<void> setLanguagePreference(String preference) async {
+    _languagePreference = AppLocaleConfig.normalizePreference(preference);
+    _applyLocaleAndCurrencyFormatter();
+    notifyListeners();
+    await _db.setSetting('app_language', _languagePreference);
+    await _syncActiveReminders();
+    await _syncHomeWidget(forceSyncHidden: false);
+  }
+
+  Future<void> setCurrency(AppCurrency currency) async {
+    _currency = currency;
+    _applyLocaleAndCurrencyFormatter();
+    notifyListeners();
+    await _db.setSetting('currency_code', currency.code);
+    await _syncActiveReminders();
+    await _syncHomeWidget(forceSyncHidden: false);
   }
 
   void setSelectedHomeAccount(String? accountId) {
@@ -706,14 +813,21 @@ class BankTrackerProvider extends ChangeNotifier {
     for (final rec in _recurringExpenses) {
       if (!rec.isActive || !rec.autoInsert) continue;
       if (rec.isCompleted(linked[rec.id] ?? 0)) continue;
+      if (!rec.isDueInMonth(now.year, now.month)) continue;
       final dueDate = rec.dueDateForMonth(now.year, now.month);
       if (today.isBefore(dueDate)) continue;
 
-      final alreadyPaid = await _db.isRecurringRegisteredForMonth(
-        rec.id,
-        now.year,
-        now.month,
-      );
+      final alreadyPaid = rec.isPeriodic
+          ? FinanceEngine.isRecurringOccurrencePaid(
+              recurring: rec,
+              dueDate: dueDate,
+              allTransactions: _allTransactions,
+            )
+          : await _db.isRecurringRegisteredForMonth(
+              rec.id,
+              now.year,
+              now.month,
+            );
       if (alreadyPaid) continue;
 
       final autoTx = TransactionItem(
@@ -727,7 +841,9 @@ class BankTrackerProvider extends ChangeNotifier {
         recurringExpenseId: rec.id,
         isFixed: true,
         source: TransactionSource.autoRecurring,
-        sourceApp: rec.isInstallment ? 'Rata Fissa' : 'Spesa Fissa',
+        sourceApp: rec.isInstallment
+            ? 'Rata Fissa'
+            : (rec.isPeriodic ? 'Scadenza ${rec.frequencyLabel}' : 'Spesa Fissa'),
         notes: 'Inserimento automatico (giorno ${rec.dayOfMonth})',
       );
       await _db.insertTransaction(autoTx);
@@ -748,6 +864,8 @@ class BankTrackerProvider extends ChangeNotifier {
       linkedInstallmentCounts: linkedInstallmentCounts,
       reminderHour: _reminderHour,
       reminderMinute: _reminderMinute,
+      languageCode: effectiveLanguageCode,
+      currencySymbol: _currency.symbol,
     );
   }
 
@@ -755,30 +873,42 @@ class BankTrackerProvider extends ChangeNotifier {
     RecurringExpense rec, {
     int? year,
     int? month,
+    DateTime? transactionDate,
   }) async {
     final linked = linkedInstallmentCounts[rec.id] ?? 0;
     if (rec.isCompleted(linked)) return;
 
     final y = year ?? selectedYear;
     final m = month ?? selectedMonthNumber;
-    final alreadyPaid = await _db.isRecurringRegisteredForMonth(rec.id, y, m);
+    final dueDate = rec.dueDateForMonth(y, m);
+    final alreadyPaid = rec.isPeriodic
+        ? FinanceEngine.isRecurringOccurrencePaid(
+            recurring: rec,
+            dueDate: dueDate,
+            allTransactions: _allTransactions,
+          )
+        : await _db.isRecurringRegisteredForMonth(rec.id, y, m);
     if (alreadyPaid) return;
 
-    final dueDate = rec.dueDateForMonth(y, m);
+    final txDate = transactionDate ?? dueDate;
     await addTransaction(
       title: rec.title,
       amount: rec.amount,
       type: TransactionType.expense,
       categoryId: rec.categoryId,
-      date: dueDate,
+      date: txDate,
       accountId: rec.accountId,
       isFixed: true,
       recurringExpenseId: rec.id,
       source: TransactionSource.manual,
-      sourceApp: rec.isInstallment ? 'Rata Fissa' : 'Spesa Fissa',
+      sourceApp: rec.isInstallment
+          ? 'Rata Fissa'
+          : (rec.isPeriodic ? 'Scadenza ${rec.frequencyLabel}' : 'Spesa Fissa'),
       notes: rec.isInstallment
           ? 'Rata ${rec.paidCount(linked) + 1}/${rec.totalInstallments}'
-          : 'Registrata manualmente da Spese Fisse',
+          : (rec.isPeriodic
+              ? 'Registrata manualmente (${rec.frequencyLabel})'
+              : 'Registrata manualmente da Spese Fisse'),
     );
     await _syncActiveReminders();
   }
@@ -820,13 +950,14 @@ class BankTrackerProvider extends ChangeNotifier {
     await reloadAll();
   }
 
-  /// Creates a recurring fixed expense (infinite or finite installments) from "Nuova Spesa".
+  /// Creates a recurring fixed expense (monthly, periodic, or finite installments) from "Nuova Spesa".
   Future<void> createFixedExpenseFromTransaction({
     required String title,
     required double amount,
     required String categoryId,
     required DateTime date,
     String? accountId,
+    int intervalMonths = 1,
     int? totalInstallments,
     int initialPaidInstallments = 0,
     bool reserveAllRemaining = true,
@@ -835,6 +966,8 @@ class BankTrackerProvider extends ChangeNotifier {
   }) async {
     final recId = _uuid.v4();
     final effectiveAccountId = accountId ?? defaultAccount.id;
+    final isPeriodic = (totalInstallments == null || totalInstallments < 1) &&
+        intervalMonths > 1;
 
     final rec = RecurringExpense(
       id: recId,
@@ -843,12 +976,15 @@ class BankTrackerProvider extends ChangeNotifier {
       categoryId: categoryId,
       accountId: effectiveAccountId,
       dayOfMonth: date.day,
+      intervalMonths: isPeriodic ? intervalMonths : 1,
+      anchorYear: isPeriodic ? date.year : null,
+      anchorMonth: isPeriodic ? date.month : null,
       totalInstallments: totalInstallments,
       initialPaidInstallments: initialPaidInstallments,
       reserveAllRemaining: reserveAllRemaining,
       autoInsert: false,
       enableNotification: true,
-      notifyDaysBefore: 2,
+      notifyDaysBefore: isPeriodic ? 7 : 2,
       notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
     );
     await _db.upsertRecurringExpense(rec);
@@ -865,7 +1001,9 @@ class BankTrackerProvider extends ChangeNotifier {
         isFixed: true,
         recurringExpenseId: recId,
         source: TransactionSource.manual,
-        sourceApp: rec.isInstallment ? 'Rata Fissa' : 'Spesa Fissa',
+        sourceApp: rec.isInstallment
+            ? 'Rata Fissa'
+            : (rec.isPeriodic ? 'Scadenza ${rec.frequencyLabel}' : 'Spesa Fissa'),
         notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
       );
       await _db.insertTransaction(tx);
@@ -1039,6 +1177,35 @@ class BankTrackerProvider extends ChangeNotifier {
     );
 
     final linked = linkedInstallmentCounts;
+    final rawDay = DateTime(raw.timestamp.year, raw.timestamp.month, raw.timestamp.day);
+    final rawWindowEnd = DateTime(
+      raw.timestamp.year,
+      raw.timestamp.month,
+      raw.timestamp.day + FinanceEngine.futureExpenseReserveWindowDays + 1,
+    );
+    final eligibleRecurring = _recurringExpenses.where((r) {
+      if (!r.isActive || r.isCompleted(linked[r.id] ?? 0)) return false;
+      if (!r.isPeriodic) return true;
+      if (r.isDueInMonth(raw.timestamp.year, raw.timestamp.month)) {
+        final due = r.dueDateForMonth(raw.timestamp.year, raw.timestamp.month);
+        return !FinanceEngine.isRecurringOccurrencePaid(
+          recurring: r,
+          dueDate: due,
+          allTransactions: _allTransactions,
+        );
+      }
+      final nextDue = r.nextDueDateOnOrAfter(
+        DateTime(raw.timestamp.year, raw.timestamp.month + 1, 1),
+      );
+      return !nextDue.isBefore(rawDay) &&
+          nextDue.isBefore(rawWindowEnd) &&
+          !FinanceEngine.isRecurringOccurrencePaid(
+            recurring: r,
+            dueDate: nextDue,
+            allTransactions: _allTransactions,
+          );
+    }).toList();
+
     final parsed = BankNotificationParser.parse(
       packageName: raw.packageName,
       appName: raw.appName,
@@ -1046,9 +1213,7 @@ class BankTrackerProvider extends ChangeNotifier {
       body: raw.body,
       receivedAt: raw.timestamp,
       rules: _merchantRules,
-      activeRecurring: _recurringExpenses
-          .where((r) => r.isActive && !r.isCompleted(linked[r.id] ?? 0))
-          .toList(),
+      activeRecurring: eligibleRecurring,
       paidRecurringIdsThisMonth: paidInMonth,
     );
 

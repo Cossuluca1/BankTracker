@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/pending_notification_item.dart';
 import '../providers/bank_tracker_provider.dart';
 import '../theme/app_theme.dart';
@@ -26,6 +27,7 @@ class _PendingInboxSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final items = provider.pendingNotifications;
 
     return DraggableScrollableSheet(
@@ -55,12 +57,12 @@ class _PendingInboxSheet extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Notifiche Bancarie da Confermare',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                        Text(
+                          l10n.inboxTitle,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                         ),
                         Text(
-                          'Confermando insegni all\'app a registrarle in automatico la prossima volta',
+                          l10n.inboxSubtitle,
                           style: TextStyle(
                             fontSize: 12,
                             color: theme.colorScheme.onSurfaceVariant,
@@ -87,13 +89,13 @@ class _PendingInboxSheet extends StatelessWidget {
                               color: AppColors.emerald.withValues(alpha: 0.7),
                             ),
                             const SizedBox(height: 10),
-                            const Text(
-                              'Tutto sincronizzato!',
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                            Text(
+                              l10n.inboxAllSynced,
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Nessuna notifica bancaria in attesa di conferma.',
+                              l10n.inboxEmpty,
                               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                             ),
                           ],
@@ -152,6 +154,7 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final categories = _isExpense ? provider.expenseCategories : provider.incomeCategories;
     final validCat = categories.any((c) => c.id == _categoryId)
         ? _categoryId
@@ -188,7 +191,10 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
                 ),
                 const Spacer(),
                 ChoiceChip(
-                  label: Text(_isExpense ? 'Uscita' : 'Entrata', style: const TextStyle(fontSize: 11)),
+                  label: Text(
+                    _isExpense ? l10n.expenseLabel : l10n.incomeLabel,
+                    style: const TextStyle(fontSize: 11),
+                  ),
                   selected: true,
                   visualDensity: VisualDensity.compact,
                   selectedColor: (_isExpense ? AppColors.expense : AppColors.income)
@@ -222,8 +228,8 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
                   flex: 3,
                   child: TextField(
                     controller: _titleCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Esercente / Titolo',
+                    decoration: InputDecoration(
+                      labelText: l10n.merchantTitleField,
                       isDense: true,
                     ),
                   ),
@@ -237,8 +243,8 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
                     inputFormatters: [
                       FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),
                     ],
-                    decoration: const InputDecoration(
-                      labelText: 'Importo €',
+                    decoration: InputDecoration(
+                      labelText: l10n.amountWithSymbol(provider.currency.symbol),
                       isDense: true,
                     ),
                   ),
@@ -249,8 +255,8 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
             DropdownButtonFormField<String>(
               initialValue: validCat,
               isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Categoria',
+              decoration: InputDecoration(
+                labelText: l10n.category,
                 isDense: true,
               ),
               items: categories.map((c) {
@@ -276,8 +282,8 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
                     ? _accountId
                     : provider.defaultAccount.id,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Conto / Carta',
+                decoration: InputDecoration(
+                  labelText: l10n.accountCard,
                   isDense: true,
                 ),
                 items: provider.accounts.map((a) {
@@ -301,9 +307,9 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
               contentPadding: EdgeInsets.zero,
               dense: true,
               controlAffinity: ListTileControlAffinity.leading,
-              title: const Text(
-                'Ricorda esercente (registra in automatico la prossima volta)',
-                style: TextStyle(fontSize: 12),
+              title: Text(
+                l10n.rememberMerchantCheckbox,
+                style: const TextStyle(fontSize: 12),
               ),
               value: _learnRule,
               onChanged: (v) => setState(() => _learnRule = v ?? true),
@@ -313,12 +319,12 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
               children: [
                 TextButton(
                   onPressed: () => provider.dismissPendingNotification(widget.item.id),
-                  child: const Text('Ignora'),
+                  child: Text(l10n.ignore),
                 ),
                 const SizedBox(width: 8),
                 FilledButton.icon(
                   icon: const Icon(Icons.check_rounded, size: 18),
-                  label: const Text('Conferma'),
+                  label: Text(l10n.confirm),
                   onPressed: () {
                     final amt = double.tryParse(_amountCtrl.text.replaceAll(',', '.'));
                     if (amt == null || amt <= 0) return;

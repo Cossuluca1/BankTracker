@@ -29,6 +29,20 @@
             </intent-filter>
         </activity>
 
+        <!-- Compact 4x1 Home Screen Widget -->
+        <receiver
+            android:name=".BankTrackerWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.lucacossu.banktracker.ACTION_TOGGLE_PRIVACY" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/banktracker_widget_info" />
+        </receiver>
+
         <!-- Scheduled notification receivers for recurring expense reminders -->
         <receiver
             android:exported="false"

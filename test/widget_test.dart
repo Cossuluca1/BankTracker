@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:spese_app/main.dart';
 import 'package:spese_app/models/account_item.dart';
+import 'package:spese_app/models/recurring_expense.dart';
 import 'package:spese_app/models/transaction_item.dart';
 import 'package:spese_app/providers/bank_tracker_provider.dart';
 import 'package:spese_app/services/database_helper.dart';
@@ -25,6 +26,7 @@ void main() {
     final provider = BankTrackerProvider(autoInit: false);
     await tester.runAsync(() async {
       await provider.reloadAll();
+      await provider.setLanguagePreference('it');
     });
 
     await tester.pumpWidget(BankTrackerApp(providerOverride: provider));
@@ -418,5 +420,59 @@ void main() {
         await tmpDir.delete(recursive: true);
       }
     }
+  });
+
+  testWidgets('Periodic recurring expense persists in DB v6 and renders in Prossime scadenze periodiche section', (tester) async {
+    tester.view.physicalSize = const Size(520, 1100);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final now = DateTime.now();
+    final futureAnchor = DateTime(now.year, now.month + 4, 15);
+
+    late BankTrackerProvider provider;
+    await tester.runAsync(() async {
+      await DatabaseHelper.setTestDatabasePath(inMemoryDatabasePath);
+      provider = BankTrackerProvider(autoInit: false);
+      await provider.reloadAll();
+      await provider.setLanguagePreference('it');
+      await provider.setCurrentMainBalance(2000.0);
+
+      await provider.saveRecurringExpense(
+        RecurringExpense(
+          id: '',
+          title: 'Bollo Auto Annuale',
+          amount: 250.0,
+          categoryId: 'trasporti',
+          dayOfMonth: 15,
+          intervalMonths: 12,
+          anchorYear: futureAnchor.year,
+          anchorMonth: futureAnchor.month,
+          notifyDaysBefore: 15,
+        ),
+        isNew: true,
+      );
+    });
+
+    // 4 months away -> must NOT deduct from Spendable Balance yet
+    expect(provider.recurringExpenses.length, 1);
+    expect(provider.recurringExpenses.first.intervalMonths, 12);
+    expect(provider.recurringExpenses.first.anchorYear, futureAnchor.year);
+    expect(provider.recurringExpenses.first.anchorMonth, futureAnchor.month);
+    expect(provider.spendableBalance, 2000.0);
+
+    await tester.pumpWidget(BankTrackerApp(providerOverride: provider));
+    await tester.pumpAndSettle();
+
+    // Navigate to Fisse tab
+    await tester.tap(find.text('Fisse'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Prossime scadenze periodiche'), findsOneWidget);
+    expect(find.text('Bollo Auto Annuale'), findsOneWidget);
+    expect(find.text('ogni anno'), findsOneWidget);
+
+    await tester.runAsync(() => DatabaseHelper.instance.close());
   });
 }

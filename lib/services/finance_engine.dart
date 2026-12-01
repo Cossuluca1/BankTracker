@@ -12,16 +12,21 @@ class RecurringReserveBreakdown {
   final double paidThisMonth;
   final double pendingThisMonth;
   final double futureMultiplierReserve;
+  /// Non-monthly periodic recurring expenses due in a future month within the 40-day window.
+  final double upcomingPeriodicReserve;
 
   const RecurringReserveBreakdown({
     required this.monthlyPlannedTotal,
     required this.paidThisMonth,
     required this.pendingThisMonth,
     required this.futureMultiplierReserve,
+    this.upcomingPeriodicReserve = 0.0,
   });
 
-  /// Total withheld from current main account balance so upcoming bills + future multiplier months stay safe.
-  double get totalReservedFromBalance => pendingThisMonth + futureMultiplierReserve;
+  /// Total withheld from current main account balance so upcoming bills + future installments +
+  /// upcoming periodic bills within 40 days stay safe.
+  double get totalReservedFromBalance =>
+      pendingThisMonth + futureMultiplierReserve + upcomingPeriodicReserve;
 }
 
 class MonthFinancialSummary {
@@ -185,9 +190,45 @@ class FinanceEngine {
     return counts;
   }
 
-  /// Computes fixed expenses breakdown for both modes:
+  /// Returns true if a specific occurrence [dueDate] of [recurring] has already been paid.
+  /// - For monthly/installment expenses: matches any linked transaction in `(dueDate.year, dueDate.month)`.
+  /// - For periodic expenses (`intervalMonths > 1`): matches any linked transaction within
+  ///   `[dueDate - earlyWindowDays, end of dueDate's calendar month]`, so early payments made
+  ///   inside the 40-day reserve window immediately clear the upcoming occurrence without double-counting.
+  static bool isRecurringOccurrencePaid({
+    required RecurringExpense recurring,
+    required DateTime dueDate,
+    required List<TransactionItem> allTransactions,
+    int earlyWindowDays = futureExpenseReserveWindowDays,
+  }) {
+    if (!recurring.isPeriodic) {
+      return allTransactions.any(
+        (tx) =>
+            tx.recurringExpenseId == recurring.id &&
+            tx.date.year == dueDate.year &&
+            tx.date.month == dueDate.month,
+      );
+    }
+
+    final dueDay = DateTime(dueDate.year, dueDate.month, dueDate.day);
+    final windowStart = dueDay.subtract(Duration(days: earlyWindowDays));
+    final windowEndExclusive = DateTime(dueDate.year, dueDate.month + 1, 1);
+
+    return allTransactions.any((tx) {
+      if (tx.recurringExpenseId != recurring.id) return false;
+      final txDay = DateTime(tx.date.year, tx.date.month, tx.date.day);
+      return !txDay.isBefore(windowStart) && txDay.isBefore(windowEndExclusive);
+    });
+  }
+
+  /// Computes fixed expenses breakdown for all modes:
   /// 1) Infinite monthly recurring: reserves 1x for current month until paid, 0 future reserve.
-  /// 2) Installment plan ("A Rate / N mesi"):
+  /// 2) Non-monthly periodic recurring (Bimonthly/Quarterly/Semi-annual/Annual):
+  ///    - No fractional monthly sinking fund.
+  ///    - If due in the current/target month: counts in monthlyPlanned & pendingThisMonth (until paid).
+  ///    - If due in a future month within [periodicWindowDays] (default 40 days) and unpaid:
+  ///      reserves full amount in [upcomingPeriodicReserve] so Spendable Balance stays protected.
+  /// 3) Installment plan ("A Rate / N mesi"):
   ///    - Stops counting automatically once completed (remaining == 0).
   ///    - When [reserveAllRemaining] is true: reserves unpaid current month + all future remaining installments
   ///      so Spendable Balance stays completely steady as each installment is paid!
@@ -197,16 +238,70 @@ class FinanceEngine {
     required Set<String> paidRecurringIds,
     Map<String, int> linkedCountsByRecurringId = const {},
     String? accountId,
+    DateTime? now,
+    List<TransactionItem>? allTransactions,
+    int? targetYear,
+    int? targetMonth,
+    int periodicWindowDays = futureExpenseReserveWindowDays,
   }) {
     double monthlyPlanned = 0.0;
     double paidThisMonth = 0.0;
     double pendingThisMonth = 0.0;
     double futureReserve = 0.0;
+    double upcomingPeriodic = 0.0;
+
+    final refNow = now ?? DateTime.now();
+    final refYear = targetYear ?? refNow.year;
+    final refMonth = targetMonth ?? refNow.month;
+    final bool isLiveCalculation = targetYear == null && targetMonth == null;
+    final today = DateTime(refNow.year, refNow.month, refNow.day);
+    final windowEndExclusive =
+        DateTime(refNow.year, refNow.month, refNow.day + periodicWindowDays + 1);
 
     for (final r in recurringExpenses) {
       if (!r.isActive) continue;
       if (accountId != null && r.accountId != accountId) continue;
       final linkedCount = linkedCountsByRecurringId[r.id] ?? 0;
+
+      // Non-monthly periodic recurring (2, 3, 6, 12 months)
+      if (r.isPeriodic) {
+        if (r.isDueInMonth(refYear, refMonth)) {
+          final dueDate = r.dueDateForMonth(refYear, refMonth);
+          final isPaid = allTransactions != null
+              ? isRecurringOccurrencePaid(
+                  recurring: r,
+                  dueDate: dueDate,
+                  allTransactions: allTransactions,
+                  earlyWindowDays: periodicWindowDays,
+                )
+              : paidRecurringIds.contains(r.id);
+
+          monthlyPlanned += r.amount;
+          if (isPaid) {
+            paidThisMonth += r.amount;
+          } else {
+            pendingThisMonth += r.amount;
+          }
+        } else if (isLiveCalculation) {
+          final nextMonthStart = DateTime(refYear, refMonth + 1, 1);
+          final nextDue = r.nextDueDateOnOrAfter(nextMonthStart);
+          if (!nextDue.isBefore(today) && nextDue.isBefore(windowEndExclusive)) {
+            final isPaidEarly = allTransactions != null
+                ? isRecurringOccurrencePaid(
+                    recurring: r,
+                    dueDate: nextDue,
+                    allTransactions: allTransactions,
+                    earlyWindowDays: periodicWindowDays,
+                  )
+                : false;
+            if (!isPaidEarly) {
+              upcomingPeriodic += r.amount;
+            }
+          }
+        }
+        continue;
+      }
+
       final isPaidThisMonth = paidRecurringIds.contains(r.id);
 
       // If installment plan is already completed (all N installments paid):
@@ -240,6 +335,7 @@ class FinanceEngine {
       paidThisMonth: paidThisMonth,
       pendingThisMonth: pendingThisMonth,
       futureMultiplierReserve: futureReserve,
+      upcomingPeriodicReserve: upcomingPeriodic,
     );
   }
 
@@ -287,6 +383,9 @@ class FinanceEngine {
     required Set<String> paidRecurringIdsInMonth,
     required bool includePendingFixed,
     Map<String, int> linkedCountsByRecurringId = const {},
+    int? year,
+    int? month,
+    List<TransactionItem>? allTransactions,
   }) {
     double income = 0.0;
     double fixedPaid = 0.0;
@@ -317,9 +416,21 @@ class FinanceEngine {
     if (includePendingFixed) {
       for (final r in recurringExpenses) {
         final linked = linkedCountsByRecurringId[r.id] ?? 0;
-        if (r.isActive &&
-            !r.isCompleted(linked) &&
-            !paidRecurringIdsInMonth.contains(r.id)) {
+        if (!r.isActive || r.isCompleted(linked)) continue;
+        if (r.isPeriodic && year != null && month != null) {
+          if (!r.isDueInMonth(year, month)) continue;
+          final dueDate = r.dueDateForMonth(year, month);
+          final isPaid = allTransactions != null
+              ? isRecurringOccurrencePaid(
+                  recurring: r,
+                  dueDate: dueDate,
+                  allTransactions: allTransactions,
+                )
+              : paidRecurringIdsInMonth.contains(r.id);
+          if (!isPaid) {
+            fixedPending += r.amount;
+          }
+        } else if (!paidRecurringIdsInMonth.contains(r.id)) {
           fixedPending += r.amount;
         }
       }
@@ -346,6 +457,7 @@ class FinanceEngine {
     required double currentTotalSavings,
     required int monthsCount,
     required DateTime anchorDate,
+    String localeTag = 'it_IT',
   }) {
     final results = <MonthlyCashFlow>[];
 
@@ -394,12 +506,20 @@ class FinanceEngine {
 
       String label;
       try {
-        final raw = DateFormat('MMM', 'it_IT').format(monthStart);
+        final raw = DateFormat('MMM', localeTag).format(monthStart).replaceAll('.', '');
         label = raw.isNotEmpty
             ? '${raw[0].toUpperCase()}${raw.substring(1)}'
             : '${monthStart.month}';
       } catch (_) {
-        const months = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+        final lang = localeTag.split('_').first.toLowerCase();
+        const monthsByLang = {
+          'en': ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+          'es': ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'],
+          'fr': ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'],
+          'de': ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'],
+          'it': ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'],
+        };
+        final months = monthsByLang[lang] ?? monthsByLang['it']!;
         label = months[monthStart.month - 1];
       }
 

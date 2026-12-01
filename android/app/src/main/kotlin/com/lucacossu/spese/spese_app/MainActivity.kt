@@ -20,15 +20,39 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val METHOD_CHANNEL = "com.lucacossu.banktracker/native"
         private const val EVENT_CHANNEL = "com.lucacossu.banktracker/notifications"
+        private const val WIDGET_EVENT_CHANNEL = "com.lucacossu.banktracker/widget_actions"
         private const val REQ_PICK_FILE = 9001
         private const val REQ_SAVE_FILE = 9002
     }
 
     private var pendingFileResult: MethodChannel.Result? = null
     private var pendingSaveContent: String? = null
+    private var pendingWidgetAction: String? = null
+    private var widgetActionSink: EventChannel.EventSink? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val action = intent.getStringExtra(BankTrackerWidgetProvider.EXTRA_WIDGET_ACTION)
+        if (!action.isNullOrBlank()) {
+            intent.removeExtra(BankTrackerWidgetProvider.EXTRA_WIDGET_ACTION)
+            val sink = widgetActionSink
+            if (sink != null) {
+                sink.success(action)
+            } else {
+                pendingWidgetAction = action
+            }
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        val launchAction = intent?.getStringExtra(BankTrackerWidgetProvider.EXTRA_WIDGET_ACTION)
+        if (!launchAction.isNullOrBlank()) {
+            pendingWidgetAction = launchAction
+            intent?.removeExtra(BankTrackerWidgetProvider.EXTRA_WIDGET_ACTION)
+        }
 
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, EVENT_CHANNEL)
             .setStreamHandler(object : EventChannel.StreamHandler {
@@ -40,6 +64,17 @@ class MainActivity : FlutterActivity() {
 
                 override fun onCancel(arguments: Any?) {
                     BankNotificationListenerService.liveCallback = null
+                }
+            })
+
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, WIDGET_EVENT_CHANNEL)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    widgetActionSink = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    widgetActionSink = null
                 }
             })
 
@@ -127,6 +162,29 @@ class MainActivity : FlutterActivity() {
                             putExtra(Intent.EXTRA_TITLE, fileName)
                         }
                         startActivityForResult(intent, REQ_SAVE_FILE)
+                    }
+                    "updateHomeWidget" -> {
+                        val spendableFormatted =
+                            call.argument<String>("spendableFormatted") ?: "€ 0,00"
+                        val isNegative = call.argument<Boolean>("isNegative") ?: false
+                        val discreetMode = call.argument<Boolean>("discreetMode") ?: false
+                        val forceSyncHidden = call.argument<Boolean>("forceSyncHidden") ?: false
+                        val subtitle =
+                            call.argument<String>("subtitle") ?: "Spendibile Reale"
+                        BankTrackerWidgetProvider.saveAndUpdate(
+                            context = this,
+                            spendableFormatted = spendableFormatted,
+                            isNegative = isNegative,
+                            discreetMode = discreetMode,
+                            forceSyncHidden = forceSyncHidden,
+                            subtitle = subtitle
+                        )
+                        result.success(true)
+                    }
+                    "consumeInitialWidgetAction" -> {
+                        val action = pendingWidgetAction
+                        pendingWidgetAction = null
+                        result.success(action)
                     }
                     else -> result.notImplemented()
                 }

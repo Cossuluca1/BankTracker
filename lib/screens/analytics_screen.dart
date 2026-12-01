@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/category_item.dart';
 import '../providers/bank_tracker_provider.dart';
 import '../theme/app_theme.dart';
@@ -15,6 +16,7 @@ class AnalyticsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final discreet = provider.discreetMode;
 
     final cashFlows = provider.cashFlowHistory;
@@ -31,7 +33,7 @@ class AnalyticsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Analisi & Trend'),
+        title: Text(l10n.analyticsTitle),
         actions: buildGlobalAppBarActions(context),
       ),
       body: ListView(
@@ -45,7 +47,7 @@ class AnalyticsScreen extends StatelessWidget {
             children: [
               Expanded(
                 child: _KpiCard(
-                  label: 'Uscite mese',
+                  label: l10n.monthExpenses,
                   value: MoneyFormatter.format(comparison.currentExpenses, discreet: discreet),
                   deltaPercent: comparison.expenseDeltaPercent,
                   invertDeltaColors: true, // lower expenses = green
@@ -54,7 +56,7 @@ class AnalyticsScreen extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _KpiCard(
-                  label: 'Entrate mese',
+                  label: l10n.monthIncome,
                   value: MoneyFormatter.format(comparison.currentIncome, discreet: discreet),
                   deltaPercent: comparison.incomeDeltaPercent,
                   invertDeltaColors: false,
@@ -86,9 +88,9 @@ class AnalyticsScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Entrate vs Uscite',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      Text(
+                        l10n.incomeVsExpenses,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                       ),
                       SegmentedButton<int>(
                         showSelectedIcon: false,
@@ -128,9 +130,9 @@ class AnalyticsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Fisse vs Variabili (mese selezionato)',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  Text(
+                    l10n.fixedVsVariable,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 12),
                   ClipRRect(
@@ -191,18 +193,18 @@ class AnalyticsScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Budget Mensili (Spese Variabili)',
-                              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                              l10n.monthlyBudgetsTitle,
+                              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
                             ),
-                            SizedBox(height: 2),
+                            const SizedBox(height: 2),
                             Text(
-                              'Solo spese variabili • Tutti i conti (escluse fisse)',
-                              style: TextStyle(fontSize: 11.5, color: Colors.grey),
+                              '${l10n.filterVariable} • ${l10n.allAccounts}',
+                              style: const TextStyle(fontSize: 11.5, color: Colors.grey),
                             ),
                           ],
                         ),
@@ -210,7 +212,7 @@ class AnalyticsScreen extends StatelessWidget {
                       TextButton.icon(
                         onPressed: () => _openManageBudgetsSheet(context),
                         icon: const Icon(Icons.tune_rounded, size: 17),
-                        label: Text(categoryBudgets.isEmpty ? 'Imposta' : 'Gestisci'),
+                        label: Text(l10n.manage),
                       ),
                     ],
                   ),

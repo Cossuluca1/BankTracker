@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n_ext.dart';
+import '../models/recurring_expense.dart';
 import '../providers/bank_tracker_provider.dart';
+import '../services/finance_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bar_actions.dart';
 import '../widgets/balance_edit_dialog.dart';
@@ -19,6 +22,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final discreet = provider.discreetMode;
     final now = DateTime.now();
 
@@ -35,14 +39,38 @@ class HomeScreen extends StatelessWidget {
 
     final paidIdsNow = provider.paidRecurringIdsCurrentMonth;
     final linkedCounts = provider.linkedInstallmentCounts;
-    final upcomingFixed = provider.recurringExpenses
-        .where((r) =>
-            r.isActive &&
-            (selectedAcc == null || r.accountId == selectedAcc.id) &&
-            !r.isCompleted(linkedCounts[r.id] ?? 0) &&
-            !paidIdsNow.contains(r.id))
-        .toList()
-      ..sort((a, b) => a.dayOfMonth.compareTo(b.dayOfMonth));
+    final today = DateTime(now.year, now.month, now.day);
+    final windowEndExclusive = DateTime(
+      now.year,
+      now.month,
+      now.day + FinanceEngine.futureExpenseReserveWindowDays + 1,
+    );
+    final upcomingFixed = <(RecurringExpense, DateTime)>[];
+    for (final r in provider.recurringExpenses) {
+      if (!r.isActive) continue;
+      if (selectedAcc != null && r.accountId != selectedAcc.id) continue;
+      if (r.isCompleted(linkedCounts[r.id] ?? 0)) continue;
+      if (r.isPeriodic) {
+        if (r.isDueInMonth(now.year, now.month)) {
+          final due = r.dueDateForMonth(now.year, now.month);
+          if (!provider.isRecurringPaidForOccurrence(r, due)) {
+            upcomingFixed.add((r, due));
+          }
+        } else {
+          final nextDue = r.nextDueDateOnOrAfter(
+            DateTime(now.year, now.month + 1, 1),
+          );
+          if (!nextDue.isBefore(today) &&
+              nextDue.isBefore(windowEndExclusive) &&
+              !provider.isRecurringPaidForOccurrence(r, nextDue)) {
+            upcomingFixed.add((r, nextDue));
+          }
+        }
+      } else if (!paidIdsNow.contains(r.id)) {
+        upcomingFixed.add((r, r.dueDateForMonth(now.year, now.month)));
+      }
+    }
+    upcomingFixed.sort((a, b) => a.$2.compareTo(b.$2));
 
     final recentTxs = provider.allTransactions.take(5).toList();
 
@@ -70,7 +98,7 @@ class HomeScreen extends StatelessWidget {
           );
         },
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Nuova Spesa'),
+        label: Text(l10n.newExpense),
       ),
       body: provider.isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -128,7 +156,7 @@ class HomeScreen extends StatelessWidget {
                                       const SizedBox(width: 6),
                                       Flexible(
                                         child: Text(
-                                          '${selectedAcc != null ? selectedAcc.name : (accounts.length > 1 ? "Tutti i conti" : provider.accountName)}: ${MoneyFormatter.format(currentBalance, discreet: discreet)}',
+                                          '${selectedAcc != null ? selectedAcc.name : (accounts.length > 1 ? l10n.allAccounts : provider.accountName)}: ${MoneyFormatter.format(currentBalance, discreet: discreet)}',
                                           overflow: TextOverflow.ellipsis,
                                           style: MoneyFormatter.tabular(const TextStyle(
                                             color: Colors.white,
@@ -162,7 +190,7 @@ class HomeScreen extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                spendable >= 0 ? 'Disponibile' : 'Sotto riserva',
+                                spendable >= 0 ? l10n.availableStatus : l10n.underReserveStatus,
                                 style: TextStyle(
                                   color: spendable >= 0
                                       ? const Color(0xFF6EE7B7)
@@ -175,9 +203,9 @@ class HomeScreen extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 18),
-                        const Text(
-                          'Saldo Spendibile Reale',
-                          style: TextStyle(
+                        Text(
+                          l10n.realSpendableBalance,
+                          style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
@@ -200,8 +228,10 @@ class HomeScreen extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(
                           _buildSpendableSubtitle(
+                            l10n: l10n,
                             pendingThisMonth: reserve.pendingThisMonth,
                             futureInstallments: reserve.futureMultiplierReserve,
+                            upcomingPeriodic: reserve.upcomingPeriodicReserve,
                             futureExpenses: futureExpenses,
                             discreet: discreet,
                           ),
@@ -218,7 +248,7 @@ class HomeScreen extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: _HeroMetric(
-                                  label: 'Entrate mese',
+                                  label: l10n.monthIncome,
                                   value: MoneyFormatter.format(
                                     monthSummary.income,
                                     discreet: discreet,
@@ -229,7 +259,7 @@ class HomeScreen extends StatelessWidget {
                               Container(width: 1, height: 28, color: Colors.white12),
                               Expanded(
                                 child: _HeroMetric(
-                                  label: 'Spese mese',
+                                  label: l10n.monthExpenses,
                                   value: MoneyFormatter.format(
                                     monthSummary.totalRealExpenses,
                                     discreet: discreet,
@@ -240,7 +270,7 @@ class HomeScreen extends StatelessWidget {
                               Container(width: 1, height: 28, color: Colors.white12),
                               Expanded(
                                 child: _HeroMetric(
-                                  label: 'Avanzo mese',
+                                  label: l10n.monthSurplus,
                                   value: MoneyFormatter.format(
                                     monthSummary.projectedNet,
                                     discreet: discreet,
@@ -268,7 +298,7 @@ class HomeScreen extends StatelessWidget {
                       children: [
                         if (accounts.length > 1)
                           _AccountStripCard(
-                            label: 'Tutti i conti',
+                            label: l10n.allAccounts,
                             amountText: MoneyFormatter.format(
                               provider.currentMainBalance,
                               discreet: discreet,
@@ -295,7 +325,7 @@ class HomeScreen extends StatelessWidget {
                         if (accounts.length > 1)
                           _AccountActionChip(
                             icon: Icons.swap_horiz_rounded,
-                            label: 'Giroconto',
+                            label: l10n.transfer,
                             color: AppColors.info,
                             onTap: () => showAccountTransferDialog(
                               context,
@@ -304,7 +334,7 @@ class HomeScreen extends StatelessWidget {
                           ),
                         _AccountActionChip(
                           icon: Icons.add_card_rounded,
-                          label: 'Nuovo conto',
+                          label: l10n.newAccount,
                           color: AppColors.emerald,
                           onTap: () => showAccountFormDialog(context),
                         ),
@@ -340,7 +370,7 @@ class HomeScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Patrimonio Totale',
+                                    l10n.totalNetWorth,
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: theme.colorScheme.onSurfaceVariant,
@@ -364,7 +394,7 @@ class HomeScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Text(
-                                  'Salvadanai (${provider.savingsPots.length})',
+                                  '${l10n.savingsPotsTitle} (${provider.savingsPots.length})',
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: theme.colorScheme.onSurfaceVariant,
@@ -429,17 +459,17 @@ class HomeScreen extends StatelessWidget {
                                         : AppColors.warning,
                                   ),
                                   const SizedBox(width: 8),
-                                  const Expanded(
+                                  Expanded(
                                     child: Text(
-                                      'Avviso Budget Mensile',
-                                      style: TextStyle(
+                                      l10n.monthlyBudgetAlertTitle,
+                                      style: const TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 14,
                                       ),
                                     ),
                                   ),
                                   Text(
-                                    'Vedi Analisi',
+                                    l10n.navAnalytics,
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
@@ -539,9 +569,9 @@ class HomeScreen extends StatelessWidget {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
-                                        'In scadenza a breve',
-                                        style: TextStyle(
+                                      Text(
+                                        l10n.dueSoonTitle,
+                                        style: const TextStyle(
                                           fontWeight: FontWeight.w800,
                                           fontSize: 14,
                                         ),
@@ -588,7 +618,7 @@ class HomeScreen extends StatelessWidget {
                                             ),
                                             Text(
                                               isOneOff
-                                                  ? '${alert.urgencyLabel} • Programmata'
+                                                  ? '${alert.urgencyLabel} • ${l10n.plannedSuffix}'
                                                   : alert.urgencyLabel,
                                               style: const TextStyle(
                                                 fontSize: 11.5,
@@ -628,7 +658,7 @@ class HomeScreen extends StatelessWidget {
                                           }
                                         },
                                         child: Text(
-                                          isOneOff ? 'OK' : 'Segna pagata',
+                                          isOneOff ? l10n.ok : l10n.markPaid,
                                           style: const TextStyle(fontSize: 11.5),
                                         ),
                                       ),
@@ -664,16 +694,16 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                         title: Text(
-                          '${pendingNotifs.length} moviment${pendingNotifs.length == 1 ? "o" : "i"} da confermare',
+                          l10n.pendingBankNotificationsTitle(pendingNotifs.length),
                           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                         ),
-                        subtitle: const Text(
-                          'Intercettati dalle notifiche bancarie — conferma con 1 tocco',
-                          style: TextStyle(fontSize: 12),
+                        subtitle: Text(
+                          l10n.pendingBankNotificationsSubtitle,
+                          style: const TextStyle(fontSize: 12),
                         ),
                         trailing: FilledButton(
                           onPressed: () => showPendingInboxSheet(context),
-                          child: const Text('Rivedi'),
+                          child: Text(l10n.confirm),
                         ),
                       ),
                     ),
@@ -685,16 +715,16 @@ class HomeScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Prossime Spese Fisse',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                          l10n.upcomingFixedTitle,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       TextButton(
                         onPressed: () => onGoToTab(1),
-                        child: const Text('Gestisci'),
+                        child: Text(l10n.manage),
                       ),
                     ],
                   ),
@@ -704,7 +734,7 @@ class HomeScreen extends StatelessWidget {
                         padding: const EdgeInsets.all(16),
                         child: Row(
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.check_circle_rounded,
                               color: AppColors.emerald,
                               size: 22,
@@ -713,8 +743,8 @@ class HomeScreen extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 provider.recurringExpenses.isEmpty
-                                    ? 'Nessuna spesa fissa impostata. Aggiungile nella tab Fisse per proteggere il saldo reale.'
-                                    : 'Tutte le spese fisse di questo mese sono già state saldate!',
+                                    ? l10n.noFixedConfiguredHint
+                                    : l10n.allFixedPaidThisMonth,
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: theme.colorScheme.onSurfaceVariant,
@@ -728,9 +758,12 @@ class HomeScreen extends StatelessWidget {
                   else
                     Card(
                       child: Column(
-                        children: upcomingFixed.take(3).map((rec) {
+                        children: upcomingFixed.take(3).map((entry) {
+                          final rec = entry.$1;
+                          final due = entry.$2;
+                          final isOtherMonth =
+                              due.year != now.year || due.month != now.month;
                           final cat = provider.categoryById(rec.categoryId);
-                          final due = rec.dueDateForMonth(now.year, now.month);
                           return ListTile(
                             leading: Container(
                               width: 40,
@@ -765,11 +798,29 @@ class HomeScreen extends StatelessWidget {
                                         color: AppColors.fixedAccent,
                                       ),
                                     ),
+                                  )
+                                else if (rec.isPeriodic)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.fixedAccent.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      l10n.frequencyLabelFor(rec.intervalMonths),
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.fixedAccent,
+                                      ),
+                                    ),
                                   ),
                               ],
                             ),
                             subtitle: Text(
-                              'Scadenza ${DateFormat('d MMMM', 'it_IT').format(due)}',
+                              l10n.dueOnDate(
+                                DateFormat('d MMMM', provider.effectiveIntlLocale).format(due),
+                              ),
                               style: TextStyle(
                                 fontSize: 12,
                                 color: theme.colorScheme.onSurfaceVariant,
@@ -788,12 +839,13 @@ class HomeScreen extends StatelessWidget {
                                 IconButton(
                                   icon: const Icon(Icons.check_circle_outline_rounded),
                                   color: AppColors.emerald,
-                                  tooltip: 'Segna come pagata ora',
+                                  tooltip: l10n.markPaidNowTooltip,
                                   onPressed: () {
                                     provider.registerRecurringManually(
                                       rec,
-                                      year: now.year,
-                                      month: now.month,
+                                      year: due.year,
+                                      month: due.month,
+                                      transactionDate: isOtherMonth ? now : null,
                                     );
                                   },
                                 ),
@@ -810,14 +862,14 @@ class HomeScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Ultimi Movimenti',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      Text(
+                        l10n.recentTransactions,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                       ),
                       if (recentTxs.isNotEmpty)
                         TextButton(
                           onPressed: () => onGoToTab(2),
-                          child: const Text('Vedi tutti'),
+                          child: Text(l10n.seeAll),
                         ),
                     ],
                   ),
@@ -833,13 +885,13 @@ class HomeScreen extends StatelessWidget {
                               color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                             ),
                             const SizedBox(height: 8),
-                            const Text(
-                              'Nessun movimento registrato',
-                              style: TextStyle(fontWeight: FontWeight.w700),
+                            Text(
+                              l10n.noTransactionsYet,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Aggiungi la prima spesa o attiva la sincronizzazione notifiche bancarie nelle Impostazioni.',
+                              l10n.noTransactionsHint,
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 12,
@@ -868,28 +920,42 @@ class HomeScreen extends StatelessWidget {
   }
 
   String _buildSpendableSubtitle({
+    required AppLocalizations l10n,
     required double pendingThisMonth,
     required double futureInstallments,
+    required double upcomingPeriodic,
     required double futureExpenses,
     required bool discreet,
   }) {
+    final pendingFmt = MoneyFormatter.format(pendingThisMonth, discreet: discreet);
     final parts = <String>[
-      'fisse in attesa (${MoneyFormatter.format(pendingThisMonth, discreet: discreet)})',
+      l10n.spendablePartPending(pendingFmt),
     ];
     if (futureInstallments > 0) {
       parts.add(
-        'rate future bloccate (${MoneyFormatter.format(futureInstallments, discreet: discreet)})',
+        l10n.spendablePartInstallments(
+          MoneyFormatter.format(futureInstallments, discreet: discreet),
+        ),
+      );
+    }
+    if (upcomingPeriodic > 0) {
+      parts.add(
+        l10n.spendablePartPeriodic(
+          MoneyFormatter.format(upcomingPeriodic, discreet: discreet),
+        ),
       );
     }
     if (futureExpenses > 0) {
       parts.add(
-        'spese future ≤40gg (${MoneyFormatter.format(futureExpenses, discreet: discreet)})',
+        l10n.spendablePartFuture(
+          MoneyFormatter.format(futureExpenses, discreet: discreet),
+        ),
       );
     }
     if (parts.length == 1) {
-      return 'Al netto delle spese fisse ancora in attesa questo mese (${MoneyFormatter.format(pendingThisMonth, discreet: discreet)})';
+      return l10n.spendableNetOnlyPending(pendingFmt);
     }
-    return 'Al netto di ${parts.join(', ')}';
+    return l10n.spendableNetPrefix(parts.join(', '));
   }
 }
 

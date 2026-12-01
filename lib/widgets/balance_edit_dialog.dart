@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/account_item.dart';
 import '../models/icon_catalog.dart';
 import '../providers/bank_tracker_provider.dart';
@@ -46,12 +47,13 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final acc = provider.accountById(_targetAccountId);
 
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text(
-        'Saldo ${acc.name}',
+        '${l10n.editBalanceTitle}: ${acc.name}',
         style: const TextStyle(fontWeight: FontWeight.w800),
       ),
       content: SingleChildScrollView(
@@ -61,24 +63,24 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
           children: [
             TextField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Nome conto',
-                prefixIcon: Icon(Icons.account_balance_outlined),
+              decoration: InputDecoration(
+                labelText: l10n.accountCard,
+                prefixIcon: const Icon(Icons.account_balance_outlined),
                 isDense: true,
               ),
             ),
             const SizedBox(height: 14),
             SegmentedButton<bool>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: true,
-                  label: Text('Saldo Reale Oggi'),
-                  icon: Icon(Icons.today_rounded, size: 16),
+                  label: Text(l10n.realBalanceToday),
+                  icon: const Icon(Icons.today_rounded, size: 16),
                 ),
                 ButtonSegment(
                   value: false,
-                  label: Text('Saldo Iniziale'),
-                  icon: Icon(Icons.flag_outlined, size: 16),
+                  label: Text(l10n.initialBalanceLabel),
+                  icon: const Icon(Icons.flag_outlined, size: 16),
                 ),
               ],
               selected: {_editCurrent},

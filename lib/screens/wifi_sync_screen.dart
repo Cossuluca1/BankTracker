@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n_ext.dart';
 import '../providers/bank_tracker_provider.dart';
 import '../services/lan_sync_service.dart';
 import '../theme/app_theme.dart';
@@ -138,10 +139,11 @@ class _WifiSyncScreenState extends State<WifiSyncScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final lastSynced = provider.lastSyncedAt;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Sync Wi-Fi Locale')),
+      appBar: AppBar(title: Text(l10n.wifiSyncScreenTitle)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
@@ -202,16 +204,16 @@ class _WifiSyncScreenState extends State<WifiSyncScreen> {
 
               // Mode switcher
               SegmentedButton<bool>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: true,
-                    label: Text('1. Attendi Sync (Host)'),
-                    icon: Icon(Icons.podcasts_rounded, size: 18),
+                    label: Text(l10n.hostModeTab),
+                    icon: const Icon(Icons.podcasts_rounded, size: 18),
                   ),
                   ButtonSegment(
                     value: false,
-                    label: Text('2. Connetti a Dispositivo'),
-                    icon: Icon(Icons.sync_rounded, size: 18),
+                    label: Text(l10n.clientModeTab),
+                    icon: const Icon(Icons.sync_rounded, size: 18),
                   ),
                 ],
                 selected: {_isHostTab},

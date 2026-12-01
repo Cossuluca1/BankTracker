@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/transaction_item.dart';
 import '../providers/bank_tracker_provider.dart';
 import '../theme/app_theme.dart';
@@ -29,6 +30,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final discreet = provider.discreetMode;
     final pendingCount = provider.pendingNotifications.length;
 
@@ -50,7 +52,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       };
     }).toList();
 
-    final grouped = _groupByDate(filtered);
+    final grouped = _groupByDate(filtered, l10n, provider.effectiveIntlLocale);
     final totalFiltered = filtered.fold<double>(
       0.0,
       (sum, t) => sum + t.mainAccountDelta,
@@ -58,7 +60,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Movimenti'),
+        title: Text(l10n.navTransactions),
         actions: buildGlobalAppBarActions(
           context,
           extra: [
@@ -69,12 +71,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   label: Text('$pendingCount'),
                   child: const Icon(Icons.inbox_outlined),
                 ),
-                tooltip: 'Inbox notifiche bancarie',
+                tooltip: l10n.inboxTooltip,
                 onPressed: () => showPendingInboxSheet(context),
               ),
             IconButton(
               icon: const Icon(Icons.upload_file_outlined),
-              tooltip: 'Importa estratto conto CSV',
+              tooltip: l10n.importCsvTooltip,
               onPressed: () => _importCsv(context),
             ),
           ],
@@ -88,7 +90,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           );
         },
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Nuovo'),
+        label: Text(l10n.newLabel),
       ),
       body: Column(
         children: [
@@ -99,9 +101,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
-              decoration: const InputDecoration(
-                hintText: 'Cerca esercente o categoria...',
-                prefixIcon: Icon(Icons.search_rounded, size: 20),
+              decoration: InputDecoration(
+                hintText: l10n.searchMerchantHint,
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 isDense: true,
               ),
               onChanged: (v) => setState(() => _query = v),
@@ -112,17 +114,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: Row(
               children: [
-                _chip(_TxFilter.all, 'Tutti'),
+                _chip(_TxFilter.all, l10n.all),
                 const SizedBox(width: 6),
-                _chip(_TxFilter.expenses, 'Uscite'),
+                _chip(_TxFilter.expenses, l10n.filterExpenses),
                 const SizedBox(width: 6),
-                _chip(_TxFilter.variable, 'Variabili'),
+                _chip(_TxFilter.variable, l10n.filterVariable),
                 const SizedBox(width: 6),
-                _chip(_TxFilter.fixed, 'Fisse'),
+                _chip(_TxFilter.fixed, l10n.filterFixed),
                 const SizedBox(width: 6),
-                _chip(_TxFilter.income, 'Entrate'),
+                _chip(_TxFilter.income, l10n.filterIncome),
                 const SizedBox(width: 6),
-                _chip(_TxFilter.savings, 'Salvadanai'),
+                _chip(_TxFilter.savings, l10n.filterSavings),
               ],
             ),
           ),
@@ -132,11 +134,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '${filtered.length} moviment${filtered.length == 1 ? "o" : "i"}',
+                  l10n.txCountLabel(filtered.length),
                   style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
                 ),
                 Text(
-                  'Netto: ${MoneyFormatter.format(totalFiltered, discreet: discreet, showPlus: true)}',
+                  l10n.netLabel(
+                    MoneyFormatter.format(totalFiltered, discreet: discreet, showPlus: true),
+                  ),
                   style: MoneyFormatter.tabular(TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -160,7 +164,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'Nessun movimento in questo mese',
+                          l10n.noTxThisMonth,
                           style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                         ),
                       ],
@@ -214,20 +218,24 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  List<(String, List<TransactionItem>)> _groupByDate(List<TransactionItem> list) {
+  List<(String, List<TransactionItem>)> _groupByDate(
+    List<TransactionItem> list,
+    AppLocalizations l10n,
+    String localeTag,
+  ) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final yesterday = today.subtract(const Duration(days: 1));
-    final df = DateFormat('EEEE d MMMM', 'it_IT');
+    final df = DateFormat('EEEE d MMMM', localeTag);
 
     final map = <String, List<TransactionItem>>{};
     for (final tx in list) {
       final d = DateTime(tx.date.year, tx.date.month, tx.date.day);
       final String key;
       if (d == today) {
-        key = 'Oggi';
+        key = l10n.today;
       } else if (d == yesterday) {
-        key = 'Ieri';
+        key = l10n.yesterday;
       } else {
         final raw = df.format(d);
         key = raw.isNotEmpty ? '${raw[0].toUpperCase()}${raw.substring(1)}' : raw;

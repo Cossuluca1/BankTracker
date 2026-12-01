@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n_ext.dart';
+import '../models/app_locale_config.dart';
 import '../models/bank_source_app.dart';
 import '../models/category_item.dart';
 import '../models/icon_catalog.dart';
@@ -21,10 +23,11 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final isIOS = !kIsWeb && Platform.isIOS;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Impostazioni')),
+      appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
@@ -32,7 +35,7 @@ class SettingsScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
             children: [
               // 1. ACCOUNTS & CARDS
-              const _SectionHeader('Conti & Carte'),
+              _SectionHeader(l10n.sectionAccounts),
               Card(
                 child: Column(
                   children: [
@@ -72,9 +75,9 @@ class SettingsScreen extends StatelessWidget {
                                       color: AppColors.emerald.withValues(alpha: 0.14),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: const Text(
-                                      'Predefinito',
-                                      style: TextStyle(
+                                    child: Text(
+                                      l10n.defaultBadge,
+                                      style: const TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.emerald,
@@ -299,8 +302,8 @@ class SettingsScreen extends StatelessWidget {
 
               const SizedBox(height: 16),
 
-              // 4. APPEARANCE & PRIVACY
-              const _SectionHeader('Aspetto, Privacy & Promemoria'),
+              // 4. APPEARANCE, LANGUAGE, CURRENCY & PRIVACY
+              _SectionHeader(l10n.sectionAppearance),
               Card(
                 child: Column(
                   children: [
@@ -309,15 +312,15 @@ class SettingsScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Tema app', style: TextStyle(fontWeight: FontWeight.w700)),
+                          Text(l10n.appThemeLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
                           const SizedBox(height: 10),
                           SizedBox(
                             width: double.infinity,
                             child: SegmentedButton<ThemeMode>(
-                              segments: const [
-                                ButtonSegment(value: ThemeMode.system, label: Text('Sistema')),
-                                ButtonSegment(value: ThemeMode.light, label: Text('Chiaro')),
-                                ButtonSegment(value: ThemeMode.dark, label: Text('Scuro')),
+                              segments: [
+                                ButtonSegment(value: ThemeMode.system, label: Text(l10n.system)),
+                                ButtonSegment(value: ThemeMode.light, label: Text(l10n.light)),
+                                ButtonSegment(value: ThemeMode.dark, label: Text(l10n.dark)),
                               ],
                               selected: {provider.themeMode},
                               onSelectionChanged: (s) => provider.setThemeMode(s.first),
@@ -327,18 +330,104 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                     const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.language_rounded, size: 18),
+                              const SizedBox(width: 8),
+                              Text(l10n.languageLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            l10n.languageSystemSubtitle,
+                            style: TextStyle(fontSize: 11.5, color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              ChoiceChip(
+                                label: Text(l10n.system),
+                                selected: provider.languagePreference == AppLocaleConfig.systemCode,
+                                visualDensity: VisualDensity.compact,
+                                onSelected: (_) =>
+                                    provider.setLanguagePreference(AppLocaleConfig.systemCode),
+                              ),
+                              ...AppLocaleConfig.supportedLanguageCodes.map((code) {
+                                return ChoiceChip(
+                                  label: Text(AppLocaleConfig.nativeLanguageName(code)),
+                                  selected: provider.languagePreference == code,
+                                  visualDensity: VisualDensity.compact,
+                                  onSelected: (_) => provider.setLanguagePreference(code),
+                                );
+                              }),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.currency_exchange_rounded, size: 18),
+                              const SizedBox(width: 8),
+                              Text(l10n.currencyLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            l10n.currencySubtitle,
+                            style: TextStyle(fontSize: 11.5, color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<AppCurrency>(
+                              segments: AppCurrency.values.map((c) {
+                                return ButtonSegment<AppCurrency>(
+                                  value: c,
+                                  label: Text(
+                                    c == AppCurrency.chf ? 'CHF' : '${c.symbol} ${c.code}',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                );
+                              }).toList(),
+                              selected: {provider.currency},
+                              onSelectionChanged: (sel) => provider.setCurrency(sel.first),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
                     SwitchListTile(
-                      title: const Text('Modalità discreta'),
-                      subtitle: const Text('Oscura gli importi in € in tutta l\'app', style: TextStyle(fontSize: 12)),
+                      title: Text(l10n.discreetModeTitle),
+                      subtitle: Text(
+                        l10n.discreetModeSubtitle(provider.currency.symbol),
+                        style: const TextStyle(fontSize: 12),
+                      ),
                       value: provider.discreetMode,
                       onChanged: (_) => provider.toggleDiscreetMode(),
                     ),
                     const Divider(height: 1),
                     ListTile(
                       leading: const Icon(Icons.schedule_rounded),
-                      title: const Text('Orario notifiche promemoria'),
+                      title: Text(l10n.reminderTimeTitle),
                       subtitle: Text(
-                        'Spese fisse e future alle ${provider.reminderHour.toString().padLeft(2, '0')}:${provider.reminderMinute.toString().padLeft(2, '0')}',
+                        l10n.reminderTimeSubtitle(
+                          '${provider.reminderHour.toString().padLeft(2, '0')}:${provider.reminderMinute.toString().padLeft(2, '0')}',
+                        ),
                         style: const TextStyle(fontSize: 12),
                       ),
                       trailing: const Icon(Icons.edit_outlined, size: 18),
@@ -355,13 +444,13 @@ class SettingsScreen extends StatelessWidget {
                     const Divider(height: 1),
                     ListTile(
                       leading: const Icon(Icons.notifications_active_outlined),
-                      title: const Text('Invia notifica promemoria di prova'),
+                      title: Text(l10n.sendTestNotification),
                       onTap: () async {
                         await NotificationService.instance.showTestNotification();
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Notifica di prova inviata!'),
+                            SnackBar(
+                              content: Text(l10n.testNotificationSent),
                               behavior: SnackBarBehavior.floating,
                             ),
                           );
@@ -375,19 +464,19 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 16),
 
               // 5. OFFLINE BACKUP, EXPORT & DATA
-              const _SectionHeader('Sync Wi-Fi Locale & Backup Offline'),
+              _SectionHeader(l10n.sectionSyncBackup),
               Card(
                 child: Column(
                   children: [
                     ListTile(
                       leading: const Icon(Icons.wifi_tethering_rounded, color: AppColors.emerald),
-                      title: const Text(
-                        'Sincronizza via Wi-Fi Locale (iOS / Android ↔ Linux)',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                      title: Text(
+                        l10n.wifiSyncTitle,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      subtitle: const Text(
-                        'Collega telefono e PC sullo stesso Wi-Fi con PIN a 6 cifre (0 cloud)',
-                        style: TextStyle(fontSize: 12),
+                      subtitle: Text(
+                        l10n.wifiSyncSubtitle,
+                        style: const TextStyle(fontSize: 12),
                       ),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => Navigator.of(context).push(
@@ -397,7 +486,7 @@ class SettingsScreen extends StatelessWidget {
                     const Divider(height: 1),
                     ListTile(
                       leading: const Icon(Icons.backup_outlined, color: AppColors.emerald),
-                      title: const Text('Esporta Backup Completo (JSON)'),
+                      title: Text(l10n.exportBackupJson),
                       subtitle: const Text(
                         'Salva tutto per spostare i dati tra iPhone, Android e PC Linux',
                         style: TextStyle(fontSize: 12),

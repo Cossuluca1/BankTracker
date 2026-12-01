@@ -123,6 +123,8 @@ class NotificationService {
     int reminderHour = 9,
     int reminderMinute = 0,
     int horizonMonths = 3,
+    String languageCode = 'it',
+    String currencySymbol = '€',
   }) async {
     if (_customAdapter == null) {
       if (!_isInitialized || kIsWeb) return;
@@ -139,6 +141,8 @@ class NotificationService {
       reminderHour: reminderHour,
       reminderMinute: reminderMinute,
       horizonMonths: horizonMonths,
+      languageCode: languageCode,
+      currencySymbol: currencySymbol,
     );
 
     try {

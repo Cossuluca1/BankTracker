@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n_ext.dart';
 import '../providers/bank_tracker_provider.dart';
 
 class MonthSelector extends StatelessWidget {
@@ -10,7 +11,9 @@ class MonthSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
-    final raw = DateFormat('MMMM yyyy', 'it_IT').format(provider.selectedMonth);
+    final l10n = context.l10n;
+    final raw = DateFormat('MMMM yyyy', provider.effectiveIntlLocale)
+        .format(provider.selectedMonth);
     final label = raw.isNotEmpty ? '${raw[0].toUpperCase()}${raw.substring(1)}' : raw;
     final now = DateTime.now();
     final isCurrent =
@@ -30,7 +33,7 @@ class MonthSelector extends StatelessWidget {
         children: [
           IconButton(
             icon: const Icon(Icons.chevron_left_rounded),
-            tooltip: 'Mese precedente',
+            tooltip: l10n.previousMonth,
             visualDensity: VisualDensity.compact,
             onPressed: provider.previousMonth,
           ),
@@ -59,7 +62,7 @@ class MonthSelector extends StatelessWidget {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        'Oggi',
+                        l10n.today,
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
@@ -74,7 +77,7 @@ class MonthSelector extends StatelessWidget {
           ),
           IconButton(
             icon: const Icon(Icons.chevron_right_rounded),
-            tooltip: 'Mese successivo',
+            tooltip: l10n.nextMonth,
             visualDensity: VisualDensity.compact,
             onPressed: provider.nextMonth,
           ),

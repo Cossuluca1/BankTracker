@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/recurring_expense.dart';
 import '../providers/bank_tracker_provider.dart';
 import '../theme/app_theme.dart';
@@ -25,6 +27,8 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
   late String _categoryId;
   late String _accountId;
   late int _dayOfMonth;
+  late int _intervalMonths;
+  late DateTime _nextDueDate;
   late bool _isInstallment;
   late int _totalInstallments;
   late int _initialPaidInstallments;
@@ -33,12 +37,15 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
   late bool _enableNotification;
   late int _notifyDaysBefore;
 
+  static const List<int> _notifyAdvanceOptions = [0, 1, 2, 3, 5, 7, 15, 30];
+
   @override
   void initState() {
     super.initState();
     final item = widget.initial;
     final provider = context.read<BankTrackerProvider>();
     final cats = provider.expenseCategories;
+    final now = DateTime.now();
     _titleCtrl = TextEditingController(text: item?.title ?? '');
     _amountCtrl = TextEditingController(
       text: item != null ? item.amount.toStringAsFixed(2) : '',
@@ -47,7 +54,13 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
     _notesCtrl = TextEditingController(text: item?.notes ?? '');
     _categoryId = item?.categoryId ?? (cats.isNotEmpty ? cats.first.id : 'casa');
     _accountId = item?.accountId ?? provider.defaultAccount.id;
-    _dayOfMonth = item?.dayOfMonth ?? 1;
+    _dayOfMonth = item?.dayOfMonth ?? now.day;
+    _intervalMonths = item?.intervalMonths ?? 1;
+    if (item != null && item.isPeriodic) {
+      _nextDueDate = item.nextDueDateInOrAfterMonth(now.year, now.month);
+    } else {
+      _nextDueDate = DateTime(now.year, now.month, _dayOfMonth.clamp(1, 28));
+    }
     _isInstallment = item?.isInstallment ?? false;
     _totalInstallments = item?.totalInstallments ?? 3;
     _initialPaidInstallments = item?.initialPaidInstallments ?? 0;
@@ -73,6 +86,7 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final cats = provider.expenseCategories;
     final validCat = cats.any((c) => c.id == _categoryId)
         ? _categoryId
@@ -120,7 +134,7 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        isEditing ? 'Modifica Spesa Fissa' : 'Nuova Spesa Fissa',
+                        isEditing ? l10n.editFixedTitle : l10n.newFixedTitle,
                         style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                       ),
                     ),
@@ -132,18 +146,18 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                 ),
                 const SizedBox(height: 14),
 
-                // 2-Mode Switch: Infinite Monthly vs Finite Installments ("A Rate")
+                // 2-Mode Switch: Infinite Recurring (Monthly/Periodic) vs Finite Installments ("A Rate")
                 SegmentedButton<bool>(
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: false,
-                      label: Text('Ricorrente mensile'),
-                      icon: Icon(Icons.all_inclusive_rounded, size: 17),
+                      label: Text(l10n.recurringModeLabel),
+                      icon: const Icon(Icons.all_inclusive_rounded, size: 17),
                     ),
                     ButtonSegment(
                       value: true,
-                      label: Text('A Rate (N mesi)'),
-                      icon: Icon(Icons.layers_rounded, size: 17),
+                      label: Text(l10n.installmentsModeLabel),
+                      icon: const Icon(Icons.layers_rounded, size: 17),
                     ),
                   ],
                   selected: {_isInstallment},
@@ -160,7 +174,9 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                         : 'Nome spesa fissa *',
                     hintText: _isInstallment
                         ? 'Es. PayPal 3 rate, Finanziamento Auto'
-                        : 'Es. Affitto, Palestra, Netflix',
+                        : (_intervalMonths > 1
+                            ? 'Es. Bollo Auto, Assicurazione, TARI, Luce'
+                            : 'Es. Affitto, Palestra, Netflix'),
                     prefixIcon: const Icon(Icons.edit_note_rounded),
                     isDense: true,
                   ),
@@ -175,18 +191,16 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                     FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),
                   ],
                   decoration: InputDecoration(
-                    labelText: _isInstallment
-                        ? 'Importo singola rata mensile (€) *'
-                        : 'Importo mensile (€) *',
+                    labelText: l10n.amountWithSymbol(provider.currency.symbol),
                     hintText: '0.00',
-                    prefixIcon: const Icon(Icons.euro_rounded),
+                    prefixIcon: const Icon(Icons.payments_outlined),
                     isDense: true,
                   ),
                   onChanged: (_) => setState(() {}),
                   validator: (v) {
                     final parsed = double.tryParse((v ?? '').replaceAll(',', '.'));
                     if (parsed == null || parsed <= 0) {
-                      return 'Inserisci un importo valido > 0';
+                      return l10n.enterValidAmount;
                     }
                     return null;
                   },
@@ -195,9 +209,9 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                 DropdownButtonFormField<String>(
                   initialValue: validCat,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Categoria',
-                    prefixIcon: Icon(Icons.category_outlined),
+                  decoration: InputDecoration(
+                    labelText: l10n.category,
+                    prefixIcon: const Icon(Icons.category_outlined),
                     isDense: true,
                   ),
                   items: cats.map((c) {
@@ -374,48 +388,170 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                   ),
                 ],
 
-                const SizedBox(height: 12),
-
-                // Day of month picker
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.calendar_today_rounded, size: 16),
-                          const SizedBox(width: 6),
-                          const Expanded(
-                            child: Text(
-                              'Giorno di addebito mensile',
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                if (!_isInstallment) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.event_repeat_rounded, size: 16),
+                            const SizedBox(width: 6),
+                            Text(
+                              l10n.frequencyLabel,
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                             ),
-                          ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: RecurringExpense.supportedIntervals.map((months) {
+                            return ChoiceChip(
+                              label: Text(l10n.frequencyLabelFor(months)),
+                              selected: _intervalMonths == months,
+                              visualDensity: VisualDensity.compact,
+                              onSelected: (_) {
+                                setState(() {
+                                  final prev = _intervalMonths;
+                                  _intervalMonths = months;
+                                  if (months > 1 && prev == 1 && !isEditing && _notifyDaysBefore == 2) {
+                                    _notifyDaysBefore = 7;
+                                  }
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
+                        if (_intervalMonths > 1) ...[
+                          const SizedBox(height: 8),
                           Text(
-                            'Giorno $_dayOfMonth',
+                            l10n.periodicNoSinkingInfo,
                             style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: theme.colorScheme.primary,
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
-                      ),
-                      Slider(
-                        value: _dayOfMonth.toDouble(),
-                        min: 1,
-                        max: 31,
-                        divisions: 30,
-                        label: '$_dayOfMonth',
-                        onChanged: (v) => setState(() => _dayOfMonth = v.round()),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
+
+                const SizedBox(height: 12),
+
+                // Day of month picker (Monthly / Installments) OR Next due date picker (Periodic)
+                if (!_isInstallment && _intervalMonths > 1)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () async {
+                      final now = DateTime.now();
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _nextDueDate,
+                        firstDate: DateTime(now.year - 1, 1, 1),
+                        lastDate: DateTime(now.year + 5, 12, 31),
+                      );
+                      if (picked != null) {
+                        setState(() {
+                          _nextDueDate = picked;
+                          _dayOfMonth = picked.day;
+                        });
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.fixedAccent.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.fixedAccent.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.calendar_month_rounded,
+                            size: 20,
+                            color: AppColors.fixedAccent,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.nextDueDateLabel,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  DateFormat('d MMMM yyyy', provider.effectiveIntlLocale)
+                                      .format(_nextDueDate),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 14,
+                                    color: AppColors.fixedAccent,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.edit_calendar_rounded, size: 18),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.calendar_today_rounded, size: 16),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                l10n.monthlyChargeDay,
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                              ),
+                            ),
+                            Text(
+                              l10n.dayNumber(_dayOfMonth),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Slider(
+                          value: _dayOfMonth.toDouble(),
+                          min: 1,
+                          max: 31,
+                          divisions: 30,
+                          label: '$_dayOfMonth',
+                          onChanged: (v) => setState(() => _dayOfMonth = v.round()),
+                        ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _patternCtrl,
@@ -429,14 +565,14 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                 const SizedBox(height: 6),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Auto-inserimento a scadenza', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Se la notifica bancaria arriva prima, evita il duplicato', style: TextStyle(fontSize: 11)),
+                  title: Text(l10n.autoInsertTitle, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  subtitle: Text(l10n.autoInsertSubtitle, style: const TextStyle(fontSize: 11)),
                   value: _autoInsert,
                   onChanged: (v) => setState(() => _autoInsert = v),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Notifica promemoria', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  title: Text(l10n.reminderNotifTitle, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   value: _enableNotification,
                   onChanged: (v) => setState(() => _enableNotification = v),
                 ),
@@ -444,19 +580,20 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: DropdownButtonFormField<int>(
-                      initialValue: _notifyDaysBefore,
+                      initialValue: _notifyAdvanceOptions.contains(_notifyDaysBefore)
+                          ? _notifyDaysBefore
+                          : 2,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Anticipo promemoria',
+                      decoration: InputDecoration(
+                        labelText: l10n.reminderAdvanceLabel,
                         isDense: true,
                       ),
-                      items: const [
-                        DropdownMenuItem(value: 0, child: Text('Il giorno stesso')),
-                        DropdownMenuItem(value: 1, child: Text('1 giorno prima')),
-                        DropdownMenuItem(value: 2, child: Text('2 giorni prima')),
-                        DropdownMenuItem(value: 3, child: Text('3 giorni prima')),
-                        DropdownMenuItem(value: 5, child: Text('5 giorni prima')),
-                      ],
+                      items: _notifyAdvanceOptions
+                          .map((d) => DropdownMenuItem(
+                                value: d,
+                                child: Text(l10n.advanceDaysLabel(d)),
+                              ))
+                          .toList(),
                       onChanged: (v) {
                         if (v != null) setState(() => _notifyDaysBefore = v);
                       },
@@ -464,9 +601,9 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                   ),
                 TextFormField(
                   controller: _notesCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Note (opzionale)',
-                    prefixIcon: Icon(Icons.notes_rounded),
+                  decoration: InputDecoration(
+                    labelText: l10n.notesOptional,
+                    prefixIcon: const Icon(Icons.notes_rounded),
                     isDense: true,
                   ),
                   maxLines: 2,
@@ -477,12 +614,13 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                   children: [
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Annulla'),
+                      child: Text(l10n.cancel),
                     ),
                     const SizedBox(width: 8),
                     FilledButton(
                       onPressed: () {
                         if (!_formKey.currentState!.validate()) return;
+                        final isPeriodic = !_isInstallment && _intervalMonths > 1;
                         final rec = RecurringExpense(
                           id: widget.initial?.id ?? '',
                           title: _titleCtrl.text.trim(),
@@ -494,7 +632,10 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                           accountId: provider.accounts.any((a) => a.id == _accountId)
                               ? _accountId
                               : provider.defaultAccount.id,
-                          dayOfMonth: _dayOfMonth,
+                          dayOfMonth: isPeriodic ? _nextDueDate.day : _dayOfMonth,
+                          intervalMonths: isPeriodic ? _intervalMonths : 1,
+                          anchorYear: isPeriodic ? _nextDueDate.year : null,
+                          anchorMonth: isPeriodic ? _nextDueDate.month : null,
                           totalInstallments:
                               _isInstallment ? effectiveTotal : null,
                           initialPaidInstallments:
@@ -511,7 +652,7 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                         );
                         Navigator.of(context).pop(rec);
                       },
-                      child: Text(isEditing ? 'Salva modifiche' : 'Salva'),
+                      child: Text(isEditing ? l10n.saveChanges : l10n.save),
                     ),
                   ],
                 ),

@@ -1,21 +1,28 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
+import 'l10n/l10n_ext.dart';
+import 'models/app_locale_config.dart';
 import 'providers/bank_tracker_provider.dart';
+import 'screens/add_transaction_screen.dart';
 import 'screens/analytics_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/recurring_screen.dart';
 import 'screens/savings_screen.dart';
 import 'screens/transactions_screen.dart';
+import 'services/native_bridge_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/bank_tracker_logo.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('it_IT', null);
+  for (final code in AppLocaleConfig.supportedLanguageCodes) {
+    await initializeDateFormatting(AppLocaleConfig.intlLocaleFor(code), null);
+  }
   if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
     await SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
@@ -38,6 +45,9 @@ class BankTrackerApp extends StatelessWidget {
           return MaterialApp(
             title: 'BankTracker',
             debugShowCheckedModeBanner: false,
+            locale: provider.materialAppLocale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),
             themeMode: provider.themeMode,
@@ -59,17 +69,43 @@ class BankTrackerShell extends StatefulWidget {
 class _BankTrackerShellState extends State<BankTrackerShell>
     with WidgetsBindingObserver {
   int _currentIndex = 0;
+  StreamSubscription<String>? _widgetActionSub;
+  bool _isAddScreenOpenFromWidget = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _widgetActionSub = NativeBridgeService.instance.widgetActions.listen(
+      _handleWidgetAction,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final initialAction =
+          await NativeBridgeService.instance.consumeInitialWidgetAction();
+      if (initialAction != null) {
+        _handleWidgetAction(initialAction);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _widgetActionSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  Future<void> _handleWidgetAction(String action) async {
+    if (!mounted) return;
+    if (action == 'add_expense' && !_isAddScreenOpenFromWidget) {
+      _isAddScreenOpenFromWidget = true;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const AddTransactionScreen(initialIsExpense: true),
+        ),
+      );
+      _isAddScreenOpenFromWidget = false;
+    }
   }
 
   @override
@@ -95,12 +131,13 @@ class _BankTrackerShellState extends State<BankTrackerShell>
       const AnalyticsScreen(),
     ];
 
+    final l10n = context.l10n;
     final navItems = [
-      (Icons.dashboard_outlined, Icons.dashboard_rounded, 'Home', 0),
-      (Icons.repeat_rounded, Icons.repeat_on_rounded, 'Fisse', 0),
-      (Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Movimenti', pendingCount),
-      (Icons.savings_outlined, Icons.savings_rounded, 'Salvadanai', 0),
-      (Icons.insights_outlined, Icons.insights_rounded, 'Analisi', 0),
+      (Icons.dashboard_outlined, Icons.dashboard_rounded, l10n.navHome, 0),
+      (Icons.repeat_rounded, Icons.repeat_on_rounded, l10n.navFixed, 0),
+      (Icons.receipt_long_outlined, Icons.receipt_long_rounded, l10n.navTransactions, pendingCount),
+      (Icons.savings_outlined, Icons.savings_rounded, l10n.navSavings, 0),
+      (Icons.insights_outlined, Icons.insights_rounded, l10n.navAnalytics, 0),
     ];
 
     if (isWide) {

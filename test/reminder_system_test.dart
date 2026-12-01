@@ -418,6 +418,7 @@ void main() {
           autoInit: false,
         );
         await provider.reloadAll();
+        await provider.setLanguagePreference('it');
         await provider.saveRecurringExpense(
           RecurringExpense(
             id: '',
@@ -480,6 +481,7 @@ void main() {
           autoInit: false,
         );
         await provider.reloadAll();
+        await provider.setLanguagePreference('it');
         await provider.addTransaction(
           title: 'Assicurazione Auto',
           amount: 420.0,
@@ -517,6 +519,82 @@ void main() {
       expect(adapter.scheduled, isEmpty);
 
       await tester.runAsync(() => DatabaseHelper.instance.close());
+    });
+  });
+
+  group('Periodic recurring reminders (12-month horizon & 30-day advance)', () {
+    test('buildSchedule schedules annual expense 8 months away and skips non-due months', () {
+      final bollo = RecurringExpense(
+        id: 'bollo_ann',
+        title: 'Bollo Auto',
+        amount: 210.0,
+        categoryId: 'trasporti',
+        dayOfMonth: 20,
+        intervalMonths: 12,
+        anchorYear: 2027,
+        anchorMonth: 8,
+        enableNotification: true,
+        notifyDaysBefore: 15,
+      );
+
+      final planned = ReminderPlanner.buildSchedule(
+        expenses: [bollo],
+        paidRecurringIdsInCurrentMonth: const {},
+        linkedInstallmentCounts: const {},
+        now: DateTime(2026, 12, 1, 10, 0),
+        reminderHour: 9,
+        reminderMinute: 0,
+      );
+
+      expect(planned.length, 1);
+      expect(planned.first.dueDate, DateTime(2027, 8, 20));
+      expect(planned.first.scheduledAt, DateTime(2027, 8, 5, 9, 0));
+      expect(planned.first.body, contains('annuale'));
+    });
+
+    test('findDueSoon triggers 30-day advance alert across month boundary and clears after early payment', () {
+      final assicurazione = RecurringExpense(
+        id: 'assic_30',
+        title: 'Assicurazione',
+        amount: 540.0,
+        categoryId: 'trasporti',
+        dayOfMonth: 15,
+        intervalMonths: 12,
+        anchorYear: 2027,
+        anchorMonth: 3,
+        enableNotification: true,
+        notifyDaysBefore: 30,
+      );
+
+      final alertsBeforePay = ReminderPlanner.findDueSoon(
+        expenses: [assicurazione],
+        futureTransactions: const [],
+        paidRecurringIdsInCurrentMonth: const {},
+        linkedInstallmentCounts: const {},
+        now: DateTime(2027, 2, 20),
+      );
+      expect(alertsBeforePay.length, 1);
+      expect(alertsBeforePay.first.daysUntilDue, 23);
+      expect(alertsBeforePay.first.dueDate, DateTime(2027, 3, 15));
+
+      final earlyTx = TransactionItem(
+        id: 'early_assic',
+        title: 'Assicurazione',
+        amount: 540.0,
+        type: TransactionType.expense,
+        categoryId: 'trasporti',
+        date: DateTime(2027, 2, 21),
+        isFixed: true,
+        recurringExpenseId: 'assic_30',
+      );
+      final alertsAfterPay = ReminderPlanner.findDueSoon(
+        expenses: [assicurazione],
+        futureTransactions: [earlyTx],
+        paidRecurringIdsInCurrentMonth: const {},
+        linkedInstallmentCounts: const {},
+        now: DateTime(2027, 2, 22),
+      );
+      expect(alertsAfterPay, isEmpty);
     });
   });
 }

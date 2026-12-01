@@ -40,10 +40,52 @@ class NativeBridgeService {
 
   static const _methodChannel = MethodChannel('com.lucacossu.banktracker/native');
   static const _eventChannel = EventChannel('com.lucacossu.banktracker/notifications');
+  static const _widgetEventChannel = EventChannel('com.lucacossu.banktracker/widget_actions');
 
   Stream<RawBankNotification>? _liveStream;
+  Stream<String>? _widgetActionStream;
 
   bool get supportsBankNotificationListener => !kIsWeb && Platform.isAndroid;
+  bool get supportsAndroidHomeWidget => !kIsWeb && Platform.isAndroid;
+
+  Stream<String> get widgetActions {
+    if (!supportsAndroidHomeWidget) {
+      return const Stream.empty();
+    }
+    _widgetActionStream ??= _widgetEventChannel
+        .receiveBroadcastStream()
+        .where((event) => event is String)
+        .cast<String>();
+    return _widgetActionStream!;
+  }
+
+  Future<String?> consumeInitialWidgetAction() async {
+    if (!supportsAndroidHomeWidget) return null;
+    try {
+      return await _methodChannel.invokeMethod<String>('consumeInitialWidgetAction');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> updateHomeWidget({
+    required String spendableFormatted,
+    required bool isNegative,
+    required bool discreetMode,
+    bool forceSyncHidden = false,
+    String subtitle = 'Spendibile Reale',
+  }) async {
+    if (!supportsAndroidHomeWidget) return;
+    try {
+      await _methodChannel.invokeMethod('updateHomeWidget', {
+        'spendableFormatted': spendableFormatted,
+        'isNegative': isNegative,
+        'discreetMode': discreetMode,
+        'forceSyncHidden': forceSyncHidden,
+        'subtitle': subtitle,
+      });
+    } catch (_) {}
+  }
 
   Future<bool> hasNotificationListenerFeature() async {
     if (!supportsBankNotificationListener) return false;

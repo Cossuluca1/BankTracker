@@ -1,0 +1,451 @@
+{
+  "@@locale": "it",
+  "appTitle": "BankTracker",
+  "navHome": "Home",
+  "navFixed": "Fisse",
+  "navTransactions": "Movimenti",
+  "navSavings": "Salvadanai",
+  "navAnalytics": "Analisi",
+  "tooltipWifiSync": "Sync Wi-Fi Locale (Android ↔ Linux)",
+  "tooltipShowAmounts": "Mostra importi",
+  "tooltipHideAmounts": "Oscura importi",
+  "tooltipSettings": "Impostazioni",
+  "cancel": "Annulla",
+  "save": "Salva",
+  "saveChanges": "Salva modifiche",
+  "delete": "Elimina",
+  "close": "Chiudi",
+  "confirm": "Conferma",
+  "ignore": "Ignora",
+  "edit": "Modifica",
+  "ok": "OK",
+  "today": "Oggi",
+  "yesterday": "Ieri",
+  "all": "Tutti",
+  "allAccounts": "Tutti i conti",
+  "system": "Sistema",
+  "light": "Chiaro",
+  "dark": "Scuro",
+  "manage": "Gestisci",
+  "seeAll": "Vedi tutti",
+  "newLabel": "Nuovo",
+  "defaultBadge": "Predefinito",
+  "notesOptional": "Note (opzionale)",
+  "category": "Categoria",
+  "accountCard": "Conto / Carta",
+  "amountWithSymbol": "Importo ({symbol})",
+  "@amountWithSymbol": {
+    "placeholders": {
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "enterValidAmount": "Inserisci un importo valido > 0",
+  "enterName": "Inserisci un nome",
+  "previousMonth": "Mese precedente",
+  "nextMonth": "Mese successivo",
+  "newExpense": "Nuova Spesa",
+  "realSpendableBalance": "Saldo Spendibile Reale",
+  "availableStatus": "Disponibile",
+  "underReserveStatus": "Sotto riserva",
+  "monthIncome": "Entrate mese",
+  "monthExpenses": "Spese mese",
+  "monthSurplus": "Avanzo mese",
+  "transfer": "Giroconto",
+  "newAccount": "Nuovo conto",
+  "totalNetWorth": "Patrimonio Totale",
+  "savingsPotsTitle": "Salvadanai",
+  "dueSoonTitle": "In scadenza a breve",
+  "markPaid": "Segna pagata",
+  "plannedSuffix": "Programmata",
+  "monthlyBudgetAlertTitle": "Avviso Budget Mensile",
+  "budgetExceededShort": "Superato",
+  "budgetNearLimitShort": "Quasi al limite",
+  "pendingBankNotificationsTitle": "{count} notifiche bancarie da confermare",
+  "@pendingBankNotificationsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "pendingBankNotificationsSubtitle": "Tocca per confermare in 1 tocco e insegnare la regola",
+  "upcomingFixedTitle": "Prossime Spese Fisse",
+  "noFixedConfiguredHint": "Nessuna spesa fissa impostata. Aggiungile nella tab Fisse per proteggere il saldo reale.",
+  "allFixedPaidThisMonth": "Tutte le spese fisse di questo mese sono già state saldate!",
+  "dueOnDate": "Scadenza {date}",
+  "@dueOnDate": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "markPaidNowTooltip": "Segna come pagata ora",
+  "recentTransactions": "Ultimi Movimenti",
+  "noTransactionsYet": "Nessun movimento registrato",
+  "noTransactionsHint": "Aggiungi la prima spesa o attiva la sincronizzazione notifiche bancarie nelle Impostazioni.",
+  "spendableNetOnlyPending": "Al netto delle spese fisse ancora in attesa questo mese ({amount})",
+  "@spendableNetOnlyPending": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "spendableNetPrefix": "Al netto di {parts}",
+  "@spendableNetPrefix": {
+    "placeholders": {
+      "parts": {
+        "type": "Object"
+      }
+    }
+  },
+  "spendablePartPending": "fisse in attesa ({amount})",
+  "@spendablePartPending": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "spendablePartInstallments": "rate future bloccate ({amount})",
+  "@spendablePartInstallments": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "spendablePartPeriodic": "periodiche ≤40gg ({amount})",
+  "@spendablePartPeriodic": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "spendablePartFuture": "spese future ≤40gg ({amount})",
+  "@spendablePartFuture": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "fixedAndInstallmentsTitle": "Spese Fisse & Rate",
+  "newFixed": "Nuova Fissa",
+  "monthlyFixedCommitment": "Impegno Fisso Mensile",
+  "activeCountBadge": "{count} attive",
+  "@activeCountBadge": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "dueThisMonthPill": "Da pagare mese",
+  "periodicReservePill": "Periodiche ≤40gg",
+  "installmentsAndPeriodicPill": "Rate + Period. ≤40gg",
+  "futureInstallmentsReservePill": "Riserva rate future",
+  "totalReservedOnSpendable": "Totale bloccato sul Saldo Spendibile: {amount}",
+  "@totalReservedOnSpendable": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "noFixedEmptyTitle": "Nessuna spesa fissa configurata",
+  "noFixedEmptySubtitle": "Aggiungi spese ricorrenti (mensili, bimestrali, trimestrali, semestrali o annuali) oppure piani A Rate per proteggere il saldo reale.",
+  "upcomingPeriodicSection": "Prossime scadenze periodiche ({count})",
+  "@upcomingPeriodicSection": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "completedInstallmentsTitle": "Rate Completate ({count})",
+  "@completedInstallmentsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "completedInstallmentsSubtitle": "Piani a rate conclusi — non incidono più sul saldo",
+  "freqMonthly": "Mensile",
+  "freqBimonthly": "Bimestrale",
+  "freqQuarterly": "Trimestrale",
+  "freqSemiannual": "Semestrale",
+  "freqAnnual": "Annuale",
+  "unitMonthly": "ogni mese",
+  "unitBimonthly": "ogni 2 mesi",
+  "unitQuarterly": "ogni 3 mesi",
+  "unitSemiannual": "ogni 6 mesi",
+  "unitAnnual": "ogni anno",
+  "unitPerMonthInstallment": "al mese",
+  "dayNumber": "Giorno {day}",
+  "@dayNumber": {
+    "placeholders": {
+      "day": {
+        "type": "Object"
+      }
+    }
+  },
+  "installmentPlanProgress": "Piano a Rate ({paid}/{total} pagate)",
+  "@installmentPlanProgress": {
+    "placeholders": {
+      "paid": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "recurringMonthlyTitle": "Ricorrente ogni mese",
+  "recurringMonthlySubtitle": "Si ripete ogni mese senza scadenza",
+  "periodicWithin40Subtitle": "Tra {days} giorni — già riservata sullo Spendibile (≤40gg)",
+  "@periodicWithin40Subtitle": {
+    "placeholders": {
+      "days": {
+        "type": "Object"
+      }
+    }
+  },
+  "periodicFarSubtitle": "Si ripete {unit} • non incide sullo Spendibile finché ≤40gg",
+  "@periodicFarSubtitle": {
+    "placeholders": {
+      "unit": {
+        "type": "Object"
+      }
+    }
+  },
+  "periodicDueThisMonthSubtitle": "Scade questo mese ({unit})",
+  "@periodicDueThisMonthSubtitle": {
+    "placeholders": {
+      "unit": {
+        "type": "Object"
+      }
+    }
+  },
+  "switchToInstallments": "Passa a rate",
+  "paidEarlyTag": "Pagata in anticipo",
+  "paidThisMonthTag": "Pagata questo mese",
+  "reservedTag": "Riservata • {date}",
+  "@reservedTag": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "expectedOnTag": "Prevista il {date}",
+  "@expectedOnTag": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "autoTag": "Auto",
+  "remindSameDayTag": "Avviso stesso giorno",
+  "remindDaysBeforeTag": "Avviso -{days}gg",
+  "@remindDaysBeforeTag": {
+    "placeholders": {
+      "days": {
+        "type": "Object"
+      }
+    }
+  },
+  "registerInstallmentBtn": "Registra rata {next}/{total}",
+  "@registerInstallmentBtn": {
+    "placeholders": {
+      "next": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "registerEarlyBtn": "Registra in anticipo",
+  "registerNowBtn": "Registra ora",
+  "deleteFixedTitle": "Elimina spesa fissa",
+  "deleteFixedContent": "Rimuovere \"{title}\"?\nLe transazioni già registrate resteranno nello storico.",
+  "@deleteFixedContent": {
+    "placeholders": {
+      "title": {
+        "type": "Object"
+      }
+    }
+  },
+  "installmentWordSingular": "rata",
+  "installmentWordPlural": "rate",
+  "editFixedTitle": "Modifica Spesa Fissa",
+  "newFixedTitle": "Nuova Spesa Fissa",
+  "recurringModeLabel": "Ricorrente",
+  "installmentsModeLabel": "A Rate (N mesi)",
+  "frequencyLabel": "Frequenza",
+  "periodicNoSinkingInfo": "Nessun accantonamento frazionato: pesa sullo Spendibile nel mese di scadenza o entro 40 giorni prima.",
+  "nextDueDateLabel": "Prossima data di scadenza",
+  "monthlyChargeDay": "Giorno di addebito mensile",
+  "chargeAccount": "Conto di addebito",
+  "totalInstallmentsLabel": "Numero totale di rate (mesi)",
+  "alreadyPaidBeforeToday": "Rate già pagate prima di oggi",
+  "reserveAllRemainingTitle": "Blocca tutte le rate residue dal Saldo Spendibile",
+  "autoInsertTitle": "Auto-inserimento a scadenza",
+  "autoInsertSubtitle": "Se la notifica bancaria arriva prima, evita il duplicato",
+  "reminderNotifTitle": "Notifica promemoria",
+  "reminderAdvanceLabel": "Anticipo promemoria",
+  "advSameDay": "Il giorno stesso",
+  "advOneDay": "1 giorno prima",
+  "advDaysBefore": "{days} giorni prima",
+  "@advDaysBefore": {
+    "placeholders": {
+      "days": {
+        "type": "Object"
+      }
+    }
+  },
+  "bankKeywordDedup": "Parola chiave banca per deduplicazione (opzionale)",
+  "expenseLabel": "Uscita",
+  "incomeLabel": "Entrata",
+  "editExpenseTitle": "Modifica Spesa",
+  "editIncomeTitle": "Modifica Entrata",
+  "newIncomeTitle": "Nuova Entrata",
+  "transferBetweenAccountsTitle": "Giroconto tra Conti",
+  "fromAccount": "Da conto",
+  "toAccount": "A conto",
+  "saveExpenseBtn": "Salva Spesa",
+  "saveIncomeBtn": "Salva Entrata",
+  "confirmTransferBtn": "Conferma Giroconto",
+  "fixedExpenseSwitch": "Spesa Fissa / Ricorrente",
+  "alreadyPaidThisMonth": "Già pagata questo mese",
+  "firstInstallmentAlreadyPaid": "1ª rata già pagata questo mese",
+  "deleteTransactionTitle": "Elimina movimento",
+  "deleteTransactionConfirm": "Vuoi eliminare \"{title}\"?",
+  "@deleteTransactionConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "Object"
+      }
+    }
+  },
+  "merchantTitleLabel": "Titolo / Esercente *",
+  "dateLabel": "Data",
+  "searchMerchantHint": "Cerca esercente o categoria...",
+  "filterExpenses": "Uscite",
+  "filterVariable": "Variabili",
+  "filterFixed": "Fisse",
+  "filterIncome": "Entrate",
+  "filterSavings": "Salvadanai",
+  "netLabel": "Netto: {amount}",
+  "@netLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "txCountLabel": "{count} movimenti",
+  "@txCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "noTxThisMonth": "Nessun movimento in questo mese",
+  "importCsvTooltip": "Importa estratto conto CSV",
+  "inboxTooltip": "Inbox notifiche bancarie",
+  "confirmCsvTitle": "Conferma Importazione CSV",
+  "importBtn": "Importa",
+  "fixedBadge": "Fissa",
+  "reminderBadge": "Promemoria",
+  "deletedSnack": "\"{title}\" eliminata",
+  "@deletedSnack": {
+    "placeholders": {
+      "title": {
+        "type": "Object"
+      }
+    }
+  },
+  "savingsTitle": "Salvadanai & Risparmi",
+  "newPotBtn": "Nuovo Salvadanaio",
+  "totalSavingsLabel": "Totale Risparmi",
+  "depositBtn": "Versa",
+  "withdrawBtn": "Preleva",
+  "noSavingsTitle": "Nessun salvadanaio ancora",
+  "analyticsTitle": "Analisi & Trend",
+  "incomeVsExpenses": "Entrate vs Uscite",
+  "fixedVsVariable": "Fisse vs Variabili",
+  "monthlyBudgetsTitle": "Budget Mensili (Spese Variabili)",
+  "categoriesBreakdown": "Spese per Categoria",
+  "topMerchantsTitle": "Top Esercenti",
+  "netWorthTrendTitle": "Andamento Patrimonio Totale",
+  "noDataThisMonth": "Nessun dato per questo mese",
+  "settingsTitle": "Impostazioni",
+  "sectionAccounts": "Conti & Carte",
+  "sectionBankSync": "Notifiche Bancarie Android",
+  "sectionCategories": "Categorie & Budget",
+  "sectionAppearance": "Aspetto, Lingua, Privacy & Promemoria",
+  "sectionSyncBackup": "Sync Wi-Fi Locale & Backup Offline",
+  "sectionData": "Dati & Test",
+  "appThemeLabel": "Tema app",
+  "languageLabel": "Lingua",
+  "languageSystemSubtitle": "Segue la lingua del dispositivo",
+  "currencyLabel": "Valuta",
+  "currencySubtitle": "Solo visualizzazione, nessuna conversione di cambio",
+  "discreetModeTitle": "Modalità discreta",
+  "discreetModeSubtitle": "Oscura gli importi in {symbol} in tutta l'app",
+  "@discreetModeSubtitle": {
+    "placeholders": {
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "reminderTimeTitle": "Orario notifiche promemoria",
+  "reminderTimeSubtitle": "Spese fisse e future alle {time}",
+  "@reminderTimeSubtitle": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "sendTestNotification": "Invia notifica promemoria di prova",
+  "testNotificationSent": "Notifica di prova inviata!",
+  "addAccountCard": "Aggiungi conto / carta",
+  "transferBetweenAccountsItem": "Giroconto tra conti",
+  "manageCategoriesTitle": "Gestisci categorie e budget variabili",
+  "wifiSyncTitle": "Sincronizza via Wi-Fi Locale (iOS / Android ↔ Linux)",
+  "wifiSyncSubtitle": "Collega telefono e PC sullo stesso Wi-Fi con PIN a 6 cifre (0 cloud)",
+  "exportBackupJson": "Esporta Backup Completo (JSON)",
+  "restoreBackupJson": "Ripristina Backup (JSON)",
+  "exportCsv": "Esporta Movimenti (CSV Excel)",
+  "loadDemoData": "Carica dati dimostrativi",
+  "resetAllData": "Azzera tutti i dati",
+  "listenerDisconnectedWarning": "Servizio notifiche scollegato",
+  "reconnectBtn": "Ricollega",
+  "autostartBatteryBtn": "Avvio automatico / Batteria",
+  "inboxTitle": "Notifiche Bancarie da Confermare",
+  "inboxSubtitle": "Confermando insegni all'app a registrarle in automatico la prossima volta",
+  "inboxAllSynced": "Tutto sincronizzato!",
+  "inboxEmpty": "Nessuna notifica bancaria in attesa di conferma.",
+  "merchantTitleField": "Esercente / Titolo",
+  "rememberMerchantCheckbox": "Ricorda esercente (registra in automatico la prossima volta)",
+  "wifiSyncScreenTitle": "Sync Wi-Fi Locale",
+  "hostModeTab": "Ricevi (Host)",
+  "clientModeTab": "Connetti (Client)",
+  "startServerBtn": "Avvia Server Sync",
+  "stopServerBtn": "Ferma Server",
+  "syncNowBtn": "Sincronizza Ora",
+  "editBalanceTitle": "Riallinea Saldo",
+  "realBalanceToday": "Saldo Reale Oggi",
+  "initialBalanceLabel": "Saldo Iniziale"
+}

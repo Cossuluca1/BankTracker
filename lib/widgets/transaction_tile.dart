@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/transaction_item.dart';
 import '../providers/bank_tracker_provider.dart';
 import '../screens/add_transaction_screen.dart';
@@ -15,9 +16,10 @@ class TransactionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final category = provider.categoryById(transaction.categoryId);
     final discreet = provider.discreetMode;
-    final dateLabel = DateFormat('d MMM', 'it_IT').format(transaction.date);
+    final dateLabel = DateFormat('d MMM', provider.effectiveIntlLocale).format(transaction.date);
 
     final Color amountColor;
     final String signedFormatted;
@@ -32,12 +34,12 @@ class TransactionTile extends StatelessWidget {
       case TransactionType.expense:
         amountColor = AppColors.expense;
         signedFormatted = discreet
-            ? '•••• €'
+            ? MoneyFormatter.format(transaction.amount, discreet: true)
             : '-${MoneyFormatter.format(transaction.amount)}';
       case TransactionType.savingsDeposit:
         amountColor = AppColors.info;
         signedFormatted = discreet
-            ? '•••• €'
+            ? MoneyFormatter.format(transaction.amount, discreet: true)
             : '-${MoneyFormatter.format(transaction.amount)}';
       case TransactionType.savingsWithdrawal:
         amountColor = AppColors.info;
@@ -68,7 +70,7 @@ class TransactionTile extends StatelessWidget {
         provider.deleteTransaction(transaction.id);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('"${transaction.title}" eliminata'),
+            content: Text(l10n.deletedSnack(transaction.title)),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -111,7 +113,7 @@ class TransactionTile extends StatelessWidget {
               ),
             ),
             if (transaction.isFixed)
-              _MiniBadge(label: 'Fissa', color: AppColors.fixedAccent),
+              _MiniBadge(label: l10n.fixedBadge, color: AppColors.fixedAccent),
             if (!transaction.isFixed &&
                 transaction.isExpense &&
                 transaction.remindDaysBefore != null &&
@@ -119,9 +121,9 @@ class TransactionTile extends StatelessWidget {
                         transaction.date.day)
                     .isBefore(DateTime(DateTime.now().year,
                         DateTime.now().month, DateTime.now().day)))
-              const Padding(
-                padding: EdgeInsets.only(left: 4),
-                child: _MiniBadge(label: 'Promemoria', color: AppColors.warning),
+              Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: _MiniBadge(label: l10n.reminderBadge, color: AppColors.warning),
               ),
             if (transaction.source == TransactionSource.notification &&
                 transaction.sourceApp != null)
@@ -136,7 +138,7 @@ class TransactionTile extends StatelessWidget {
         ),
         subtitle: Text(
           transaction.isAccountTransfer
-              ? 'Giroconto • $dateLabel'
+              ? '${l10n.transfer} • $dateLabel'
               : (provider.accounts.length > 1
                   ? '${category.name} • ${provider.accountById(transaction.accountId).name} • $dateLabel'
                   : '${category.name} • $dateLabel'),
@@ -160,20 +162,21 @@ class TransactionTile extends StatelessWidget {
   }
 
   Future<bool?> _confirmDelete(BuildContext context) {
+    final l10n = context.l10n;
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Elimina movimento'),
-        content: Text('Vuoi eliminare "${transaction.title}"?'),
+        title: Text(l10n.deleteTransactionTitle),
+        content: Text(l10n.deleteTransactionConfirm(transaction.title)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Annulla'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.expense),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Elimina'),
+            child: Text(l10n.delete),
           ),
         ],
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/icon_catalog.dart';
 import '../models/savings_pot.dart';
 import '../providers/bank_tracker_provider.dart';
@@ -14,19 +15,20 @@ class SavingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final discreet = provider.discreetMode;
     final pots = provider.savingsPots;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Salvadanai & Risparmi'),
+        title: Text(l10n.savingsTitle),
         actions: buildGlobalAppBarActions(context),
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab_savings',
         onPressed: () => _openPotForm(context),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Nuovo Salvadanaio'),
+        label: Text(l10n.newPotBtn),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
@@ -45,9 +47,9 @@ class SavingsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Totale Risparmi Separati',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                Text(
+                  l10n.totalSavingsLabel,
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -74,7 +76,7 @@ class SavingsScreen extends StatelessWidget {
                         children: [
                           Text(
                             provider.accounts.length > 1
-                                ? 'Tutti i conti'
+                                ? l10n.allAccounts
                                 : provider.accountName,
                             style: const TextStyle(color: Colors.white60, fontSize: 11),
                           ),
@@ -94,9 +96,9 @@ class SavingsScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          const Text(
-                            'Patrimonio Totale',
-                            style: TextStyle(color: Colors.white60, fontSize: 11),
+                          Text(
+                            l10n.totalNetWorth,
+                            style: const TextStyle(color: Colors.white60, fontSize: 11),
                           ),
                           Text(
                             MoneyFormatter.format(

@@ -686,4 +686,148 @@ void main() {
       expect(statuses[3].spentVariable, 0.0); // transfer excluded!
     });
   });
+
+  group('Non-monthly periodic recurring expenses (2, 3, 6, 12 months)', () {
+    test('isDueInMonth and nextDueDateOnOrAfter respect anchor date and never trigger before anchor', () {
+      final bolloAnnuale = RecurringExpense(
+        id: 'bollo',
+        title: 'Bollo Auto',
+        amount: 220.0,
+        categoryId: 'trasporti',
+        dayOfMonth: 15,
+        intervalMonths: 12,
+        anchorYear: 2027,
+        anchorMonth: 3,
+      );
+
+      expect(bolloAnnuale.isPeriodic, isTrue);
+      expect(bolloAnnuale.frequencyLabel, 'Annuale');
+      expect(bolloAnnuale.isDueInMonth(2026, 3), isFalse); // before anchor
+      expect(bolloAnnuale.isDueInMonth(2026, 12), isFalse);
+      expect(bolloAnnuale.isDueInMonth(2027, 3), isTrue);
+      expect(bolloAnnuale.isDueInMonth(2027, 4), isFalse);
+      expect(bolloAnnuale.isDueInMonth(2028, 3), isTrue);
+      expect(
+        bolloAnnuale.nextDueDateOnOrAfter(DateTime(2026, 12, 1)),
+        DateTime(2027, 3, 15),
+      );
+      expect(
+        bolloAnnuale.nextDueDateOnOrAfter(DateTime(2027, 3, 16)),
+        DateTime(2028, 3, 15),
+      );
+
+      final luceBimestrale = RecurringExpense(
+        id: 'luce',
+        title: 'Luce Bimestrale',
+        amount: 140.0,
+        categoryId: 'utenze',
+        dayOfMonth: 31,
+        intervalMonths: 2,
+        anchorYear: 2026,
+        anchorMonth: 12,
+      );
+      expect(luceBimestrale.isDueInMonth(2026, 12), isTrue);
+      expect(luceBimestrale.isDueInMonth(2027, 1), isFalse);
+      expect(luceBimestrale.isDueInMonth(2027, 2), isTrue);
+      // Clamps day 31 -> Feb 28 in non-leap year
+      expect(luceBimestrale.dueDateForMonth(2027, 2), DateTime(2027, 2, 28));
+
+      // Installment plans always stay monthly even if intervalMonths > 1 is passed
+      final ratePlan = RecurringExpense(
+        id: 'rate1',
+        title: 'PayPal 3 rate',
+        amount: 50.0,
+        categoryId: 'shopping',
+        dayOfMonth: 10,
+        intervalMonths: 3,
+        anchorYear: 2026,
+        anchorMonth: 12,
+        totalInstallments: 3,
+      );
+      expect(ratePlan.isInstallment, isTrue);
+      expect(ratePlan.isPeriodic, isFalse);
+      expect(ratePlan.intervalMonths, 1);
+      expect(ratePlan.anchorYear, isNull);
+    });
+
+    test('reserves full amount only in due month or within 40-day window, and early payment clears without double counting', () {
+      final assicurazione = RecurringExpense(
+        id: 'assic',
+        title: 'Assicurazione Auto',
+        amount: 600.0,
+        categoryId: 'trasporti',
+        dayOfMonth: 10,
+        intervalMonths: 12,
+        anchorYear: 2027,
+        anchorMonth: 3,
+      );
+
+      // 1) Far away (Dec 1, 2026 -> 99 days before Mar 10, 2027): ZERO reserve
+      final farBreakdown = FinanceEngine.computeRecurringReserve(
+        recurringExpenses: [assicurazione],
+        paidRecurringIds: const {},
+        now: DateTime(2026, 12, 1),
+        allTransactions: const [],
+      );
+      expect(farBreakdown.monthlyPlannedTotal, 0.0);
+      expect(farBreakdown.pendingThisMonth, 0.0);
+      expect(farBreakdown.upcomingPeriodicReserve, 0.0);
+      expect(farBreakdown.totalReservedFromBalance, 0.0);
+
+      // 2) Within 40-day window (Feb 15, 2027 -> 23 days before Mar 10, 2027): FULL 600€ reserved!
+      final nearBreakdown = FinanceEngine.computeRecurringReserve(
+        recurringExpenses: [assicurazione],
+        paidRecurringIds: const {},
+        now: DateTime(2027, 2, 15),
+        allTransactions: const [],
+      );
+      expect(nearBreakdown.pendingThisMonth, 0.0);
+      expect(nearBreakdown.upcomingPeriodicReserve, 600.0);
+      expect(nearBreakdown.totalReservedFromBalance, 600.0);
+
+      // 3) Paid early on Feb 20, 2027 -> clears upcomingPeriodicReserve immediately
+      final earlyPaymentTx = TransactionItem(
+        id: 'tx_early',
+        title: 'Assicurazione Auto',
+        amount: 600.0,
+        type: TransactionType.expense,
+        categoryId: 'trasporti',
+        date: DateTime(2027, 2, 20),
+        isFixed: true,
+        recurringExpenseId: 'assic',
+      );
+      final afterEarlyPayFeb = FinanceEngine.computeRecurringReserve(
+        recurringExpenses: [assicurazione],
+        paidRecurringIds: const {},
+        now: DateTime(2027, 2, 20),
+        allTransactions: [earlyPaymentTx],
+      );
+      expect(afterEarlyPayFeb.upcomingPeriodicReserve, 0.0);
+      expect(afterEarlyPayFeb.totalReservedFromBalance, 0.0);
+
+      // 4) When March arrives, early payment from Feb 20 STILL counts as paid -> no double reserve!
+      final inMarchAfterEarlyPay = FinanceEngine.computeRecurringReserve(
+        recurringExpenses: [assicurazione],
+        paidRecurringIds: const {},
+        now: DateTime(2027, 3, 2),
+        allTransactions: [earlyPaymentTx],
+      );
+      expect(inMarchAfterEarlyPay.monthlyPlannedTotal, 600.0);
+      expect(inMarchAfterEarlyPay.paidThisMonth, 600.0);
+      expect(inMarchAfterEarlyPay.pendingThisMonth, 0.0);
+      expect(inMarchAfterEarlyPay.totalReservedFromBalance, 0.0);
+
+      // 5) Month summary in December excludes March annual bill from fixedPending
+      final decSummary = FinanceEngine.computeMonthSummary(
+        monthTransactions: const [],
+        recurringExpenses: [assicurazione],
+        paidRecurringIdsInMonth: const {},
+        includePendingFixed: true,
+        year: 2026,
+        month: 12,
+        allTransactions: const [],
+      );
+      expect(decSummary.fixedPending, 0.0);
+    });
+  });
 }

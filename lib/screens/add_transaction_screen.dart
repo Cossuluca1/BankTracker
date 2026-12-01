@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n_ext.dart';
+import '../models/recurring_expense.dart';
 import '../models/transaction_item.dart';
 import '../providers/bank_tracker_provider.dart';
 import '../services/reminder_planner.dart';
@@ -38,6 +40,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   // 2-mode fixed expense options
   bool _isInstallment = false;
+  int _intervalMonths = 1;
   int _totalInstallments = 3;
   bool _reserveAllRemaining = true;
   bool _alreadyPaidThisMonth = false;
@@ -76,6 +79,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       final linkedRec = provider.recurringById(tx.recurringExpenseId);
       if (linkedRec != null) {
         _isInstallment = linkedRec.isInstallment;
+        _intervalMonths = linkedRec.intervalMonths;
         _totalInstallments = linkedRec.totalInstallments ?? 3;
         _reserveAllRemaining = linkedRec.reserveAllRemaining;
       }
@@ -106,6 +110,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final accounts = provider.accounts;
     final canTransfer = !_isEditing && accounts.length >= 2;
     if (_isTransfer && !canTransfer) {
@@ -131,10 +136,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       appBar: AppBar(
         title: Text(
           _isTransfer
-              ? 'Giroconto tra Conti'
+              ? l10n.transferBetweenAccountsTitle
               : (_isEditing
-                  ? (_isExpense ? 'Modifica Spesa' : 'Modifica Entrata')
-                  : (_isExpense ? 'Nuova Spesa' : 'Nuova Entrata')),
+                  ? (_isExpense ? l10n.editExpenseTitle : l10n.editIncomeTitle)
+                  : (_isExpense ? l10n.newExpense : l10n.newIncomeTitle)),
         ),
         actions: [
           if (_isEditing)
@@ -156,21 +161,21 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 children: [
                   SegmentedButton<_EntryMode>(
                     segments: [
-                      const ButtonSegment(
+                      ButtonSegment(
                         value: _EntryMode.expense,
-                        label: Text('Uscita'),
-                        icon: Icon(Icons.arrow_upward_rounded, color: AppColors.expense),
+                        label: Text(l10n.expenseLabel),
+                        icon: const Icon(Icons.arrow_upward_rounded, color: AppColors.expense),
                       ),
-                      const ButtonSegment(
+                      ButtonSegment(
                         value: _EntryMode.income,
-                        label: Text('Entrata'),
-                        icon: Icon(Icons.arrow_downward_rounded, color: AppColors.income),
+                        label: Text(l10n.incomeLabel),
+                        icon: const Icon(Icons.arrow_downward_rounded, color: AppColors.income),
                       ),
                       if (canTransfer)
-                        const ButtonSegment(
+                        ButtonSegment(
                           value: _EntryMode.transfer,
-                          label: Text('Giroconto'),
-                          icon: Icon(Icons.swap_horiz_rounded, color: AppColors.info),
+                          label: Text(l10n.transfer),
+                          icon: const Icon(Icons.swap_horiz_rounded, color: AppColors.info),
                         ),
                     ],
                     selected: {_mode},
@@ -376,7 +381,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         labelText: 'Data',
                         prefixIcon: Icon(Icons.calendar_today_rounded),
                       ),
-                      child: Text(DateFormat('EEEE d MMMM yyyy', 'it_IT').format(_selectedDate)),
+                      child: Text(DateFormat('EEEE d MMMM yyyy', provider.effectiveIntlLocale).format(_selectedDate)),
                     ),
                   ),
                   if (_isExpense) ...[
@@ -518,7 +523,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                   segments: const [
                                     ButtonSegment(
                                       value: false,
-                                      label: Text('Ogni mese', style: TextStyle(fontSize: 12)),
+                                      label: Text('Ricorrente', style: TextStyle(fontSize: 12)),
                                       icon: Icon(Icons.all_inclusive_rounded, size: 16),
                                     ),
                                     ButtonSegment(
@@ -598,9 +603,28 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                         setState(() => _reserveAllRemaining = v),
                                   ),
                                 ] else ...[
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: RecurringExpense.supportedIntervals.map((months) {
+                                      return ChoiceChip(
+                                        label: Text(
+                                          RecurringExpense.labelForInterval(months),
+                                          style: const TextStyle(fontSize: 11.5),
+                                        ),
+                                        selected: _intervalMonths == months,
+                                        visualDensity: VisualDensity.compact,
+                                        onSelected: (_) =>
+                                            setState(() => _intervalMonths = months),
+                                      );
+                                    }).toList(),
+                                  ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    'Si ripeterà ogni mese il giorno ${_selectedDate.day} finché non la disattivi.',
+                                    _intervalMonths > 1
+                                        ? 'Si ripeterà ${l10n.frequencyUnitFor(_intervalMonths)} (${DateFormat('d MMM yyyy', provider.effectiveIntlLocale).format(_selectedDate)})'
+                                        : 'Si ripeterà ogni mese il giorno ${_selectedDate.day} finché non la disattivi.',
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: theme.colorScheme.onSurfaceVariant,
@@ -639,9 +663,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: _notesCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Note (opzionale)',
-                      prefixIcon: Icon(Icons.notes_rounded),
+                    decoration: InputDecoration(
+                      labelText: l10n.notesOptional,
+                      prefixIcon: const Icon(Icons.notes_rounded),
                     ),
                     maxLines: 2,
                   ),
@@ -654,10 +678,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     icon: Icon(_isTransfer ? Icons.swap_horiz_rounded : Icons.check_rounded),
                     label: Text(
                       _isTransfer
-                          ? 'Conferma Giroconto'
+                          ? l10n.confirmTransferBtn
                           : (_isEditing
-                              ? 'Salva Modifiche'
-                              : (_isExpense ? 'Salva Spesa' : 'Salva Entrata')),
+                              ? l10n.saveChanges
+                              : (_isExpense ? l10n.saveExpenseBtn : l10n.saveIncomeBtn)),
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                     ),
                     onPressed: () => _save(
@@ -724,9 +748,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       if (_isExpense && _isFixed) {
         final linkedRec = provider.recurringById(original.recurringExpenseId);
         if (linkedRec != null) {
+          final isPeriodic = !_isInstallment && _intervalMonths > 1;
           await provider.saveRecurringExpense(
             linkedRec.copyWith(
               accountId: accountId,
+              intervalMonths: isPeriodic ? _intervalMonths : 1,
+              anchorYear: isPeriodic ? _selectedDate.year : null,
+              anchorMonth: isPeriodic ? _selectedDate.month : null,
+              clearAnchor: !isPeriodic,
               totalInstallments: _isInstallment ? _totalInstallments : null,
               clearInstallments: !_isInstallment,
               reserveAllRemaining: _reserveAllRemaining,
@@ -741,6 +770,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         categoryId: categoryId,
         date: _selectedDate,
         accountId: accountId,
+        intervalMonths: _isInstallment ? 1 : _intervalMonths,
         totalInstallments: _isInstallment ? _totalInstallments : null,
         reserveAllRemaining: _reserveAllRemaining,
         alreadyPaidThisMonth: _alreadyPaidThisMonth,

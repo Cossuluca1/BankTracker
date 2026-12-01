@@ -337,14 +337,14 @@ class BankNotificationParser {
   }
 
   static _AmountExtraction? _extractAmount(String text) {
-    // Pattern 1: currency BEFORE amount (e.g. "€ 12,50", "-€45.90", "+EUR 1.250,00", "Eur 29,90", "Euro 14,50")
+    // Pattern 1: currency BEFORE amount (e.g. "€ 12,50", "$1,250.50", "£42.80", "CHF 1'240.00", "EUR 29,90")
     final beforeRegex = RegExp(
-      r'([+-])?\s*(?:€|\bEUR(?:O)?\b)\s*([+-])?\s*(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:([.,])(\d{1,2}))?',
+      r'''([+-])?\s*(?:€|\$|£|\b(?:EUR(?:O)?|USD|GBP|CHF)\b)\s*([+-])?\s*(\d{1,3}(?:[.,'\s]\d{3})+|\d+)(?:([.,])(\d{1,2}))?''',
       caseSensitive: false,
     );
-    // Pattern 2: currency AFTER amount (e.g. "12,50 €", "-45,00 EUR", "14,50 Euro", "1.250,00€")
+    // Pattern 2: currency AFTER amount (e.g. "12,50 €", "45.00 USD", "14,50 Euro", "120 CHF", "99.90 £")
     final afterRegex = RegExp(
-      r'([+-])?\s*(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:([.,])(\d{1,2}))?\s*(?:€|\bEUR(?:O)?\b)',
+      r'''([+-])?\s*(\d{1,3}(?:[.,'\s]\d{3})+|\d+)(?:([.,])(\d{1,2}))?\s*(?:€|\$|£|\b(?:EUR(?:O)?|USD|GBP|CHF)\b)''',
       caseSensitive: false,
     );
 
@@ -366,7 +366,7 @@ class BankNotificationParser {
   }
 
   static double? _parseLocalizedNumber(String intPart, String? fracPart) {
-    final cleanedInt = intPart.replaceAll(RegExp(r'[.\s]'), '');
+    final cleanedInt = intPart.replaceAll(RegExp(r'''[.,'\s]'''), '');
     if (fracPart == null || fracPart.isEmpty) {
       return double.tryParse(cleanedInt);
     }
