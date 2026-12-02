@@ -1,95 +1,83 @@
 # BankTracker
 
-[🇮🇹 Italiano](README.md) | 🇬🇧 **English**
+[🇮🇹 Italiano](README.md) | 🇬🇧 English
 
-**100% offline** mobile app for **Android** and **iOS** focused on personal budgeting and your **Real Spendable Balance**: know how much you can safely spend today without touching rent, bills, installments, or upcoming due dates.
+BankTracker is a mobile app for Android and iPhone built around one simple question: how much money can I actually spend today without touching rent, bills, installments, or upcoming due dates?
 
-> **True privacy**: zero accounts, zero cloud, **zero Internet permission** in the Android release build. All data stays in a local SQLite database on your phone.
+It works completely offline. There are no accounts, no cloud sync, and the Android release build doesn't even ask for Internet permission—everything stays in a local database on your phone.
 
 ---
 
-## Download & Install (1 file only — direct download)
+## Download & install
 
-You don't need to clone the repository or install Flutter: tap the link for your phone below *(or browse all [Releases](https://github.com/Cossuluca1/BankTracker/releases/latest))*.
+You don't need to download the source code or install developer tools. Just tap the file for your phone below (or browse the [Releases](https://github.com/Cossuluca1/BankTracker/releases/latest) page).
 
-| Device | Direct download | Notes |
+| Device | Direct download | What's different |
 | :--- | :--- | :--- |
-| **Android (Recommended)** | [**Download `BankTracker-android-autobank-arm64.apk`**](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-autobank-arm64.apk) | Full edition with **automatic offline bank notification capture** |
-| **Android (Zero warnings)** | [**Download `BankTracker-android-public-arm64.apk`**](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-public-arm64.apk) | Same app **without notification listener permission** (manual entry / CSV import): installs cleanly with no Play Protect alerts |
-| **iPhone (iOS)** | [**Download `BankTracker-ios-unsigned.ipa`**](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-ios-unsigned.ipa) | Free sideload via Sideloadly, SideStore, or AltStore |
+| Android (recommended) | [BankTracker-android-autobank-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-autobank-arm64.apk) | Full version: reads bank notifications locally to log transactions automatically |
+| Android (no warnings) | [BankTracker-android-public-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-public-arm64.apk) | Same app without notification permission (manual entry or CSV import): installs with zero Play Protect alerts |
+| iPhone (iOS) | [BankTracker-ios-unsigned.ipa](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-ios-unsigned.ipa) | Free sideload via Sideloadly, SideStore, or AltStore |
 
-> Both Android editions have separate Package IDs (`com.lucacossu.banktracker.autobank` and `com.lucacossu.banktracker`): install only the one you plan to use.
+Both Android editions have separate Package IDs (`com.lucacossu.banktracker.autobank` and `com.lucacossu.banktracker`), so pick and install only the one you want to use.
 
----
+### Android installation
 
-### Android Installation
+#### Directly on your phone
+1. Download [BankTracker-android-autobank-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-autobank-arm64.apk).
+2. Tap the downloaded file, allow installing unknown apps if prompted, and tap Install.
+3. If Google Play Protect shows a warning (common for sideloaded apps that read bank notifications):
+   - Tap *More details → Install anyway*, if shown.
+   - If Play Protect blocks browser installs on your device, use the USB `adb` method below—or grab [BankTracker-android-public-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-public-arm64.apk) instead for a warning-free install.
 
-#### Quick method (directly on your phone)
-1. Download [**`BankTracker-android-autobank-arm64.apk`**](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-autobank-arm64.apk).
-2. Tap the downloaded `.apk`, allow *Install unknown apps* if prompted, and tap **Install**.
-3. **If Google Play Protect shows a warning** (expected for sideloaded apps that read bank notifications):
-   - Tap **More details → Install anyway** (if shown).
-   - If Play Protect blocks browser installs on your device, use the **USB (`adb`) method** below — or, **if you want zero warnings and instant install**, download [**`BankTracker-android-public-arm64.apk`**](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-public-arm64.apk) instead.
-
-#### Alternative via USB (`adb` — avoids Play Protect & Restricted Settings blocks)
-1. On your phone enable **Developer options** (tap *Build number* 7 times in *About phone*) → enable **USB debugging** *(on Xiaomi/MIUI also enable Install via USB)*.
-2. On your computer install `adb` (`sudo apt install adb` / `sudo dnf install android-tools` / `brew install android-platform-tools` / [Windows Platform-Tools](https://developer.android.com/tools/releases/platform-tools)).
-3. Connect via USB, accept the pairing prompt on your phone, and run:
+#### Over USB with `adb` (skips Play Protect & Restricted Settings blocks)
+1. On your phone enable *Developer options* (tap *Build number* 7 times in *About phone*) and turn on *USB debugging* (on Xiaomi/MIUI also enable *Install via USB*).
+2. On your computer install `adb` (`sudo apt install adb`, `sudo dnf install android-tools`, `brew install android-platform-tools`, or [Windows Platform-Tools](https://developer.android.com/tools/releases/platform-tools)).
+3. Plug in your phone, accept the authorization prompt on screen, and run:
    ```bash
    adb install -r BankTracker-android-autobank-arm64.apk
    ```
-   *(The `-r` flag updates the app while preserving all your data.)*
+   The `-r` flag also lets you update the app later while keeping all your data.
 
-#### Post-install setup (`autobank` only)
-1. On first launch allow **Notifications** (for due-date reminders).
-2. Open **Settings → Bank Notification Sync** and enable **BankTracker Bank Notification Sync** in Android *Notification access*.
-   - **Android 13 / 14 / 15+ (greyed-out toggle / "Restricted setting")**: go to *Android Settings → Apps → BankTracker → `⋮` (top right) → Allow restricted settings*, then return and enable the toggle.
-   - **Xiaomi / Samsung / Oppo / Huawei**: in *App info* enable **Autostart** and set **Battery → No restrictions**.
-3. *(Optional)* **4×1 Home Widget**: long-press your home screen → *Widgets* → add **BankTracker** (displays Real Spendable Balance, privacy eye toggle, and quick `+` button).
+#### First launch (`autobank` only)
+1. Allow notifications on first launch so BankTracker can remind you about upcoming bills.
+2. Open *Settings → Bank Notification Sync* and enable *BankTracker Bank Notification Sync* in Android's notification access screen.
+   - On Android 13, 14, and 15+, if the toggle is greyed out (*Restricted setting*), open *Android Settings → Apps → BankTracker → `⋮` (top right) → Allow restricted settings*, then come back and enable it.
+   - On Xiaomi, Samsung, Oppo, and Huawei devices, turn on *Autostart* and set battery usage to *No restrictions* in app info so the background service stays alive.
+3. If you like, add the 4×1 Home widget (long-press your home screen → *Widgets* → *BankTracker*) to glance at your Real Spendable Balance, toggle privacy mode, or log a quick expense with `+`.
 
----
+### Free iPhone installation
 
-### Free iPhone Installation (iOS)
-
-1. Download [**`BankTracker-ios-unsigned.ipa`**](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-ios-unsigned.ipa).
-2. Install it with your free Apple ID using:
-   - **Sideloadly** (Windows / macOS over USB): drag the `.ipa`, enter your Apple ID, and click **Start**.
-   - **SideStore / AltStore**: import the `.ipa` on-device (auto-refreshes signing every 7 days).
-3. On iPhone go to **Settings → General → VPN & Device Management**, tap your Apple ID, and tap **Trust** *(on iOS 16+ also enable Developer Mode under Privacy & Security if prompted)*.
+1. Download [BankTracker-ios-unsigned.ipa](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-ios-unsigned.ipa).
+2. Install it with your free Apple ID using Sideloadly on Windows/macOS (drag the `.ipa`, enter your Apple ID, and click Start) or on-device with SideStore or AltStore (which refresh signing automatically every 7 days).
+3. On iPhone go to *Settings → General → VPN & Device Management*, tap your Apple ID, and tap *Trust* (on iOS 16+ you may also be prompted to enable *Developer Mode* under *Privacy & Security*).
 
 ---
 
-## Quick User Guide
+## How the app works
 
-1. **Set up your accounts & actual balance**  
-   In **Home** tap your balance or open **Settings → Accounts / Cards** to set the real balance currently on your card/account. Add multiple accounts or cards and use **Transfers (Giroconti)** to move money between them without skewing expenses, income, or stats.
+### Your actual balance vs. what you can really spend
+When you first open BankTracker, enter how much money you currently have on each card, bank account, or in cash (tap the balance on Home, or go to *Settings → Accounts / Cards*). Moving money between your own accounts is handled with Transfers (*Giroconti*), so internal moves never distort your expenses or charts.
 
-2. **Add Fixed, Periodic & Installment expenses (`Fixed` tab)**  
-   - **Monthly recurring** (rent, subscriptions): reserved from your **Real Spendable Balance** until marked paid.
-   - **Periodic bills** (bi-monthly, quarterly, semi-annual, annual — e.g. car tax, insurance): reminders up to 30 days ahead and reserved from Spendable within 40 days of the due date.
-   - **Installment plans (1–60 installments)**: choose whether to reserve all remaining installments upfront or only the current month.
-   - **Future one-off expenses**: planned expenses within 40 days are reserved from Spendable without altering today's actual card balance.
+From there the app separates two numbers that make everyday budgeting much clearer: the actual balance sitting on your card today, and your **Real Spendable Balance**—what's genuinely left once upcoming bills and commitments are set aside.
 
-3. **Track transactions (`Transactions` tab or `+` button)**  
-   - With **`autobank` (Android)**, notifications from **38+ banking/wallet apps** (Revolut, N26, BBVA, PayPal, Google Wallet, Intesa, UniCredit, BPER, PostePay, etc.) are parsed locally with ±60s cross-app deduplication: new merchants go to the **"To Confirm" Inbox**, and once you save a rule future payments are logged automatically.
-   - With **`public` or iPhone**, add transactions manually or import a **CSV** file from **Settings**.
+### Fixed bills, periodic expenses & installments
+In the *Fixed* tab you can add rent, monthly subscriptions, installment plans (1 to 60 installments, choosing whether to reserve all remaining payments upfront or just this month's), and periodic bills like car tax or insurance (bi-monthly, quarterly, semi-annual, or annual). Monthly fixed bills are held out of your Spendable balance until you mark them paid; periodic bills and future one-off expenses trigger early reminders and are reserved from Spendable once they fall within 40 days, without touching today's real card balance.
 
-4. **Monitor Budgets, Savings Pots & Analytics (`Savings` & `Analytics`)**  
-   - **Monthly Budgets**: set optional monthly caps per category on **variable expenses only** (green `< 80%`, amber `80–99%`, red `≥ 100%`).
-   - **Savings Pots**: keep separate savings goals without distorting monthly expense charts.
-   - **Analytics**: month-over-month delta, 6M/12M Income vs Expenses, Fixed vs Variable, Top Merchants, and Net Worth trend.
+### Automatic or manual tracking
+With the `autobank` edition on Android, BankTracker reads notifications locally from 38+ banks and wallets (including Revolut, N26, BBVA, PayPal, Google Wallet, Intesa, UniCredit, BPER, and PostePay), ignoring OTP codes and deduplicating overlapping alerts within 60 seconds. Whenever you pay a new merchant, it lands in your *To Confirm* inbox: pick a category and account once, save the rule, and next time it logs itself. On `public` or iPhone, you can log expenses manually with `+` or import them from a CSV file.
 
-5. **Backup & Customization (`Settings`)**  
-   - **5 languages** (IT, EN, ES, FR, DE), **4 currencies** (`€`, `$`, `£`, `CHF`), Light/Dark theme, and **Discreet mode** (eye icon in the top bar to hide amounts).
-   - **Full JSON Backup** (*Export / Restore*) to back up or transfer all data between phones (always export before switching devices or uninstalling).
+### Budgets, savings pots & analytics
+To keep everyday spending in check, you can set optional monthly caps per category on variable expenses only (fixed bills and transfers don't count), with clear visual cues at 80% and 100%. The *Savings* tab lets you set money aside in separate pots with optional goals without skewing monthly spending charts, while *Analytics* shows month-over-month comparisons, 6- and 12-month trends, top merchants, and your net worth over time.
+
+### Languages, privacy & backups
+BankTracker supports five languages (Italian, English, Spanish, French, and German), four currencies (EUR, USD, GBP, CHF), light/dark themes, and a quick eye icon at the top to hide amounts whenever someone is nearby. From *Settings* you can export a full JSON backup anytime and restore it on a new phone—just make sure to grab a copy before switching devices or uninstalling.
 
 ---
 
 <details>
-<summary><strong>For developers: build from source & automated releases</strong></summary>
+<summary>For developers: building from source & automated releases</summary>
 
-### Local build
-Requires **Flutter SDK** (stable) and **Android SDK** (or Xcode on macOS for iOS).
+Local builds require the Flutter SDK (stable) and Android SDK (or Xcode on macOS for iOS):
 
 ```bash
 git clone https://github.com/Cossuluca1/BankTracker.git
@@ -106,20 +94,6 @@ flutter build apk --flavor public --release --target-platform android-arm64
 flutter build ios --release --no-codesign
 ```
 
-### Publish a new automated Release
-[`.github/workflows/release-mobile.yml`](.github/workflows/release-mobile.yml) automatically builds both Android APKs (`autobank` + `public`) and the iOS IPA and attaches them to a **GitHub Release** on every `v*` tag:
-
-```bash
-git tag v2.0.0
-git push origin v2.0.0
-```
-
-To sign release APKs in CI with your persistent release keystore (so users can update without uninstalling), add these **Repository Secrets** on GitHub:
-- `ANDROID_KEYSTORE_BASE64` (`base64 -w 0 path/to/your.keystore`)
-- `ANDROID_KEYSTORE_PASSWORD`
-- `ANDROID_KEY_ALIAS`
-- `ANDROID_KEY_PASSWORD`
-
-If the secrets are not set, the workflow automatically falls back to debug signing.
+[`.github/workflows/release-mobile.yml`](.github/workflows/release-mobile.yml) automatically builds both Android APKs and the iOS IPA and publishes them to GitHub Releases on every `v*` tag (e.g. `git tag v2.1.0 && git push origin v2.1.0`). To sign APKs in CI with your release keystore, add `ANDROID_KEYSTORE_BASE64` (`base64 path/to/your.jks | tr -d '\n'`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` to Repository Secrets; if unset, the workflow falls back to debug signing.
 
 </details>
