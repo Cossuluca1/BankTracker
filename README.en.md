@@ -8,15 +8,15 @@
 
 ---
 
-## Download & Install (1 file only — no code download needed)
+## Download & Install (1 file only — direct download)
 
-You don't need to clone the repository or install Flutter: open **[Releases](https://github.com/Cossuluca1/BankTracker/releases/latest)** and download **only the file for your phone**.
+You don't need to clone the repository or install Flutter: tap the link for your phone below *(or browse all [Releases](https://github.com/Cossuluca1/BankTracker/releases/latest))*.
 
-| Device | File to download | Notes |
+| Device | Direct download | Notes |
 | :--- | :--- | :--- |
-| **Android (Recommended)** | `BankTracker-android-autobank-arm64.apk` | Full edition with **automatic offline bank notification capture** |
-| **Android (Zero warnings)** | `BankTracker-android-public-arm64.apk` | Same app **without notification listener permission** (manual entry / CSV import): installs cleanly with no Play Protect alerts |
-| **iPhone (iOS)** | `BankTracker-ios-unsigned.ipa` | Free sideload via Sideloadly, SideStore, or AltStore |
+| **Android (Recommended)** | [**Download `BankTracker-android-autobank-arm64.apk`**](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-autobank-arm64.apk) | Full edition with **automatic offline bank notification capture** |
+| **Android (Zero warnings)** | [**Download `BankTracker-android-public-arm64.apk`**](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-public-arm64.apk) | Same app **without notification listener permission** (manual entry / CSV import): installs cleanly with no Play Protect alerts |
+| **iPhone (iOS)** | [**Download `BankTracker-ios-unsigned.ipa`**](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-ios-unsigned.ipa) | Free sideload via Sideloadly, SideStore, or AltStore |
 
 > Both Android editions have separate Package IDs (`com.lucacossu.banktracker.autobank` and `com.lucacossu.banktracker`): install only the one you plan to use.
 
@@ -25,11 +25,11 @@ You don't need to clone the repository or install Flutter: open **[Releases](htt
 ### Android Installation
 
 #### Quick method (directly on your phone)
-1. Download `BankTracker-android-autobank-arm64.apk` from **[Releases](https://github.com/Cossuluca1/BankTracker/releases/latest)**.
+1. Download [**`BankTracker-android-autobank-arm64.apk`**](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-autobank-arm64.apk).
 2. Tap the downloaded `.apk`, allow *Install unknown apps* if prompted, and tap **Install**.
 3. **If Google Play Protect shows a warning** (expected for sideloaded apps that read bank notifications):
    - Tap **More details → Install anyway** (if shown).
-   - If Play Protect blocks browser installs on your device, use the **USB (`adb`) method** below — or, **if you want zero warnings and instant install**, download **`BankTracker-android-public-arm64.apk`** instead.
+   - If Play Protect blocks browser installs on your device, use the **USB (`adb`) method** below — or, **if you want zero warnings and instant install**, download [**`BankTracker-android-public-arm64.apk`**](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-public-arm64.apk) instead.
 
 #### Alternative via USB (`adb` — avoids Play Protect & Restricted Settings blocks)
 1. On your phone enable **Developer options** (tap *Build number* 7 times in *About phone*) → enable **USB debugging** *(on Xiaomi/MIUI also enable Install via USB)*.
@@ -51,7 +51,7 @@ You don't need to clone the repository or install Flutter: open **[Releases](htt
 
 ### Free iPhone Installation (iOS)
 
-1. Download `BankTracker-ios-unsigned.ipa` from **[Releases](https://github.com/Cossuluca1/BankTracker/releases/latest)**.
+1. Download [**`BankTracker-ios-unsigned.ipa`**](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-ios-unsigned.ipa).
 2. Install it with your free Apple ID using:
    - **Sideloadly** (Windows / macOS over USB): drag the `.ipa`, enter your Apple ID, and click **Start**.
    - **SideStore / AltStore**: import the `.ipa` on-device (auto-refreshes signing every 7 days).
