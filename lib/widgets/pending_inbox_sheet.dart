@@ -139,7 +139,9 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
     _titleCtrl = TextEditingController(text: widget.item.parsedMerchant);
     _amountCtrl = TextEditingController(text: widget.item.parsedAmount.toStringAsFixed(2));
     _categoryId = widget.item.suggestedCategoryId;
-    _accountId = context.read<BankTrackerProvider>().defaultAccount.id;
+    _accountId = context
+        .read<BankTrackerProvider>()
+        .resolveSuggestedAccountIdForPending(widget.item);
     _isExpense = widget.item.isExpense;
   }
 

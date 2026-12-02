@@ -39,6 +39,9 @@ class _RecordingNativeBridge implements NativeBridgeService {
   bool get supportsBankNotificationListener => false;
 
   @override
+  bool get supportsApplePayShortcuts => false;
+
+  @override
   bool get supportsAndroidHomeWidget => true;
 
   @override

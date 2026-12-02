@@ -51,6 +51,17 @@ Le due versioni Android hanno un identificativo diverso (`com.lucacossu.banktrac
 2. Installalo con il tuo Apple ID gratuito usando Sideloadly su Windows/macOS (trascina il file `.ipa`, inserisci il tuo Apple ID e premi Start) oppure direttamente da telefono con SideStore o AltStore (che rinnovano la firma in automatico ogni 7 giorni).
 3. Su iPhone vai in *Impostazioni → Generali → VPN e gestione dispositivi*, tocca il tuo Apple ID e premi *Autorizza* (da iOS 16 in poi potrebbe chiederti di attivare anche la *Modalità sviluppatore* in *Privacy e sicurezza*).
 
+#### Registrazione automatica su iPhone con Apple Pay (Comandi Rapidi)
+
+Su iOS Apple non permette alle app di leggere le notifiche bancarie come fa Android, ma puoi comunque registrare in automatico e in background ogni pagamento fatto con Apple Pay (sia da iPhone sia da Apple Watch) usando l'app *Comandi Rapidi* di iOS 17+:
+
+1. Apri *Comandi Rapidi* su iPhone, vai nella scheda *Automazione*, tocca `+` e scegli *Transazione*.
+2. Seleziona le carte Apple Wallet che vuoi monitorare, scegli *Esegui immediatamente* (senza conferma) e tocca *Avanti*.
+3. Scegli *Nuova automazione vuota*, cerca *BankTracker* e aggiungi l'azione *Registra spesa Apple Pay*.
+4. Collega i 3 parametri all'input della transazione: *Importo* → *Importo*, *Esercente* → *Commerciante*, *Carta* → *Carta o biglietto*, poi salva con *Fine*.
+
+Ogni volta che paghi con Apple Pay, BankTracker salva la spesa in silenzio senza nemmeno aprirsi: se il nome della carta corrisponde a uno dei tuoi conti (es. Revolut) seleziona quello in automatico, manda gli esercenti nuovi nell'Inbox *Da confermare* e registra da solo quelli già appresi. Trovi questa stessa guida in qualsiasi momento anche dentro *Impostazioni* su iPhone.
+
 ---
 
 ## Come funziona l'app
@@ -64,7 +75,7 @@ Da lì l'app fa una distinzione che nella pratica cambia tutto: da una parte ti 
 Nella scheda *Fisse* puoi inserire affitto, abbonamenti mensili, piani a rate (da 1 a 60 rate, scegliendo se accantonare subito tutte le rate rimaste o solo quella del mese) e scadenze periodiche come bollo, assicurazione o TARI (bimestrali, trimestrali, semestrali o annuali). Le spese fisse del mese vengono accantonate dallo Spendibile finché non le segni come pagate; per le scadenze periodiche e le spese future una-tantum l'app ti avvisa in anticipo e le riserva nello Spendibile quando mancano meno di 40 giorni, senza toccare il saldo reale di oggi.
 
 ### Movimenti automatici o manuali
-Se usi l'edizione `autobank` su Android, l'app riconosce in locale le notifiche di oltre 38 banche e wallet (tra cui Intesa, BPER, UniCredit, Fineco, PostePay, Revolut, N26, BBVA, HYPE, Satispay, PayPal e Google Wallet), filtrando codici OTP e doppioni ravvicinati entro 60 secondi. Quando paghi da un esercente nuovo la spesa finisce nell'Inbox *Da confermare*: scegli categoria e conto una volta sola, salvi la regola e dalla volta successiva fa tutto da sola. Se invece usi `public` o iPhone, puoi registrare i movimenti a mano con il tasto `+` oppure importarli da un file CSV.
+Se usi l'edizione `autobank` su Android, l'app riconosce in locale le notifiche di oltre 38 banche e wallet (tra cui Intesa, BPER, UniCredit, Fineco, PostePay, Revolut, N26, BBVA, HYPE, Satispay, PayPal e Google Wallet), filtrando codici OTP e doppioni ravvicinati entro 60 secondi. Su iPhone puoi ottenere un flusso simile con l'automazione Apple Pay di Comandi Rapidi qui sopra, mentre su `public` (o per movimenti fuori da Apple Pay) puoi registrare le spese a mano con `+` oppure importarle da un file CSV. In tutti i casi automatici, quando paghi da un esercente nuovo la spesa finisce nell'Inbox *Da confermare*: scegli categoria e conto una volta sola, salvi la regola e dalla volta successiva fa tutto da sola.
 
 ### Budget, salvadanai e analisi
 Per tenere d'occhio le spese di tutti i giorni puoi impostare un budget mensile su ogni categoria (conta solo le spese variabili, escludendo fisse e giroconti) con avvisi visivi chiari quando superi l'80% o il 100%. Nella scheda *Salvadanai* puoi invece mettere da parte risparmi separati con un obiettivo, senza sporcare i grafici delle spese, mentre in *Analisi* trovi il confronto con il mese scorso, l'andamento degli ultimi 6 o 12 mesi, i negozi dove spendi di più e la crescita del patrimonio totale.

@@ -1,5 +1,3 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -23,7 +21,7 @@ class SettingsScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final provider = context.watch<BankTrackerProvider>();
     final l10n = context.l10n;
-    final isIOS = !kIsWeb && Platform.isIOS;
+    final isIOS = provider.supportsApplePayShortcuts;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
@@ -139,21 +137,39 @@ class SettingsScreen extends StatelessWidget {
 
               const SizedBox(height: 16),
 
-              // 2. UNIVERSAL BANK NOTIFICATION SYNC (Android) or MERCHANT RULES (iOS)
+              // 2. UNIVERSAL BANK NOTIFICATION SYNC (Android) or APPLE PAY AUTOMATION (iOS)
               if (isIOS) ...[
-                const _SectionHeader('Automazioni & Regole CSV'),
+                const _SectionHeader('Automazione Apple Pay & Regole'),
                 Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.auto_awesome_outlined),
-                    title: const Text('Regole esercenti apprese'),
-                    subtitle: Text(
-                      '${provider.merchantRules.length} regole usate per categorizzare in automatico gli estratti conto CSV',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const _MerchantRulesScreen()),
-                    ),
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.contactless_rounded, color: AppColors.emerald),
+                        title: const Text(
+                          'Automazione Apple Pay (Comandi Rapidi)',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: const Text(
+                          'Registra in automatico ogni pagamento Apple Pay in background, 100% offline (iOS 16+)',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => _showApplePayAutomationGuide(context),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.auto_awesome_outlined),
+                        title: const Text('Regole esercenti apprese'),
+                        subtitle: Text(
+                          '${provider.merchantRules.length} regole usate per Apple Pay e import CSV',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const _MerchantRulesScreen()),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ] else ...[
@@ -570,6 +586,97 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _showApplePayAutomationGuide(BuildContext context) async {
+    final theme = Theme.of(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: const [
+                  Icon(Icons.contactless_rounded, color: AppColors.emerald),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Automazione Apple Pay (iOS 16+)',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'iOS non permette alle app di leggere le notifiche bancarie, ma puoi registrare in automatico ogni pagamento Apple Pay (iPhone e Apple Watch) in 30 secondi con Comandi Rapidi:',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 14),
+              const _GuideStepRow(
+                step: '1',
+                text: 'Apri l\'app Comandi Rapidi su iPhone → scheda Automazione → tocca + → scegli Transazione.',
+              ),
+              const _GuideStepRow(
+                step: '2',
+                text: 'Seleziona le carte Apple Wallet che vuoi monitorare, scegli Esegui immediatamente e premi Avanti.',
+              ),
+              const _GuideStepRow(
+                step: '3',
+                text: 'Tocca Nuova automazione vuota → cerca BankTracker → aggiungi l\'azione Registra spesa Apple Pay.',
+              ),
+              const _GuideStepRow(
+                step: '4',
+                text: 'Collega i 3 campi all\'input della Transazione: Importo → Importo, Esercente → Commerciante, Carta → Carta o biglietto, poi salva con Fine.',
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.emerald.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Come funziona: la spesa viene salvata in silenzio in background. Se il nome della carta coincide con uno dei tuoi conti (es. Revolut), BankTracker seleziona quel conto in automatico; gli esercenti nuovi finiscono in Inbox "Da confermare" e una volta appresi vengono registrati da soli.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Ho capito'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openNotificationSimulator(BuildContext context) async {
     final titleCtrl = TextEditingController(text: 'BPER Banca');
     final bodyCtrl = TextEditingController(
@@ -697,6 +804,41 @@ class SettingsScreen extends StatelessWidget {
     if (ok == true && context.mounted) {
       await context.read<BankTrackerProvider>().resetAllData();
     }
+  }
+}
+
+class _GuideStepRow extends StatelessWidget {
+  final String step;
+  final String text;
+
+  const _GuideStepRow({required this.step, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            radius: 12,
+            backgroundColor: AppColors.emerald.withValues(alpha: 0.16),
+            child: Text(
+              step,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: AppColors.emerald,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text, style: const TextStyle(fontSize: 13)),
+          ),
+        ],
+      ),
+    );
   }
 }
 

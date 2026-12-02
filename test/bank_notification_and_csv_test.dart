@@ -44,6 +44,9 @@ class _FakeNativeBridge implements NativeBridgeService {
   bool get supportsBankNotificationListener => true;
 
   @override
+  bool get supportsApplePayShortcuts => false;
+
+  @override
   bool get supportsAndroidHomeWidget => true;
 
   @override

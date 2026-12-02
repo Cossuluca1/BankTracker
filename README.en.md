@@ -51,6 +51,17 @@ Both Android editions have separate Package IDs (`com.lucacossu.banktracker.auto
 2. Install it with your free Apple ID using Sideloadly on Windows/macOS (drag the `.ipa`, enter your Apple ID, and click Start) or on-device with SideStore or AltStore (which refresh signing automatically every 7 days).
 3. On iPhone go to *Settings → General → VPN & Device Management*, tap your Apple ID, and tap *Trust* (on iOS 16+ you may also be prompted to enable *Developer Mode* under *Privacy & Security*).
 
+#### Automatic tracking on iPhone with Apple Pay (Shortcuts)
+
+iOS doesn't allow apps to read third-party bank notifications like Android does, but you can still log every Apple Pay purchase automatically in the background (from both iPhone and Apple Watch) using Apple's *Shortcuts* app on iOS 17+:
+
+1. Open the *Shortcuts* app on your iPhone, go to the *Automation* tab, tap `+`, and choose *Transaction*.
+2. Pick the Apple Wallet cards you want to track, select *Run Immediately* (no confirmation prompt), and tap *Next*.
+3. Tap *New Blank Automation*, search for *BankTracker*, and add the *Registra spesa Apple Pay* action.
+4. Connect the 3 fields to the Transaction input: *Importo* → *Amount*, *Esercente* → *Merchant*, *Carta* → *Card or Pass*, then tap *Done*.
+
+Every time you pay with Apple Pay, BankTracker records the expense quietly in the background without even opening: if the card name matches one of your accounts (e.g. Revolut) it picks that account automatically, sends new merchants to your *To Confirm* inbox, and auto-logs learned ones. You can also view this guide anytime inside *Settings* on iPhone.
+
 ---
 
 ## How the app works
@@ -64,7 +75,7 @@ From there the app separates two numbers that make everyday budgeting much clear
 In the *Fixed* tab you can add rent, monthly subscriptions, installment plans (1 to 60 installments, choosing whether to reserve all remaining payments upfront or just this month's), and periodic bills like car tax or insurance (bi-monthly, quarterly, semi-annual, or annual). Monthly fixed bills are held out of your Spendable balance until you mark them paid; periodic bills and future one-off expenses trigger early reminders and are reserved from Spendable once they fall within 40 days, without touching today's real card balance.
 
 ### Automatic or manual tracking
-With the `autobank` edition on Android, BankTracker reads notifications locally from 38+ banks and wallets (including Revolut, N26, BBVA, PayPal, Google Wallet, Intesa, UniCredit, BPER, and PostePay), ignoring OTP codes and deduplicating overlapping alerts within 60 seconds. Whenever you pay a new merchant, it lands in your *To Confirm* inbox: pick a category and account once, save the rule, and next time it logs itself. On `public` or iPhone, you can log expenses manually with `+` or import them from a CSV file.
+With the `autobank` edition on Android, BankTracker reads notifications locally from 38+ banks and wallets (including Revolut, N26, BBVA, PayPal, Google Wallet, Intesa, UniCredit, BPER, and PostePay), ignoring OTP codes and deduplicating overlapping alerts within 60 seconds. On iPhone, you can set up the Apple Pay Shortcuts automation above for hands-free tracking, while on `public` (or for non-Apple Pay moves) you can log expenses manually with `+` or import them from a CSV file. Whenever an automatic expense comes from a new merchant, it lands in your *To Confirm* inbox: pick a category and account once, save the rule, and next time it logs itself.
 
 ### Budgets, savings pots & analytics
 To keep everyday spending in check, you can set optional monthly caps per category on variable expenses only (fixed bills and transfers don't count), with clear visual cues at 80% and 100%. The *Savings* tab lets you set money aside in separate pots with optional goals without skewing monthly spending charts, while *Analytics* shows month-over-month comparisons, 6- and 12-month trends, top merchants, and your net worth over time.

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../models/bank_source_app.dart';
+import 'bank_notification_parser.dart';
 
 class RawBankNotification {
   final String packageName;
@@ -10,6 +11,9 @@ class RawBankNotification {
   final String title;
   final String body;
   final DateTime timestamp;
+  final double? structuredAmount;
+  final String? structuredMerchant;
+  final String? cardName;
 
   const RawBankNotification({
     required this.packageName,
@@ -17,10 +21,24 @@ class RawBankNotification {
     required this.title,
     required this.body,
     required this.timestamp,
+    this.structuredAmount,
+    this.structuredMerchant,
+    this.cardName,
   });
+
+  bool get isStructuredApplePay =>
+      structuredAmount != null &&
+      structuredAmount! > 0 &&
+      structuredMerchant != null &&
+      structuredMerchant!.trim().isNotEmpty;
 
   factory RawBankNotification.fromMap(Map<dynamic, dynamic> map) {
     final ts = (map['timestamp'] as num?)?.toInt();
+    final parsedAmount = BankNotificationParser.parseStructuredAmount(
+      map['structuredAmount'],
+    );
+    final rawMerchant = map['structuredMerchant']?.toString().trim();
+    final rawCard = map['cardName']?.toString().trim();
     return RawBankNotification(
       packageName: map['packageName']?.toString() ?? '',
       appName: map['appName']?.toString() ?? '',
@@ -29,6 +47,10 @@ class RawBankNotification {
       timestamp: ts != null
           ? DateTime.fromMillisecondsSinceEpoch(ts)
           : DateTime.now(),
+      structuredAmount: parsedAmount,
+      structuredMerchant:
+          (rawMerchant != null && rawMerchant.isNotEmpty) ? rawMerchant : null,
+      cardName: (rawCard != null && rawCard.isNotEmpty) ? rawCard : null,
     );
   }
 }
@@ -46,6 +68,7 @@ class NativeBridgeService {
   Stream<String>? _widgetActionStream;
 
   bool get supportsBankNotificationListener => !kIsWeb && Platform.isAndroid;
+  bool get supportsApplePayShortcuts => !kIsWeb && Platform.isIOS;
   bool get supportsAndroidHomeWidget => !kIsWeb && Platform.isAndroid;
 
   Stream<String> get widgetActions {
@@ -98,7 +121,7 @@ class NativeBridgeService {
   }
 
   Stream<RawBankNotification> get liveNotifications {
-    if (!supportsBankNotificationListener) {
+    if (!supportsBankNotificationListener && !supportsApplePayShortcuts) {
       return const Stream.empty();
     }
     _liveStream ??= _eventChannel
@@ -166,7 +189,9 @@ class NativeBridgeService {
   }
 
   Future<List<RawBankNotification>> drainPendingNotifications() async {
-    if (!supportsBankNotificationListener) return [];
+    if (!supportsBankNotificationListener && !supportsApplePayShortcuts) {
+      return [];
+    }
     try {
       final res = await _methodChannel.invokeMethod<List<dynamic>>('drainPendingNotifications');
       if (res == null) return [];

@@ -131,6 +131,7 @@ class BankTrackerProvider extends ChangeNotifier {
   bool get androidListenerGranted => _androidListenerGranted;
   bool get androidListenerConnected => _androidListenerConnected;
   bool get supportsAndroidBankSync => _hasAndroidBankSync;
+  bool get supportsApplePayShortcuts => _native.supportsApplePayShortcuts;
   Set<String> get monitoredPackages => Set.unmodifiable(_monitoredPackages);
   int get reminderHour => _reminderHour;
   int get reminderMinute => _reminderMinute;
@@ -1132,8 +1133,56 @@ class BankTrackerProvider extends ChangeNotifier {
     return _native.getInstalledApps();
   }
 
+  /// Matches an Apple Pay card name (e.g. "Revolut Visa") to a local account by name,
+  /// falling back to the default account when no clear match exists.
+  String resolveAccountIdForCardName(String? cardName) {
+    final normalizedCard = _normalizeCardMatchText(cardName);
+    if (normalizedCard.isEmpty) return defaultAccount.id;
+
+    for (final account in _accounts) {
+      final normalizedAccount = _normalizeCardMatchText(account.name);
+      if (normalizedAccount.isEmpty) continue;
+      if (normalizedCard == normalizedAccount ||
+          normalizedCard.contains(normalizedAccount) ||
+          normalizedAccount.contains(normalizedCard)) {
+        return account.id;
+      }
+    }
+    return defaultAccount.id;
+  }
+
+  /// Resolves the best initial account for a Pending Inbox item (including Apple Pay cards).
+  String resolveSuggestedAccountIdForPending(PendingNotificationItem item) {
+    final appName = item.appName.trim();
+    const prefix = 'Apple Pay · ';
+    if (appName.startsWith(prefix)) {
+      return resolveAccountIdForCardName(appName.substring(prefix.length));
+    }
+    return defaultAccount.id;
+  }
+
+  String _normalizeCardMatchText(String? raw) {
+    if (raw == null) return '';
+    final cleaned = raw
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+        .split(RegExp(r'\s+'))
+        .where(
+          (w) =>
+              w.length >= 2 &&
+              !const {'carta', 'card', 'conto', 'apple', 'pay', 'debit', 'credit'}
+                  .contains(w),
+        )
+        .join(' ')
+        .trim();
+    return cleaned;
+  }
+
   Future<int> drainBackgroundBankNotifications() async {
-    if (!_native.supportsBankNotificationListener || !_bankSyncEnabled) return 0;
+    final canDrainAndroid =
+        _native.supportsBankNotificationListener && _bankSyncEnabled;
+    final canDrainIos = _native.supportsApplePayShortcuts;
+    if (!canDrainAndroid && !canDrainIos) return 0;
     final rawList = await _native.drainPendingNotifications();
     int processed = 0;
     for (final raw in rawList) {
@@ -1182,18 +1231,32 @@ class BankTrackerProvider extends ChangeNotifier {
           );
     }).toList();
 
-    final parsed = BankNotificationParser.parse(
-      packageName: raw.packageName,
-      appName: raw.appName,
-      title: raw.title,
-      body: raw.body,
-      receivedAt: raw.timestamp,
-      rules: _merchantRules,
-      activeRecurring: eligibleRecurring,
-      paidRecurringIdsThisMonth: paidInMonth,
-    );
+    final parsed = raw.isStructuredApplePay
+        ? BankNotificationParser.parseApplePay(
+            amount: raw.structuredAmount!,
+            merchant: raw.structuredMerchant!,
+            cardName: raw.cardName,
+            receivedAt: raw.timestamp,
+            rules: _merchantRules,
+            activeRecurring: eligibleRecurring,
+            paidRecurringIdsThisMonth: paidInMonth,
+          )
+        : BankNotificationParser.parse(
+            packageName: raw.packageName,
+            appName: raw.appName,
+            title: raw.title,
+            body: raw.body,
+            receivedAt: raw.timestamp,
+            rules: _merchantRules,
+            activeRecurring: eligibleRecurring,
+            paidRecurringIdsThisMonth: paidInMonth,
+          );
 
     if (parsed == null) return false;
+
+    final resolvedAccountId = raw.isStructuredApplePay
+        ? resolveAccountIdForCardName(raw.cardName)
+        : defaultAccount.id;
 
     final minuteKey = raw.timestamp.millisecondsSinceEpoch ~/ 60000;
     final extHash = 'notif|${raw.packageName}|${parsed.amount.toStringAsFixed(2)}|$minuteKey';
@@ -1274,6 +1337,7 @@ class BankTrackerProvider extends ChangeNotifier {
         type: parsed.isExpense ? TransactionType.expense : TransactionType.income,
         categoryId: parsed.suggestedCategoryId,
         date: raw.timestamp,
+        accountId: resolvedAccountId,
         isFixed: parsed.matchedRecurringId != null,
         recurringExpenseId: parsed.matchedRecurringId,
         source: TransactionSource.notification,

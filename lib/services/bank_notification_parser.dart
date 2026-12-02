@@ -315,6 +315,104 @@ class BankNotificationParser {
     );
   }
 
+  /// Parses an amount coming from a structured source (e.g. Apple Shortcuts Apple Pay trigger),
+  /// supporting plain numbers as well as localized currency strings like "€ 12,50", "$1,250.50", "CHF 42.90".
+  static double? parseStructuredAmount(Object? raw) {
+    if (raw == null) return null;
+    if (raw is num) {
+      final v = raw.toDouble();
+      return (v.isFinite && v > 0) ? v : null;
+    }
+    final trimmed = raw.toString().trim();
+    if (trimmed.isEmpty) return null;
+    if (RegExp(r'(?:^|\s)-\s*\d').hasMatch(trimmed)) return null;
+
+    final currencyMatch = _extractAmount(trimmed);
+    if (currencyMatch != null) {
+      if (currencyMatch.explicitSign == '-') return null;
+      return currencyMatch.amount > 0 ? currencyMatch.amount : null;
+    }
+
+    final plainMatch = RegExp(
+      r'''^\s*(\d{1,3}(?:[.,'\s]\d{3})+|\d+)(?:([.,])(\d{1,2}))?\s*$''',
+    ).firstMatch(trimmed);
+    if (plainMatch == null) return null;
+    final value = _parseLocalizedNumber(plainMatch.group(1)!, plainMatch.group(3));
+    return (value != null && value > 0) ? value : null;
+  }
+
+  /// Parses a structured Apple Pay transaction received from iOS Shortcuts App Intent.
+  static ParsedBankNotification? parseApplePay({
+    required double amount,
+    required String merchant,
+    required String? cardName,
+    required DateTime receivedAt,
+    required List<MerchantRule> rules,
+    required List<RecurringExpense> activeRecurring,
+    required Set<String> paidRecurringIdsThisMonth,
+  }) {
+    if (!amount.isFinite || amount <= 0) return null;
+
+    final cleanedMerchant = merchant.trim().isEmpty ? 'Apple Pay' : merchant.trim();
+    final merchantKey = TransactionItem.normalizeMerchantKey(cleanedMerchant);
+    final lower = cleanedMerchant.toLowerCase();
+
+    final matchedRecurring = _matchRecurringExpense(
+      merchantKey: merchantKey,
+      combinedLower: lower,
+      amount: amount,
+      receivedAt: receivedAt,
+      activeRecurring: activeRecurring,
+      paidRecurringIdsThisMonth: paidRecurringIdsThisMonth,
+    );
+
+    MerchantRule? matchedRule;
+    for (final rule in rules) {
+      final pat = rule.merchantPattern.trim().toLowerCase();
+      if (pat.isEmpty) continue;
+      if (merchantKey.contains(pat) || lower.contains(pat)) {
+        matchedRule = rule;
+        break;
+      }
+    }
+
+    String suggestedCategoryId;
+    bool shouldAutoSave = false;
+    String finalMerchant = cleanedMerchant;
+
+    if (matchedRecurring != null) {
+      suggestedCategoryId = matchedRecurring.categoryId;
+      finalMerchant = matchedRecurring.title;
+      final diffRatio = (amount - matchedRecurring.amount).abs() /
+          (matchedRecurring.amount > 0 ? matchedRecurring.amount : 1);
+      shouldAutoSave = diffRatio <= 0.02;
+    } else if (matchedRule != null) {
+      suggestedCategoryId = matchedRule.categoryId;
+      if (matchedRule.displayName.trim().isNotEmpty) {
+        finalMerchant = matchedRule.displayName.trim();
+      }
+      shouldAutoSave = matchedRule.autoSave;
+    } else {
+      suggestedCategoryId = guessCategory(merchantKey, isExpense: true);
+      shouldAutoSave = false;
+    }
+
+    final cleanCard = cardName?.trim() ?? '';
+    final sourceApp = cleanCard.isEmpty ? 'Apple Pay' : 'Apple Pay · $cleanCard';
+
+    return ParsedBankNotification(
+      amount: amount,
+      merchant: finalMerchant,
+      merchantKey: TransactionItem.normalizeMerchantKey(finalMerchant),
+      isExpense: true,
+      suggestedCategoryId: suggestedCategoryId,
+      sourceApp: sourceApp,
+      matchedRecurringId: matchedRecurring?.id,
+      shouldAutoSave: shouldAutoSave,
+      matchedRuleDisplayName: matchedRule?.displayName,
+    );
+  }
+
   static String guessCategory(String text, {required bool isExpense}) {
     if (!isExpense) {
       final lower = text.toLowerCase();
