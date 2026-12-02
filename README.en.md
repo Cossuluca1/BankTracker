@@ -1,4 +1,4 @@
-# BankTracker
+# <img src="assets/icon/banktracker_icon.png" width="38" height="38" align="absmiddle" alt="BankTracker logo" /> BankTracker
 
 [🇮🇹 Italiano](README.md) | 🇬🇧 English
 
