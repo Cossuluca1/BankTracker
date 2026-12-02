@@ -90,7 +90,7 @@ jobs:
         run: rm -f "${{ github.workspace }}/android/release.keystore" "${{ github.workspace }}/android/key.properties"
 
       - name: Upload Android APK artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: BankTracker-android-apks
           path: dist/*.apk
@@ -128,7 +128,7 @@ jobs:
           zip -r -9 BankTracker-ios-unsigned.ipa Payload
 
       - name: Upload iOS IPA artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: BankTracker-ios-unsigned-ipa
           path: build/ios/ipa/BankTracker-ios-unsigned.ipa
@@ -178,7 +178,7 @@ jobs:
 
       - name: Upload iPhone Simulator screenshot
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_simulator_smoke_test }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: BankTracker-ios-simulator-screenshot
           path: build/ios/smoke/iphone-home.png
@@ -192,13 +192,13 @@ jobs:
 
     steps:
       - name: Download Android APKs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: BankTracker-android-apks
           path: release-assets
 
       - name: Download iOS IPA
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: BankTracker-ios-unsigned-ipa
           path: release-assets
