@@ -208,6 +208,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
+          set -euo pipefail
+          ls -lh release-assets
+
           cat <<'EOF' > release-notes.md
           ## Download rapido (scegli 1 solo file)
 
@@ -219,10 +222,23 @@ jobs:
           EOF
 
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Updating existing release $TAG..."
             gh release upload "$TAG" release-assets/* --clobber --repo "${{ github.repository }}"
+            gh release edit "$TAG" \
+              --repo "${{ github.repository }}" \
+              --title "BankTracker $TAG" \
+              --notes-file release-notes.md \
+              --draft=false \
+              --latest
           else
+            echo "Creating new release $TAG..."
             gh release create "$TAG" release-assets/* \
               --repo "${{ github.repository }}" \
               --title "BankTracker $TAG" \
-              --notes-file release-notes.md
+              --notes-file release-notes.md \
+              --latest
           fi
+
+          echo "=== Published releases ==="
+          gh release list --repo "${{ github.repository }}"
+          gh release view "$TAG" --repo "${{ github.repository }}"
