@@ -28,9 +28,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get navAnalytics => 'Analisi';
 
   @override
-  String get tooltipWifiSync => 'Sync Wi-Fi Locale (Android ↔ Linux)';
-
-  @override
   String get tooltipShowAmounts => 'Mostra importi';
 
   @override
@@ -649,7 +646,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get sectionAppearance => 'Aspetto, Lingua, Privacy & Promemoria';
 
   @override
-  String get sectionSyncBackup => 'Sync Wi-Fi Locale & Backup Offline';
+  String get sectionSyncBackup => 'Backup Offline & Dati';
 
   @override
   String get sectionData => 'Dati & Test';
@@ -702,14 +699,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get manageCategoriesTitle => 'Gestisci categorie e budget variabili';
 
   @override
-  String get wifiSyncTitle =>
-      'Sincronizza via Wi-Fi Locale (iOS / Android ↔ Linux)';
-
-  @override
-  String get wifiSyncSubtitle =>
-      'Collega telefono e PC sullo stesso Wi-Fi con PIN a 6 cifre (0 cloud)';
-
-  @override
   String get exportBackupJson => 'Esporta Backup Completo (JSON)';
 
   @override
@@ -752,24 +741,6 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get rememberMerchantCheckbox =>
       'Ricorda esercente (registra in automatico la prossima volta)';
-
-  @override
-  String get wifiSyncScreenTitle => 'Sync Wi-Fi Locale';
-
-  @override
-  String get hostModeTab => 'Ricevi (Host)';
-
-  @override
-  String get clientModeTab => 'Connetti (Client)';
-
-  @override
-  String get startServerBtn => 'Avvia Server Sync';
-
-  @override
-  String get stopServerBtn => 'Ferma Server';
-
-  @override
-  String get syncNowBtn => 'Sincronizza Ora';
 
   @override
   String get editBalanceTitle => 'Riallinea Saldo';

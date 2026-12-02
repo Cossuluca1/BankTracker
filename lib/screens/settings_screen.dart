@@ -14,7 +14,6 @@ import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/balance_edit_dialog.dart';
 import '../widgets/pending_inbox_sheet.dart';
-import 'wifi_sync_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -140,7 +139,7 @@ class SettingsScreen extends StatelessWidget {
 
               const SizedBox(height: 16),
 
-              // 2. UNIVERSAL BANK NOTIFICATION SYNC (Android/Desktop) or MERCHANT RULES (iOS)
+              // 2. UNIVERSAL BANK NOTIFICATION SYNC (Android) or MERCHANT RULES (iOS)
               if (isIOS) ...[
                 const _SectionHeader('Automazioni & Regole CSV'),
                 Card(
@@ -223,9 +222,9 @@ class SettingsScreen extends StatelessWidget {
                       ] else
                         const ListTile(
                           leading: Icon(Icons.verified_outlined, color: AppColors.info),
-                          title: Text('Edizione Pubblica / Desktop', style: TextStyle(fontWeight: FontWeight.w700)),
+                          title: Text('Edizione Pubblica', style: TextStyle(fontWeight: FontWeight.w700)),
                           subtitle: Text(
-                            'Questa edizione non richiede il permesso sensibile di lettura notifiche (così si installa senza blocchi Play Protect). Puoi usare Import CSV, Sync Wi-Fi Locale e il Simulatore Parser.',
+                            'Questa edizione non richiede il permesso sensibile di lettura notifiche (così si installa senza blocchi Play Protect). Puoi usare Import CSV, Backup JSON e il Simulatore Parser.',
                             style: TextStyle(fontSize: 12),
                           ),
                         ),
@@ -469,26 +468,10 @@ class SettingsScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     ListTile(
-                      leading: const Icon(Icons.wifi_tethering_rounded, color: AppColors.emerald),
-                      title: Text(
-                        l10n.wifiSyncTitle,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: Text(
-                        l10n.wifiSyncSubtitle,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const WifiSyncScreen()),
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
                       leading: const Icon(Icons.backup_outlined, color: AppColors.emerald),
                       title: Text(l10n.exportBackupJson),
                       subtitle: const Text(
-                        'Salva tutto per spostare i dati tra iPhone, Android e PC Linux',
+                        'Salva tutto per trasferire o ripristinare i dati su Android e iPhone',
                         style: TextStyle(fontSize: 12),
                       ),
                       onTap: () async {

@@ -140,12 +140,6 @@ abstract class AppLocalizations {
   /// **'Analisi'**
   String get navAnalytics;
 
-  /// No description provided for @tooltipWifiSync.
-  ///
-  /// In it, this message translates to:
-  /// **'Sync Wi-Fi Locale (Android ↔ Linux)'**
-  String get tooltipWifiSync;
-
   /// No description provided for @tooltipShowAmounts.
   ///
   /// In it, this message translates to:
@@ -1253,7 +1247,7 @@ abstract class AppLocalizations {
   /// No description provided for @sectionSyncBackup.
   ///
   /// In it, this message translates to:
-  /// **'Sync Wi-Fi Locale & Backup Offline'**
+  /// **'Backup Offline & Dati'**
   String get sectionSyncBackup;
 
   /// No description provided for @sectionData.
@@ -1346,18 +1340,6 @@ abstract class AppLocalizations {
   /// **'Gestisci categorie e budget variabili'**
   String get manageCategoriesTitle;
 
-  /// No description provided for @wifiSyncTitle.
-  ///
-  /// In it, this message translates to:
-  /// **'Sincronizza via Wi-Fi Locale (iOS / Android ↔ Linux)'**
-  String get wifiSyncTitle;
-
-  /// No description provided for @wifiSyncSubtitle.
-  ///
-  /// In it, this message translates to:
-  /// **'Collega telefono e PC sullo stesso Wi-Fi con PIN a 6 cifre (0 cloud)'**
-  String get wifiSyncSubtitle;
-
   /// No description provided for @exportBackupJson.
   ///
   /// In it, this message translates to:
@@ -1441,42 +1423,6 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Ricorda esercente (registra in automatico la prossima volta)'**
   String get rememberMerchantCheckbox;
-
-  /// No description provided for @wifiSyncScreenTitle.
-  ///
-  /// In it, this message translates to:
-  /// **'Sync Wi-Fi Locale'**
-  String get wifiSyncScreenTitle;
-
-  /// No description provided for @hostModeTab.
-  ///
-  /// In it, this message translates to:
-  /// **'Ricevi (Host)'**
-  String get hostModeTab;
-
-  /// No description provided for @clientModeTab.
-  ///
-  /// In it, this message translates to:
-  /// **'Connetti (Client)'**
-  String get clientModeTab;
-
-  /// No description provided for @startServerBtn.
-  ///
-  /// In it, this message translates to:
-  /// **'Avvia Server Sync'**
-  String get startServerBtn;
-
-  /// No description provided for @stopServerBtn.
-  ///
-  /// In it, this message translates to:
-  /// **'Ferma Server'**
-  String get stopServerBtn;
-
-  /// No description provided for @syncNowBtn.
-  ///
-  /// In it, this message translates to:
-  /// **'Sincronizza Ora'**
-  String get syncNowBtn;
 
   /// No description provided for @editBalanceTitle.
   ///

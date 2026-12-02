@@ -250,21 +250,6 @@ void main() {
       expect(provider.languagePreference, 'en');
       expect(provider.currency, AppCurrency.usd);
 
-      // Incoming LAN sync snapshot with different language/currency MUST NOT overwrite local device prefs
-      final incoming = await provider.exportSyncSnapshot();
-      final incomingSettings = List<Map<String, dynamic>>.from(
-        (incoming['app_settings'] as List).map((e) => Map<String, dynamic>.from(e as Map)),
-      );
-      incomingSettings.removeWhere((e) => e['key'] == 'app_language' || e['key'] == 'currency_code');
-      incomingSettings.add({'key': 'app_language', 'value': 'fr'});
-      incomingSettings.add({'key': 'currency_code', 'value': 'GBP'});
-      incoming['app_settings'] = incomingSettings;
-      incoming['lastModifiedAt'] = DateTime.now().add(const Duration(hours: 1)).toIso8601String();
-
-      await provider.mergeSyncSnapshot(incoming);
-      expect(provider.languagePreference, 'en');
-      expect(provider.currency, AppCurrency.usd);
-
       provider.dispose();
     });
 

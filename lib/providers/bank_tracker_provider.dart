@@ -18,7 +18,6 @@ import '../services/bank_notification_parser.dart';
 import '../services/database_helper.dart';
 import '../services/finance_engine.dart';
 import '../services/import_export_service.dart';
-import '../services/lan_sync_service.dart';
 import '../services/native_bridge_service.dart';
 import '../services/notification_service.dart';
 import '../services/reminder_planner.dart';
@@ -47,8 +46,6 @@ class BankTrackerProvider extends ChangeNotifier {
   bool _androidListenerGranted = false;
   bool _androidListenerConnected = false;
   Set<String> _monitoredPackages = BankSourceApp.defaultMonitoredPackages;
-  String _lastSyncHost = '';
-  DateTime? _lastSyncedAt;
   int _reminderHour = 9;
   int _reminderMinute = 0;
 
@@ -135,8 +132,6 @@ class BankTrackerProvider extends ChangeNotifier {
   bool get androidListenerConnected => _androidListenerConnected;
   bool get supportsAndroidBankSync => _hasAndroidBankSync;
   Set<String> get monitoredPackages => Set.unmodifiable(_monitoredPackages);
-  String get lastSyncHost => _lastSyncHost;
-  DateTime? get lastSyncedAt => _lastSyncedAt;
   int get reminderHour => _reminderHour;
   int get reminderMinute => _reminderMinute;
   TimeOfDay get reminderTime =>
@@ -452,8 +447,6 @@ class BankTrackerProvider extends ChangeNotifier {
     _initialBalance = double.tryParse(settings['initial_balance'] ?? '0') ?? 0.0;
     _discreetMode = settings['discreet_mode'] == 'true';
     _bankSyncEnabled = settings['bank_sync_enabled'] != 'false';
-    _lastSyncHost = settings['last_sync_host'] ?? '';
-    _lastSyncedAt = DateTime.tryParse(settings['last_synced_at'] ?? '');
     _reminderHour = int.tryParse(settings['reminder_hour'] ?? '9') ?? 9;
     _reminderMinute = int.tryParse(settings['reminder_minute'] ?? '0') ?? 0;
     _themeMode = switch (settings['theme_mode']) {
@@ -696,23 +689,6 @@ class BankTrackerProvider extends ChangeNotifier {
   }
 
   // --- WI-FI LAN SYNC ---
-
-  Future<void> saveLastSyncHost(String host) async {
-    _lastSyncHost = host.trim();
-    await _db.setSetting('last_sync_host', _lastSyncHost);
-    notifyListeners();
-  }
-
-  Future<Map<String, dynamic>> exportSyncSnapshot() {
-    return _db.exportSyncSnapshot();
-  }
-
-  Future<SyncResult> mergeSyncSnapshot(Map<String, dynamic> incoming) async {
-    final result = await _db.mergeSyncSnapshot(incoming);
-    await reloadAll();
-    await _syncActiveReminders();
-    return result;
-  }
 
   Future<void> setCurrentMainBalance(double desiredCurrent) async {
     await setAccountCurrentBalance(defaultAccount.id, desiredCurrent);

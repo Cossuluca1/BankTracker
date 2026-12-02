@@ -33,7 +33,7 @@ class RawBankNotification {
   }
 }
 
-/// Cross-platform bridge for Android NotificationListenerService + Android/iOS/Linux file pick & save.
+/// Mobile platform bridge for Android NotificationListenerService + Android/iOS file pick & save.
 class NativeBridgeService {
   static final NativeBridgeService instance = NativeBridgeService._init();
   NativeBridgeService._init();
@@ -202,14 +202,6 @@ class NativeBridgeService {
         return null;
       }
     }
-    if (!kIsWeb && Platform.isLinux) {
-      final path = await _linuxPickPath(save: false, title: dialogTitle);
-      if (path == null || path.isEmpty) return null;
-      final file = File(path);
-      if (await file.exists()) {
-        return await file.readAsString();
-      }
-    }
     return null;
   }
 
@@ -229,61 +221,6 @@ class NativeBridgeService {
       } catch (_) {
         return null;
       }
-    }
-    if (!kIsWeb && Platform.isLinux) {
-      final picked = await _linuxPickPath(
-        save: true,
-        title: 'Salva $fileName',
-        defaultFileName: fileName,
-      );
-      if (picked != null && picked.isNotEmpty) {
-        final file = File(picked);
-        await file.writeAsString(content);
-        return file.path;
-      }
-      // Fallback: save cleanly into ~/BankTracker_Exports/
-      final home = Platform.environment['HOME'] ?? '/tmp';
-      final dir = Directory('$home/BankTracker_Exports');
-      if (!await dir.exists()) {
-        await dir.create(recursive: true);
-      }
-      final fallback = File('${dir.path}/$fileName');
-      await fallback.writeAsString(content);
-      return fallback.path;
-    }
-    return null;
-  }
-
-  Future<String?> _linuxPickPath({
-    required bool save,
-    required String title,
-    String? defaultFileName,
-  }) async {
-    try {
-      final args = <String>[
-        '--file-selection',
-        '--title=$title',
-        if (save) '--save',
-        if (save) '--confirm-overwrite',
-        if (save && defaultFileName != null) '--filename=$defaultFileName',
-      ];
-      final res = await Process.run('zenity', args);
-      if (res.exitCode == 0) {
-        return res.stdout.toString().trim();
-      }
-    } catch (_) {
-      // Try kdialog if zenity isn't installed
-      try {
-        final res = await Process.run(
-          'kdialog',
-          save
-              ? ['--getsavefilename', defaultFileName ?? 'export.txt']
-              : ['--getopenfilename', '.'],
-        );
-        if (res.exitCode == 0) {
-          return res.stdout.toString().trim();
-        }
-      } catch (_) {}
     }
     return null;
   }

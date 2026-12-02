@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-/// Crisp geometric BankTracker logo matching the Android & Linux app icon.
+/// Crisp geometric BankTracker logo matching the Android & iOS app icon.
 class BankTrackerLogo extends StatelessWidget {
   final double size;
 

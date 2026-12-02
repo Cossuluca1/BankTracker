@@ -87,15 +87,10 @@ class NotificationService {
         requestBadgePermission: true,
         requestSoundPermission: true,
       );
-      final linuxInit = LinuxInitializationSettings(
-        defaultActionName: 'Apri BankTracker',
-      );
 
-      final initSettings = InitializationSettings(
+      const initSettings = InitializationSettings(
         android: androidInit,
         iOS: darwinInit,
-        macOS: darwinInit,
-        linux: linuxInit,
       );
 
       await _plugin.initialize(settings: initSettings);
@@ -113,7 +108,6 @@ class NotificationService {
   }
 
   /// Cancels stale scheduled alarms and reschedules upcoming fixed-expense reminders.
-  /// On Linux Desktop (when no custom adapter is injected), skips OS popups as requested.
   Future<void> syncRecurringReminders({
     required List<RecurringExpense> expenses,
     List<TransactionItem> futureTransactions = const [],

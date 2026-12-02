@@ -1,0 +1,216 @@
+name: Build & Release Mobile (Android APK + iOS IPA)
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_simulator_smoke_test:
+        description: 'Avvia anche l app su Simulatore iPhone e salva screenshot di verifica'
+        type: boolean
+        default: true
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build Android APKs (autobank + public)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies, analyze & test
+        run: |
+          flutter --version
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test --concurrency=1
+
+      - name: Configure optional Android release signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "${{ github.workspace }}/android/release.keystore"
+            cat <<EOF > "${{ github.workspace }}/android/key.properties"
+          storeFile=${{ github.workspace }}/android/release.keystore
+          storePassword=${STORE_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          keyPassword=${KEY_PASSWORD}
+          EOF
+            echo "Release signing configured from GitHub Secrets."
+          else
+            echo "::notice::Android release signing secrets not set; falling back to debug signing key."
+          fi
+
+      - name: Build Android APKs (arm64 release)
+        run: |
+          mkdir -p dist
+          flutter build apk --flavor autobank --release --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-autobank-release.apk dist/BankTracker-android-autobank-arm64.apk
+
+          flutter build apk --flavor public --release --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-public-release.apk dist/BankTracker-android-public-arm64.apk
+
+      - name: Clean temporary signing files
+        if: always()
+        run: rm -f "${{ github.workspace }}/android/release.keystore" "${{ github.workspace }}/android/key.properties"
+
+      - name: Upload Android APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: BankTracker-android-apks
+          path: dist/*.apk
+          retention-days: 30
+
+  build-ios:
+    name: Build iOS IPA (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+
+      - name: Flutter version & dependencies
+        run: |
+          flutter --version
+          flutter pub get
+
+      - name: Build iOS release (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ios/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -r -9 BankTracker-ios-unsigned.ipa Payload
+
+      - name: Upload iOS IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BankTracker-ios-unsigned-ipa
+          path: build/ios/ipa/BankTracker-ios-unsigned.ipa
+          retention-days: 30
+
+      - name: Smoke test on iPhone Simulator + screenshot
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_simulator_smoke_test }}
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available iPhone -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)['devices']
+          candidates = []
+          for runtime, devs in data.items():
+              if 'iOS' not in runtime:
+                  continue
+              for d in devs:
+                  if d.get('isAvailable') and 'iPhone' in d.get('name', ''):
+                      candidates.append((runtime, d['name'], d['udid']))
+          candidates.sort(reverse=True)
+          if not candidates:
+              sys.exit(1)
+          print(candidates[0][2])
+          ")
+          echo "Using iPhone Simulator UDID: $UDID"
+
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+          flutter build ios --simulator --debug
+          xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
+
+          LAUNCH_OUT=$(xcrun simctl launch "$UDID" com.lucacossu.banktracker)
+          echo "Launched: $LAUNCH_OUT"
+          APP_PID=$(echo "$LAUNCH_OUT" | awk '{print $2}')
+
+          sleep 8
+          if ! ps -p "$APP_PID" >/dev/null 2>&1; then
+            echo "ERROR: BankTracker crashed on iOS Simulator after launch!"
+            exit 1
+          fi
+
+          mkdir -p build/ios/smoke
+          xcrun simctl io "$UDID" screenshot build/ios/smoke/iphone-home.png
+          xcrun simctl terminate "$UDID" com.lucacossu.banktracker || true
+          xcrun simctl shutdown "$UDID" || true
+
+      - name: Upload iPhone Simulator screenshot
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_simulator_smoke_test }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: BankTracker-ios-simulator-screenshot
+          path: build/ios/smoke/iphone-home.png
+          retention-days: 30
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-android, build-ios]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Android APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: BankTracker-android-apks
+          path: release-assets
+
+      - name: Download iOS IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: BankTracker-ios-unsigned-ipa
+          path: release-assets
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat <<'EOF' > release-notes.md
+          ## Download rapido (scegli 1 solo file)
+
+          - **Android — `BankTracker-android-autobank-arm64.apk`** *(consigliato)*: versione completa con cattura automatica offline delle notifiche bancarie.
+          - **Android — `BankTracker-android-public-arm64.apk`** *(alternativa senza avvisi Play Protect)*: stessa app senza permesso di lettura notifiche (inserimento manuale / import CSV).
+          - **iPhone — `BankTracker-ios-unsigned.ipa`**: installabile gratuitamente via Sideloadly, SideStore o AltStore.
+
+          App 100% offline: zero account, zero cloud, zero permesso Internet.
+          EOF
+
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber --repo "${{ github.repository }}"
+          else
+            gh release create "$TAG" release-assets/* \
+              --repo "${{ github.repository }}" \
+              --title "BankTracker $TAG" \
+              --notes-file release-notes.md
+          fi

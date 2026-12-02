@@ -2,190 +2,124 @@
 
 🇮🇹 **Italiano** | [🇬🇧 English](README.en.md)
 
-Applicazione **Flutter 100% offline** per **Android**, **iOS** e **Linux Desktop** dedicata alla gestione del budget personale, del **Saldo Spendibile Reale** e alla sincronizzazione locale delle notifiche bancarie (Android).
+App mobile **100% offline** per **Android** e **iOS** dedicata al budget personale e al **Saldo Spendibile Reale**: ti mostra quanto puoi spendere oggi senza intaccare affitto, bollette, rate o scadenze in arrivo.
+
+> **Privacy reale**: zero account, zero cloud, **zero permesso Internet** nella build Android release. Tutti i dati restano in un database SQLite locale sul tuo telefono.
 
 ---
 
-## Cos'è e cosa fa
+## Scarica e Installa (1 solo file, senza scaricare il codice)
 
-BankTracker nasce per rispondere in ogni momento a una domanda semplice: **quanto puoi davvero spendere oggi senza intaccare affitto, bollette, rate o scadenze in arrivo?**  
-Tutti i dati restano salvati **solo sul tuo dispositivo** (database SQLite locale): nessun account, nessun cloud, nessuna connessione richiesta alle banche.
+Non serve clonare la repository né installare Flutter: apri la pagina **[Releases](https://github.com/Cossuluca1/BankTracker/releases/latest)** e scarica **solo il file per il tuo telefono**.
 
-### 1. Multi-Conto / Più Carte, Giroconti & Saldo Spendibile Reale
-- **Multi-conto & Carte**: gestisci più conti bancari, carte prepagate o contanti (`Tutti i conti` o filtro per singolo conto direttamente dalla Home), con conto predefinito, icona e colore personalizzabili e **Giroconti** tra conti (esclusi da spese, entrate, statistiche e budget).
-- **Saldo effettivo su carta (fino a oggi)**: ogni conto è un ledger continuo che mostra i soldi realmente presenti sulla carta oggi, senza scalare in anticipo spese fisse non pagate, rate future o spese programmate con data futura.
-- **Spese Fisse, Periodiche & Piani a Rate (1–60 rate)** con riserva sul **Saldo Spendibile Reale**:
-  - **Ricorrente mensile infinita**: riserva la rata del mese corrente finché non è confermata.
-  - **Scadenze periodiche (Bimestrale, Trimestrale, Semestrale, Annuale)**: bollo auto, assicurazione, TARI, bollette bimestrali, con prossima data di scadenza, promemoria fino a 30 giorni prima (orizzonte 12 mesi), sezione dedicata in *Fisse* e riserva integrale sullo Spendibile solo nel mese di scadenza o entro i 40 giorni precedenti (con gestione pagamento anticipato).
-  - **Piano a Rate finito (1–60 rate)**: con opzione per bloccare subito tutte le rate residue o solo il mese corrente, stepper rapido `− / +` su piani attivi e completati e `autoInsert` spento di default.
-  - **Finestra spese future ≤ 40 giorni**: le spese una-tantum programmate entro i prossimi 40 giorni vengono accantonate dal Saldo Spendibile Reale senza alterare il saldo attuale della carta.
-- **Widget Home Screen Android (Compatto 4×1)**: widget nativo Kotlin adattivo al tema Chiaro/Scuro di Android con **Saldo Spendibile Reale** (tutti i conti), icona occhio per toggle privacy istantaneo (`••••`, allineato alla Modalità discreta) e pulsante rapido **`+`** che apre direttamente *Nuova Spesa*.
+| Dispositivo | File da scaricare | Note |
+| :--- | :--- | :--- |
+| **Android (Consigliato)** | `BankTracker-android-autobank-arm64.apk` | Versione completa con **lettura automatica offline delle notifiche bancarie** |
+| **Android (Senza avvisi)** | `BankTracker-android-public-arm64.apk` | Stessa app **senza permesso notifiche** (inserimento manuale / import CSV): zero blocchi Play Protect |
+| **iPhone (iOS)** | `BankTracker-ios-unsigned.ipa` | Installazione gratuita tramite Sideloadly, SideStore o AltStore |
 
-### 2. Budget Mensili per Categoria (Solo Spese Variabili)
-- Tetto mensile opzionale configurabile per ogni categoria di uscita (da **Analisi → Budget Mensili** o da **Impostazioni → Categorie**).
-- Conta **esclusivamente le spese variabili** (`isExpense && !isFixed`) del mese su tutti i conti, escludendo spese fisse e giroconti.
-- Soglie visive chiare senza notifiche push invasive: verde `< 80%`, ambra `80–99%`, rosso `≥ 100%`, con banner compatto in Home visibile solo quando almeno una categoria raggiunge l'80%.
-
-### 3. Sincronizzazione Universale Notifiche Bancarie (Android, 100% Offline)
-- Servizio nativo Android (`BankNotificationListenerService`, flavor `autobank`) con coda persistente e rebind automatico (incluso supporto Xiaomi/MIUI) che ascolta in locale le notifiche di **38 app bancarie/wallet preconfigurate** (BPER, Intesa Sanpaolo, UniCredit, Fineco, PostePay, Revolut, N26, BBVA, HYPE, Satispay, PayPal, Scalapay, Google Wallet, ecc.) più qualsiasi altra app installata sul telefono.
-- Riconosce sia **uscite** sia **entrate**, filtra codici OTP / promozioni senza scartare pagamenti contactless e applica **deduplicazione cross-app entro ±60s** (es. Google Wallet + BPER sullo stesso pagamento) con arricchimento automatico dell'esercente in Inbox.
-- **Modalità ibrida intelligente**: gli esercenti già appresi vengono registrati subito sul conto predefinito; i nuovi passano dall'**Inbox "Da confermare"** dove puoi scegliere conto, categoria e memorizzare la regola.
-- Include un **Simulatore Parser** nelle Impostazioni per testare qualsiasi testo di notifica.
-
-### 4. Salvadanai, Analisi Approfondite & Sync Wi-Fi LAN
-- **Salvadanai & Risparmi Separati**: conti risparmio con obiettivo opzionale; versamenti e prelievi supportano la scelta del conto di origine/destinazione senza falsare le statistiche di spesa.
-- **5 tab responsive** (Bottom Bar su mobile, NavigationRail su Linux Desktop): `Home`, `Fisse`, `Movimenti`, `Salvadanai`, `Analisi` + `Impostazioni`.
-- **Analisi**: confronto col mese precedente (`+% / -%`), grafico Entrate vs Uscite (6M/12M), Fisse vs Variabili, **Budget Mensili (Spese Variabili)**, ciambella categorie con media giornaliera e media 6M, **Top Esercenti** e andamento **Patrimonio Totale**.
-- **Categorie personalizzabili**, **5 lingue (Italiano, English, Español, Français, Deutsch)** con rilevamento lingua di sistema, **selettore valuta (€ / $ / £ / CHF)** locale al dispositivo, **Modalità discreta**, **Sync Wi-Fi Locale P2P** (con PIN a 6 cifre, zero cloud), **Import/Export CSV** e **Backup/Ripristino JSON completo** (inclusi conti multipli, scadenze periodiche e budget).
+> Le due edizioni Android hanno Package ID diversi (`com.lucacossu.banktracker.autobank` e `com.lucacossu.banktracker`): installa solo quella che vuoi usare.
 
 ---
 
-## Guida passo-passo: Installazione su Android (via USB)
+### Installazione su Android
 
-### Passo 1 — Scegli la versione (Flavor)
+#### Metodo rapido (direttamente dal telefono)
+1. Scarica `BankTracker-android-autobank-arm64.apk` da **[Releases](https://github.com/Cossuluca1/BankTracker/releases/latest)**.
+2. Tocca il file `.apk` scaricato, consenti *Installa app sconosciute* se richiesto e premi **Installa**.
+3. **Se Google Play Protect mostra un avviso** (normale per app fuori dal Play Store che leggono le notifiche bancarie):
+   - Tocca **Ulteriori dettagli → Installa comunque** (se disponibile).
+   - Se invece Play Protect blocca l'installazione dal browser, usa il **Metodo USB (`adb`)** qui sotto — oppure, **se preferisci zero avvisi e installazione immediata**, scarica la versione **`BankTracker-android-public-arm64.apk`**.
 
-BankTracker per Android è disponibile in due edizioni:
+#### Metodo alternativo via USB (`adb` — evita blocchi Play Protect e Impostazioni con restrizioni)
+1. Sul telefono attiva **Opzioni sviluppatore** (tocca 7 volte *Numero build* in *Info telefono*) → attiva **Debug USB** *(su Xiaomi/MIUI attiva anche Installa tramite USB)*.
+2. Sul PC installa `adb` (`sudo apt install adb` / `sudo dnf install android-tools` / `brew install android-platform-tools` / [Platform-Tools Windows](https://developer.android.com/tools/releases/platform-tools)).
+3. Collega il telefono via USB, autorizza il PC sul popup e lancia:
+   ```bash
+   adb install -r BankTracker-android-autobank-arm64.apk
+   ```
+   *(Il flag `-r` aggiorna l'app mantenendo tutti i dati.)*
 
-| Flavor | Package ID | Sincronizzazione notifiche bancarie | Consigliato per |
-| :--- | :--- | :---: | :--- |
-| **`autobank`** | `com.lucacossu.banktracker.autobank` | Sì (servizio `NotificationListenerService`) | Uso completo personale con lettura automatica delle notifiche bancarie |
-| **`public`** | `com.lucacossu.banktracker` | No | Chi preferisce inserire i movimenti manualmente / via CSV senza permesso notifiche |
-
-> I due flavor hanno Package ID diversi e non si sovrascrivono a vicenda: installa solo quello che intendi usare.
+#### Configurazione dopo l'installazione (solo per `autobank`)
+1. Alla prima apertura consenti le **Notifiche** (per i promemoria scadenze).
+2. Vai in **Impostazioni → Sync Notifiche Bancarie** e attiva **BankTracker Sync Notifiche Bancarie** nell'*Accesso alle notifiche* di Android.
+   - **Android 13 / 14 / 15+ (interruttore grigio / "Impostazione con restrizioni")**: apri *Impostazioni Android → App → BankTracker → `⋮` (in alto a destra) → Consenti impostazioni con restrizioni*, poi torna ad attivare l'interruttore.
+   - **Xiaomi / Samsung / Oppo / Huawei**: in *Info app* attiva **Avvio automatico** e imposta **Batteria → Nessuna restrizione**.
+3. *(Opzionale)* **Widget Home 4×1**: tieni premuto sulla Home → *Widget* → aggiungi **BankTracker** (mostra Saldo Spendibile, toggle privacy e tasto rapido `+`).
 
 ---
 
-### Passo 2 — Prerequisiti sul PC
+### Installazione gratuita su iPhone (iOS)
 
-- Un **cavo USB dati** (non solo ricarica).
-- **ADB** (*Android Platform Tools*):
-  - **Linux (Ubuntu/Debian/Fedora)**: `sudo apt install adb` oppure `sudo dnf install android-tools`
-  - **macOS**: `brew install android-platform-tools`
-  - **Windows**: scarica [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) ed estrai lo `.zip`.
-- *(Solo se compili l'APK dal codice sorgente)*: **Flutter SDK** e **Android SDK** configurati (`flutter doctor` senza errori su Android toolchain).
+1. Scarica `BankTracker-ios-unsigned.ipa` da **[Releases](https://github.com/Cossuluca1/BankTracker/releases/latest)**.
+2. Installalo con il tuo Apple ID gratuito tramite:
+   - **Sideloadly** (Windows / macOS via USB): trascina il file `.ipa`, inserisci il tuo Apple ID e clicca **Start**.
+   - **SideStore / AltStore**: importa il file `.ipa` sul telefono (rinnovo automatico della firma ogni 7 giorni).
+3. Su iPhone vai in **Impostazioni → Generali → VPN e gestione dispositivi**, tocca il tuo Apple ID e premi **Autorizza** *(su iOS 16+ abilita anche Modalità sviluppatore in Privacy e sicurezza se richiesto)*.
 
 ---
 
-### Passo 3 — Prepara lo smartphone Android
+## Guida rapida all'uso
 
-1. Apri **Impostazioni → Informazioni sul telefono** (su Xiaomi/MIUI/HyperOS: *Info sistema*).
-2. Tocca **7 volte** di seguito su **Numero build** (su Xiaomi: *Versione MIUI* / *Versione OS*) finché non compare il messaggio *"Ora sei uno sviluppatore"*.
-3. Torna in **Impostazioni → Sistema → Opzioni sviluppatore** (su Xiaomi: *Impostazioni aggiuntive → Opzioni sviluppatore*).
-4. Attiva **Debug USB**.
-5. **Solo su Xiaomi / Redmi / POCO (MIUI / HyperOS)**: attiva anche **Installa tramite USB** (e, se richiesto, *Debug USB (Impostazioni sicurezza)*).
-6. Collega il telefono al PC via USB, scegli modalità **Trasferimento file** e, quando compare il popup **"Consentire debug USB?"** sul telefono, spunta *Consenti sempre da questo computer* e tocca **Consenti**.
+1. **Imposta i conti e il saldo reale**  
+   In **Home** tocca il saldo o apri **Impostazioni → Conti / Carte** per inserire il saldo effettivo presente oggi sulla tua carta/conto. Puoi aggiungere più conti o carte e usare i **Giroconti** per spostare denaro tra conti senza falsare spese, entrate o statistiche.
 
-Verifica dal terminale del PC che il dispositivo sia riconosciuto:
+2. **Aggiungi Spese Fisse, Periodiche e Rate (tab `Fisse`)**  
+   - **Ricorrenti mensili** (es. affitto, abbonamenti): vengono accantonate dal **Saldo Spendibile Reale** finché non le segni come pagate.
+   - **Scadenze periodiche** (bimestrali, trimestrali, semestrali, annuali — es. bollo, assicurazione, TARI): promemoria fino a 30 giorni prima e riserva sullo Spendibile nei 40 giorni precedenti la scadenza.
+   - **Piani a rate (1–60 rate)**: scegli se bloccare subito tutte le rate residue o solo quella del mese.
+   - **Spese future una-tantum**: quelle entro 40 giorni vengono già riservate nello Spendibile senza cambiare il saldo reale di oggi.
+
+3. **Registra i movimenti (tab `Movimenti` o tasto `+`)**  
+   - Con **`autobank` (Android)** le notifiche di oltre **38 app bancarie/wallet** (BPER, Intesa, UniCredit, Fineco, PostePay, Revolut, N26, BBVA, HYPE, Satispay, PayPal, Google Wallet, ecc.) vengono catturate in locale con deduplicazione entro ±60s: gli esercenti nuovi finiscono nell'**Inbox "Da confermare"**; una volta salvata la regola, i pagamenti futuri vengono registrati in automatico.
+   - Con **`public` o iPhone** inserisci i movimenti manualmente o importi un file **CSV** da **Impostazioni**.
+
+4. **Controlla Budget, Salvadanai e Analisi (`Salvadanai` & `Analisi`)**  
+   - **Budget Mensili**: imposta un tetto mensile opzionale per categoria sulle **sole spese variabili** (verde `< 80%`, ambra `80–99%`, rosso `≥ 100%`).
+   - **Salvadanai**: metti da parte risparmi separati con obiettivo opzionale senza alterare le spese del mese.
+   - **Analisi**: confronto col mese precedente, grafici 6M/12M Entrate vs Uscite, Fisse vs Variabili, Top Esercenti e andamento Patrimonio Totale.
+
+5. **Backup e Personalizzazione (`Impostazioni`)**  
+   - **5 lingue** (IT, EN, ES, FR, DE), **4 valute** (`€`, `$`, `£`, `CHF`), tema Chiaro/Scuro e **Modalità discreta** (icona occhio in alto per nascondere gli importi).
+   - **Backup JSON completo** (*Esporta / Ripristina*) per salvare o trasferire tutti i dati tra telefoni (eseguilo sempre prima di cambiare dispositivo o disinstallare l'app).
+
+---
+
+<details>
+<summary><strong>Per sviluppatori: compilazione da sorgente e rilascio</strong></summary>
+
+### Compilazione locale
+Richiede **Flutter SDK** (canale stable) e **Android SDK** (o Xcode su macOS per iOS).
 
 ```bash
-adb devices
-```
-
-Dovresti vedere il codice del tuo telefono seguito da `device` (non `unauthorized`).
-
----
-
-### Passo 4 — Ottieni o compila l'APK
-
-Se hai già il file `.apk` pronto, vai direttamente al **Passo 5**.  
-Se invece stai compilando dal repository:
-
-```bash
-git clone <url-del-repository>
-cd Spese
-flutter pub get
-
-# Scegli UNO dei due comandi (android-arm64 copre tutti gli smartphone moderni e usa poca RAM):
-
-# 1) Versione completa con Sync Notifiche Bancarie (consigliata)
-flutter build apk --flavor autobank --release --target-platform android-arm64
-
-# 2) Versione standard senza listener notifiche bancarie
-flutter build apk --flavor public --release --target-platform android-arm64
-```
-
-*(Se hai un dispositivo 32-bit datato o vuoi un APK universale multi-architettura, ometti `--target-platform android-arm64`.)*
-
-L'APK verrà generato in:
-- `build/app/outputs/flutter-apk/app-autobank-release.apk`
-- `build/app/outputs/flutter-apk/app-public-release.apk`
-
----
-
-### Passo 5 — Installa su Android via USB
-
-Esegui dal terminale del PC (il flag `-r` consente di aggiornare l'app mantenendo i dati esistenti):
-
-```bash
-# Per il flavor autobank
-adb install -r build/app/outputs/flutter-apk/app-autobank-release.apk
-
-# Oppure per il flavor public
-adb install -r build/app/outputs/flutter-apk/app-public-release.apk
-```
-
-Quando vedi **`Success`**, l'app **BankTracker** è installata sul telefono.
-
-> **Scorciatoia Flutter (compila + installa in un colpo solo via USB):**
-> ```bash
-> flutter install --flavor autobank --release
-> ```
-
-#### Alternativa senza `adb` (copia diretta dell'APK via USB)
-1. Collega il telefono al PC in modalità **Trasferimento file (MTP)** e copia `app-autobank-release.apk` (o `app-public-release.apk`) nella cartella `Download` del telefono.
-2. Apri il **File Manager** sul telefono, tocca il file `.apk` e concedi l'autorizzazione *Installa app sconosciute* se richiesta.
-3. Tocca **Installa**.
-
----
-
-### Passo 6 — Configurazione dopo l'installazione
-
-1. **Permesso Notifiche**: alla prima apertura consenti le notifiche per ricevere i promemoria di scadenze e spese future.
-2. **Solo per flavor `autobank` — Accesso alle notifiche bancarie**:
-   - Apri **BankTracker → Impostazioni → Sync Notifiche Bancarie** e attiva l'interruttore per aprire le impostazioni di sistema **Accesso alle notifiche**.
-   - Attiva **BankTracker Sync Notifiche Bancarie**.
-   - **Su Android 13 / 14 / 15+ (se l'interruttore è grigio / "Impostazione con restrizioni")**:
-     1. Vai in **Impostazioni di Android → App → BankTracker** (*Info app*).
-     2. Tocca i **tre puntini (`⋮`)** in alto a destra → **Consenti impostazioni con restrizioni** (conferma con PIN/impronta).
-     3. Torna in *Accesso alle notifiche* e abilita **BankTracker Sync Notifiche Bancarie**.
-   - **Su Xiaomi (MIUI/HyperOS), Samsung, Oppo, Huawei**: nelle *Info app* di BankTracker attiva **Avvio automatico** e imposta **Batteria → Nessuna restrizione** per evitare che il sistema chiuda il servizio in background.
-3. **Widget Home Screen 4×1 (opzionale)**: tieni premuto su uno spazio vuoto della schermata Home → **Widget** → cerca **BankTracker** e trascina il widget `4×1` sulla Home.
-
----
-
-### Aggiornare l'app senza perdere i dati
-
-- Prima di aggiornare è sempre buona norma salvare un backup da **Impostazioni → Esporta Backup JSON**.
-- Se l'APK è firmato con la **stessa chiave** (stesso PC / stesso `android/key.properties`), basta eseguire:
-  ```bash
-  adb install -r build/app/outputs/flutter-apk/app-autobank-release.apk
-  ```
-  Tutti i conti, movimenti, spese fisse e impostazioni vengono preservati.
-- Se invece ottieni l'errore `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (firma diversa tra due PC), fai prima il **Backup JSON**, disinstalla la vecchia versione, installa la nuova e ripristina il JSON.
-
----
-
-## Compilazione, Test & Linux Desktop
-
-```bash
+git clone https://github.com/Cossuluca1/BankTracker.git
+cd BankTracker
 flutter pub get
 flutter analyze
-flutter test
+flutter test --concurrency=1
 
-# Esecuzione su Linux Desktop
-flutter run -d linux
+# Android APK arm64 (autobank oppure public)
+flutter build apk --flavor autobank --release --target-platform android-arm64
+flutter build apk --flavor public --release --target-platform android-arm64
 
-# Build iOS IPA (su macOS / GitHub Actions workflow "Build iOS IPA (Unsigned)")
+# iOS IPA unsigned (su macOS)
 flutter build ios --release --no-codesign
 ```
 
----
+### Pubblicare una nuova Release automatica
+Il workflow [`.github/workflows/release-mobile.yml`](.github/workflows/release-mobile.yml) compila automaticamente entrambi gli APK Android (`autobank` + `public`) e l'IPA iOS e li pubblica su **GitHub Releases** a ogni tag `v*`:
 
-## Installazione gratuita su iPhone (Sideload senza Apple Developer Account)
+```bash
+git tag v2.0.0
+git push origin v2.0.0
+```
 
-1. Scarica `BankTracker-ios-unsigned.ipa` dagli **Artifacts** del workflow GitHub Actions **Build iOS IPA (Unsigned)** (estrai lo `.zip`).
-2. Installalo su iPhone usando una di queste app gratuite (col proprio Apple ID gratuito):
-   - **Sideloadly** (Windows / macOS, via cavo USB): trascina `BankTracker-ios-unsigned.ipa`, inserisci il tuo Apple ID e premi **Start**.
-   - **SideStore / AltStore**: importa `BankTracker-ios-unsigned.ipa` direttamente sul telefono (rinnovo automatico della firma ogni 7 giorni via Wi-Fi).
-3. Su iPhone vai in **Impostazioni → Generali → VPN e gestione dispositivi**, tocca il tuo Apple ID e seleziona **Autorizza** (su iOS 16+ attiva anche *Modalità sviluppatore* in *Privacy e sicurezza* se richiesto).
-4. Alla prima apertura accetta i permessi **Notifiche** (per i promemoria) e **Rete locale** (per la Sync Wi-Fi con PC/Android).
+Per firmare gli APK in CI con la tua chiave release definitiva (così gli aggiornamenti non richiedono disinstallazione), imposta nei **Repository Secrets** di GitHub:
+- `ANDROID_KEYSTORE_BASE64` (`base64 -w 0 percorso/del/tuo.keystore`)
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+Se i Secrets non sono ancora configurati, il workflow usa automaticamente la chiave debug come fallback.
+
+</details>
