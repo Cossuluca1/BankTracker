@@ -27,7 +27,7 @@ Le due versioni Android hanno un identificativo diverso (`com.lucacossu.banktrac
 2. Tocca il file appena scaricato, concedi l'autorizzazione per installare app da fonti sconosciute se te la chiede e premi Installa.
 3. Se compare un avviso di Google Play Protect (succede spesso con app fuori dal Play Store che leggono le notifiche bancarie):
    - Tocca *Ulteriori dettagli → Installa comunque*, se l'opzione è presente.
-   - Se invece Play Protect blocca l'installazione dal browser, puoi installarla via cavo USB con `adb` qui sotto, oppure passare alla versione [BankTracker-android-public-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-public-arm64.apk) che si installa senza alcun avviso.
+   - Se invece Play Protect blocca l'installazione dal browser, il modo consigliato è installarla via cavo USB con `adb` qui sotto (oppure usare [BankTracker-android-public-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-public-arm64.apk), che si installa senza alcun avviso). Volendo, se non hai un PC a portata di mano, puoi anche disattivare temporaneamente la scansione Play Protect nelle impostazioni del Play Store solo per completare l'installazione e riattivarla subito dopo — scelta a tuo rischio, rimane comunque consigliata l'installazione tramite `adb`.
 
 #### Via cavo USB con `adb` (evita i blocchi di Play Protect)
 1. Sul telefono attiva le *Opzioni sviluppatore* (tocca 7 volte su *Numero build* dentro *Info telefono*) e abilita *Debug USB* (su Xiaomi/MIUI attiva anche *Installa tramite USB*).
@@ -97,3 +97,9 @@ flutter build ios --release --no-codesign
 Il workflow [`.github/workflows/release-mobile.yml`](.github/workflows/release-mobile.yml) compila automaticamente entrambi gli APK Android e l'IPA iOS e li pubblica su GitHub Releases a ogni tag `v*` (ad esempio `git tag v2.1.0 && git push origin v2.1.0`). Per firmare gli APK in CI con la tua chiave release definitiva imposta nei Repository Secrets `ANDROID_KEYSTORE_BASE64` (ottenuto con `base64 percorso/del/tuo.jks | tr -d '\n'`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`; se mancano, il workflow usa la chiave debug come fallback.
 
 </details>
+
+---
+
+## Licenza
+
+BankTracker è distribuito con licenza [PolyForm Noncommercial 1.0.0](LICENSE): puoi usarlo gratis per uso personale, studiare il codice, modificarlo e proporre miglioramenti, ma l'uso commerciale e la rivendita sono vietati.

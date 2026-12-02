@@ -27,7 +27,7 @@ Both Android editions have separate Package IDs (`com.lucacossu.banktracker.auto
 2. Tap the downloaded file, allow installing unknown apps if prompted, and tap Install.
 3. If Google Play Protect shows a warning (common for sideloaded apps that read bank notifications):
    - Tap *More details → Install anyway*, if shown.
-   - If Play Protect blocks browser installs on your device, use the USB `adb` method below—or grab [BankTracker-android-public-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-public-arm64.apk) instead for a warning-free install.
+   - If Play Protect blocks browser installs on your device, the recommended way is the USB `adb` method below (or [BankTracker-android-public-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-public-arm64.apk) for a warning-free install). If you don't have a computer handy, you can alternatively pause Play Protect scanning in the Play Store settings just while installing and turn it right back on afterward—at your own risk; installing via `adb` is still recommended.
 
 #### Over USB with `adb` (skips Play Protect & Restricted Settings blocks)
 1. On your phone enable *Developer options* (tap *Build number* 7 times in *About phone*) and turn on *USB debugging* (on Xiaomi/MIUI also enable *Install via USB*).
@@ -97,3 +97,9 @@ flutter build ios --release --no-codesign
 [`.github/workflows/release-mobile.yml`](.github/workflows/release-mobile.yml) automatically builds both Android APKs and the iOS IPA and publishes them to GitHub Releases on every `v*` tag (e.g. `git tag v2.1.0 && git push origin v2.1.0`). To sign APKs in CI with your release keystore, add `ANDROID_KEYSTORE_BASE64` (`base64 path/to/your.jks | tr -d '\n'`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` to Repository Secrets; if unset, the workflow falls back to debug signing.
 
 </details>
+
+---
+
+## License
+
+BankTracker is released under the [PolyForm Noncommercial 1.0.0](LICENSE) license: free for personal use, studying, modifying, and contributing, while commercial use and resale are prohibited.
