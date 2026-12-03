@@ -56,7 +56,7 @@ class SettingsScreen extends StatelessWidget {
                               children: [
                                 Flexible(
                                   child: Text(
-                                    acc.name,
+                                    l10n.localizedAccountName(acc),
                                     style: const TextStyle(fontWeight: FontWeight.w700),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -85,11 +85,13 @@ class SettingsScreen extends StatelessWidget {
                               ],
                             ),
                             subtitle: Text(
-                              'Saldo attuale: ${MoneyFormatter.format(accBal, discreet: provider.discreetMode)}',
+                              l10n.currentBalanceColon(
+                                MoneyFormatter.format(accBal, discreet: provider.discreetMode),
+                              ),
                               style: const TextStyle(fontSize: 12),
                             ),
                             trailing: IconButton(
-                              tooltip: 'Imposta saldo',
+                              tooltip: l10n.setBalanceTooltip,
                               icon: const Icon(Icons.account_balance_wallet_outlined, size: 20),
                               onPressed: () => showDialog(
                                 context: context,
@@ -104,13 +106,13 @@ class SettingsScreen extends StatelessWidget {
                     const Divider(height: 1),
                     ListTile(
                       leading: const Icon(Icons.add_card_rounded, color: AppColors.emerald),
-                      title: const Text(
-                        'Aggiungi conto / carta',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                      title: Text(
+                        l10n.addAccountCard,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      subtitle: const Text(
-                        'Gestisci più conti bancari, carte prepagate o contanti',
-                        style: TextStyle(fontSize: 12),
+                      subtitle: Text(
+                        l10n.addAccountSubtitle,
+                        style: const TextStyle(fontSize: 12),
                       ),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => showAccountFormDialog(context),
@@ -119,13 +121,13 @@ class SettingsScreen extends StatelessWidget {
                       const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.swap_horiz_rounded, color: AppColors.info),
-                        title: const Text(
-                          'Giroconto tra conti',
-                          style: TextStyle(fontWeight: FontWeight.w600),
+                        title: Text(
+                          l10n.transferBetweenAccountsItem,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
-                        subtitle: const Text(
-                          'Sposta fondi da un conto all\'altro senza contarli come spesa',
-                          style: TextStyle(fontSize: 12),
+                        subtitle: Text(
+                          l10n.transferAccountsSubtitle,
+                          style: const TextStyle(fontSize: 12),
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => showAccountTransferDialog(context),
@@ -139,19 +141,19 @@ class SettingsScreen extends StatelessWidget {
 
               // 2. UNIVERSAL BANK NOTIFICATION SYNC (Android) or APPLE PAY AUTOMATION (iOS)
               if (isIOS) ...[
-                const _SectionHeader('Automazione Apple Pay & Regole'),
+                _SectionHeader(l10n.sectionApplePay),
                 Card(
                   child: Column(
                     children: [
                       ListTile(
                         leading: const Icon(Icons.contactless_rounded, color: AppColors.emerald),
-                        title: const Text(
-                          'Automazione Apple Pay (Comandi Rapidi)',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                        title: Text(
+                          l10n.applePayAutomationTitle,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
-                        subtitle: const Text(
-                          'Registra in automatico ogni pagamento Apple Pay in background, 100% offline (iOS 16+)',
-                          style: TextStyle(fontSize: 12),
+                        subtitle: Text(
+                          l10n.applePayAutomationSubtitle,
+                          style: const TextStyle(fontSize: 12),
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => _showApplePayAutomationGuide(context),
@@ -159,9 +161,9 @@ class SettingsScreen extends StatelessWidget {
                       const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.auto_awesome_outlined),
-                        title: const Text('Regole esercenti apprese'),
+                        title: Text(l10n.learnedMerchantRulesTitle),
                         subtitle: Text(
-                          '${provider.merchantRules.length} regole usate per Apple Pay e import CSV',
+                          l10n.learnedRulesApplePaySubtitle(provider.merchantRules.length),
                           style: const TextStyle(fontSize: 12),
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded),
@@ -173,7 +175,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ] else ...[
-                const _SectionHeader('Sincronizzazione Notifiche Bancarie (Universale)'),
+                _SectionHeader(l10n.sectionBankSyncFull),
                 Card(
                   child: Column(
                     children: [
@@ -191,18 +193,18 @@ class SettingsScreen extends StatelessWidget {
                           ),
                           title: Text(
                             !provider.androidListenerGranted
-                                ? 'Permesso notifiche bancarie non attivo'
+                                ? l10n.bankPermissionNotGrantedTitle
                                 : (provider.androidListenerConnected
-                                    ? 'Accesso notifiche Android attivo'
-                                    : 'Servizio notifiche scollegato'),
+                                    ? l10n.bankPermissionGrantedTitle
+                                    : l10n.listenerDisconnectedWarning),
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           subtitle: Text(
                             !provider.androidListenerGranted
-                                ? 'Tocca per abilitare BankTracker nelle impostazioni Android.'
+                                ? l10n.bankPermissionNotGrantedSubtitle
                                 : (provider.androidListenerConnected
-                                    ? 'BankTracker ascolta in locale le notifiche delle app selezionate.'
-                                    : 'Permesso attivo ma Android/MIUI ha scollegato il servizio. Tocca Ricollega e abilita Avvio automatico.'),
+                                    ? l10n.bankPermissionGrantedSubtitle
+                                    : l10n.bankListenerDisconnectedSubtitle),
                             style: const TextStyle(fontSize: 12),
                           ),
                           trailing: FilledButton.tonal(
@@ -217,39 +219,39 @@ class SettingsScreen extends StatelessWidget {
                             },
                             child: Text(
                               !provider.androidListenerGranted
-                                  ? 'Attiva'
+                                  ? l10n.enableBtn
                                   : (provider.androidListenerConnected
-                                      ? 'Gestisci'
-                                      : 'Ricollega'),
+                                      ? l10n.manage
+                                      : l10n.reconnectBtn),
                             ),
                           ),
                         ),
                         const Divider(height: 1),
                         ListTile(
                           leading: const Icon(Icons.battery_saver_rounded),
-                          title: const Text('Avvio automatico / Batteria'),
-                          subtitle: const Text(
-                            'Su Xiaomi/MIUI attiva Avvio automatico e imposta Risparmio energetico su "Nessuna restrizione"',
-                            style: TextStyle(fontSize: 12),
+                          title: Text(l10n.autostartBatteryBtn),
+                          subtitle: Text(
+                            l10n.autostartBatterySubtitle,
+                            style: const TextStyle(fontSize: 12),
                           ),
                           trailing: const Icon(Icons.chevron_right_rounded),
                           onTap: () => provider.openAutostartOrAppSettings(),
                         ),
                       ] else
-                        const ListTile(
-                          leading: Icon(Icons.verified_outlined, color: AppColors.info),
-                          title: Text('Edizione Pubblica', style: TextStyle(fontWeight: FontWeight.w700)),
+                        ListTile(
+                          leading: const Icon(Icons.verified_outlined, color: AppColors.info),
+                          title: Text(l10n.publicEditionTitle, style: const TextStyle(fontWeight: FontWeight.w700)),
                           subtitle: Text(
-                            'Questa edizione non richiede il permesso sensibile di lettura notifiche (così si installa senza blocchi Play Protect). Puoi usare Import CSV, Backup JSON e il Simulatore Parser.',
-                            style: TextStyle(fontSize: 12),
+                            l10n.publicEditionSubtitle,
+                            style: const TextStyle(fontSize: 12),
                           ),
                         ),
                       const Divider(height: 1),
                       SwitchListTile(
-                        title: const Text('Cattura automatica notifiche bancarie'),
-                        subtitle: const Text(
-                          'Riconosce sia pagamenti (uscite) sia accrediti/bonifici (entrate) da qualsiasi banca o wallet',
-                          style: TextStyle(fontSize: 12),
+                        title: Text(l10n.autoCaptureBankNotifTitle),
+                        subtitle: Text(
+                          l10n.autoCaptureBankNotifSubtitle,
+                          style: const TextStyle(fontSize: 12),
                         ),
                         value: provider.bankSyncEnabled,
                         onChanged: provider.setBankSyncEnabled,
@@ -257,9 +259,9 @@ class SettingsScreen extends StatelessWidget {
                       const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.apps_rounded),
-                        title: const Text('App bancarie e wallet monitorate'),
+                        title: Text(l10n.monitoredAppsTitle),
                         subtitle: Text(
-                          '${provider.monitoredPackages.length} app selezionate (BPER, Intesa, Revolut, PostePay, Wallet...)',
+                          l10n.monitoredAppsSubtitle(provider.monitoredPackages.length),
                           style: const TextStyle(fontSize: 12),
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded),
@@ -270,9 +272,9 @@ class SettingsScreen extends StatelessWidget {
                       const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.auto_awesome_outlined),
-                        title: const Text('Regole esercenti apprese'),
+                        title: Text(l10n.learnedMerchantRulesTitle),
                         subtitle: Text(
-                          '${provider.merchantRules.length} esercenti registrati in automatico',
+                          l10n.learnedRulesAutoSubtitle(provider.merchantRules.length),
                           style: const TextStyle(fontSize: 12),
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded),
@@ -283,10 +285,10 @@ class SettingsScreen extends StatelessWidget {
                       const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.science_outlined, color: AppColors.emerald),
-                        title: const Text('Simula / Testa lettura notifica'),
-                        subtitle: const Text(
-                          'Incolla un testo di notifica della tua banca per verificarne il riconoscimento',
-                          style: TextStyle(fontSize: 12),
+                        title: Text(l10n.simulateNotifTitle),
+                        subtitle: Text(
+                          l10n.simulateNotifSubtitle,
+                          style: const TextStyle(fontSize: 12),
                         ),
                         trailing: const Icon(Icons.play_arrow_rounded),
                         onTap: () => _openNotificationSimulator(context),
@@ -299,13 +301,13 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 16),
 
               // 3. CUSTOM CATEGORIES
-              const _SectionHeader('Categorie'),
+              _SectionHeader(l10n.sectionCategories),
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.category_outlined),
-                  title: const Text('Gestisci categorie personalizzate'),
+                  title: Text(l10n.manageCategoriesTitle),
                   subtitle: Text(
-                    '${provider.categories.length} categorie attive (crea, modifica o elimina)',
+                    l10n.categoriesActiveSubtitle(provider.categories.length),
                     style: const TextStyle(fontSize: 12),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -486,16 +488,16 @@ class SettingsScreen extends StatelessWidget {
                     ListTile(
                       leading: const Icon(Icons.backup_outlined, color: AppColors.emerald),
                       title: Text(l10n.exportBackupJson),
-                      subtitle: const Text(
-                        'Salva tutto per trasferire o ripristinare i dati su Android e iPhone',
-                        style: TextStyle(fontSize: 12),
+                      subtitle: Text(
+                        l10n.exportBackupSubtitle,
+                        style: const TextStyle(fontSize: 12),
                       ),
                       onTap: () async {
                         final saved = await provider.exportJsonBackupFile();
                         if (context.mounted && saved != null) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Backup salvato: $saved'),
+                              content: Text(l10n.backupSavedSnack(saved)),
                               behavior: SnackBarBehavior.floating,
                             ),
                           );
@@ -505,10 +507,10 @@ class SettingsScreen extends StatelessWidget {
                     const Divider(height: 1),
                     ListTile(
                       leading: const Icon(Icons.restore_rounded, color: AppColors.info),
-                      title: const Text('Ripristina Backup Completo (JSON)'),
-                      subtitle: const Text(
-                        'Sostituisce i dati correnti con un file di backup BankTracker',
-                        style: TextStyle(fontSize: 12),
+                      title: Text(l10n.restoreBackupJson),
+                      subtitle: Text(
+                        l10n.restoreBackupSubtitle,
+                        style: const TextStyle(fontSize: 12),
                       ),
                       onTap: () async {
                         final ok = await provider.pickAndRestoreJsonBackup();
@@ -517,8 +519,8 @@ class SettingsScreen extends StatelessWidget {
                             SnackBar(
                               content: Text(
                                 ok
-                                    ? 'Backup ripristinato con successo!'
-                                    : 'Nessun backup valido selezionato.',
+                                    ? l10n.backupRestoredSnack
+                                    : l10n.noValidBackupSelectedSnack,
                               ),
                               behavior: SnackBarBehavior.floating,
                             ),
@@ -529,14 +531,14 @@ class SettingsScreen extends StatelessWidget {
                     const Divider(height: 1),
                     ListTile(
                       leading: const Icon(Icons.table_view_outlined),
-                      title: const Text('Esporta Movimenti in CSV'),
-                      subtitle: const Text('Compatibile con Excel e LibreOffice Calc', style: TextStyle(fontSize: 12)),
+                      title: Text(l10n.exportCsv),
+                      subtitle: Text(l10n.exportCsvSubtitle, style: const TextStyle(fontSize: 12)),
                       onTap: () async {
                         final saved = await provider.exportCsvFile();
                         if (context.mounted && saved != null) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('CSV esportato: $saved'),
+                              content: Text(l10n.csvExportedSnack(saved)),
                               behavior: SnackBarBehavior.floating,
                             ),
                           );
@@ -546,14 +548,14 @@ class SettingsScreen extends StatelessWidget {
                     const Divider(height: 1),
                     ListTile(
                       leading: const Icon(Icons.auto_fix_high_outlined),
-                      title: const Text('Carica dati dimostrativi'),
-                      subtitle: const Text('Popola conti, fisse con 2x, salvadanai e grafici di prova', style: TextStyle(fontSize: 12)),
+                      title: Text(l10n.loadDemoData),
+                      subtitle: Text(l10n.loadDemoSubtitle, style: const TextStyle(fontSize: 12)),
                       onTap: () async {
                         await provider.loadDemoData();
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Dati demo caricati!'),
+                            SnackBar(
+                              content: Text(l10n.demoDataLoadedSnack),
                               behavior: SnackBarBehavior.floating,
                             ),
                           );
@@ -564,8 +566,8 @@ class SettingsScreen extends StatelessWidget {
                     ListTile(
                       leading: const Icon(Icons.delete_forever_outlined, color: AppColors.expense),
                       title: Text(
-                        'Azzera tutti i dati',
-                        style: TextStyle(color: AppColors.expense, fontWeight: FontWeight.w700),
+                        l10n.resetAllData,
+                        style: const TextStyle(color: AppColors.expense, fontWeight: FontWeight.w700),
                       ),
                       onTap: () => _confirmReset(context),
                     ),
@@ -575,7 +577,7 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 16),
               Center(
                 child: Text(
-                  'BankTracker • 100% Offline & Privato',
+                  l10n.offlinePrivateFooter,
                   style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
                 ),
               ),
@@ -588,6 +590,7 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _showApplePayAutomationGuide(BuildContext context) async {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -614,42 +617,30 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Row(
-                children: const [
-                  Icon(Icons.contactless_rounded, color: AppColors.emerald),
-                  SizedBox(width: 10),
+                children: [
+                  const Icon(Icons.contactless_rounded, color: AppColors.emerald),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Automazione Apple Pay (iOS 16+)',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                      l10n.applePayGuideTitle,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
               Text(
-                'iOS non permette alle app di leggere le notifiche bancarie, ma puoi registrare in automatico ogni pagamento Apple Pay (iPhone e Apple Watch) in 30 secondi con Comandi Rapidi:',
+                l10n.applePayGuideIntro,
                 style: TextStyle(
                   fontSize: 13,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 14),
-              const _GuideStepRow(
-                step: '1',
-                text: 'Apri l\'app Comandi Rapidi su iPhone → scheda Automazione → tocca + → scegli Transazione.',
-              ),
-              const _GuideStepRow(
-                step: '2',
-                text: 'Seleziona le carte Apple Wallet che vuoi monitorare, scegli Esegui immediatamente e premi Avanti.',
-              ),
-              const _GuideStepRow(
-                step: '3',
-                text: 'Tocca Nuova automazione vuota → cerca BankTracker → aggiungi l\'azione Registra spesa Apple Pay.',
-              ),
-              const _GuideStepRow(
-                step: '4',
-                text: 'Collega i 3 campi all\'input della Transazione: Importo → Importo, Esercente → Commerciante, Carta → Carta o biglietto, poi salva con Fine.',
-              ),
+              _GuideStepRow(step: '1', text: l10n.applePayGuideStep1),
+              _GuideStepRow(step: '2', text: l10n.applePayGuideStep2),
+              _GuideStepRow(step: '3', text: l10n.applePayGuideStep3),
+              _GuideStepRow(step: '4', text: l10n.applePayGuideStep4),
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),
@@ -657,9 +648,9 @@ class SettingsScreen extends StatelessWidget {
                   color: AppColors.emerald.withValues(alpha: 0.09),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
-                  'Come funziona: la spesa viene salvata in silenzio in background. Se il nome della carta coincide con uno dei tuoi conti (es. Revolut), BankTracker seleziona quel conto in automatico; gli esercenti nuovi finiscono in Inbox "Da confermare" e una volta appresi vengono registrati da soli.',
-                  style: TextStyle(fontSize: 12),
+                child: Text(
+                  l10n.applePayGuideHowItWorks,
+                  style: const TextStyle(fontSize: 12),
                 ),
               ),
               const SizedBox(height: 16),
@@ -667,7 +658,7 @@ class SettingsScreen extends StatelessWidget {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Ho capito'),
+                  child: Text(l10n.gotItBtn),
                 ),
               ),
             ],
@@ -678,6 +669,7 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _openNotificationSimulator(BuildContext context) async {
+    final l10n = context.l10n;
     final titleCtrl = TextEditingController(text: 'BPER Banca');
     final bodyCtrl = TextEditingController(
       text: 'Pagamento autorizzato di € 24,90 presso CONAD SUPERSTORE con carta ****1234',
@@ -688,7 +680,7 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: const Text('Simulatore Notifica Bancaria'),
+          title: Text(l10n.notifSimulatorTitle),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -699,7 +691,7 @@ class SettingsScreen extends StatelessWidget {
                   runSpacing: 6,
                   children: [
                     ActionChip(
-                      label: const Text('BPER Carta', style: TextStyle(fontSize: 11)),
+                      label: const Text('BPER', style: TextStyle(fontSize: 11)),
                       onPressed: () => setState(() {
                         pkg = 'it.gruppobper.ams.android.bper';
                         titleCtrl.text = 'BPER Banca';
@@ -716,7 +708,7 @@ class SettingsScreen extends StatelessWidget {
                       }),
                     ),
                     ActionChip(
-                      label: const Text('Bonifico Entrata', style: TextStyle(fontSize: 11)),
+                      label: Text(l10n.incomeLabel, style: const TextStyle(fontSize: 11)),
                       onPressed: () => setState(() {
                         pkg = 'com.latuabancaperandroid';
                         titleCtrl.text = 'Intesa Sanpaolo';
@@ -728,19 +720,19 @@ class SettingsScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 TextField(
                   controller: titleCtrl,
-                  decoration: const InputDecoration(labelText: 'Titolo notifica', isDense: true),
+                  decoration: InputDecoration(labelText: l10n.notifTitleField, isDense: true),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: bodyCtrl,
                   maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Testo notifica', isDense: true),
+                  decoration: InputDecoration(labelText: l10n.notifBodyField, isDense: true),
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Chiudi')),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(l10n.close)),
             FilledButton(
               onPressed: () async {
                 final provider = context.read<BankTrackerProvider>();
@@ -760,22 +752,22 @@ class SettingsScreen extends StatelessWidget {
                     showPendingInboxSheet(context);
                   } else {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Riconosciuta e registrata automaticamente!'),
+                      SnackBar(
+                        content: Text(l10n.notifAutoLoggedSnack),
                         behavior: SnackBarBehavior.floating,
                       ),
                     );
                   }
                 } else if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Nessun importo valido riconosciuto nella notifica.'),
+                    SnackBar(
+                      content: Text(l10n.notifNoValidAmountSnack),
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
                 }
               },
-              child: const Text('Elabora ora'),
+              child: Text(l10n.processNowBtn),
             ),
           ],
         ),
@@ -784,19 +776,18 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _confirmReset(BuildContext context) async {
+    final l10n = context.l10n;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Azzera tutti i dati?'),
-        content: const Text(
-          'Verranno eliminati definitivamente movimenti, spese fisse, salvadanai e regole. Fai prima un backup JSON se vuoi conservarli.',
-        ),
+        title: Text(l10n.resetAllConfirmTitle),
+        content: Text(l10n.resetAllConfirmContent),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Annulla')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(l10n.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.expense),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Azzera tutto'),
+            child: Text(l10n.resetAllBtn),
           ),
         ],
       ),
@@ -891,6 +882,7 @@ class _MonitoredAppsScreenState extends State<_MonitoredAppsScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final monitored = provider.monitoredPackages;
     final q = _search.toLowerCase();
 
@@ -910,15 +902,15 @@ class _MonitoredAppsScreenState extends State<_MonitoredAppsScreen> {
     }).toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('App Bancarie Monitorate')),
+      appBar: AppBar(title: Text(l10n.monitoredAppsPageTitle)),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: TextField(
-              decoration: const InputDecoration(
-                hintText: 'Cerca banca, wallet o app...',
-                prefixIcon: Icon(Icons.search_rounded, size: 20),
+              decoration: InputDecoration(
+                hintText: l10n.searchBankAppHint,
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 isDense: true,
               ),
               onChanged: (v) => setState(() => _search = v),
@@ -936,14 +928,14 @@ class _MonitoredAppsScreenState extends State<_MonitoredAppsScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.phone_android_rounded),
-                label: const Text('Carica tutte le app installate sul telefono'),
+                label: Text(l10n.loadInstalledAppsBtn),
               ),
             ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
               children: [
-                const _SectionHeader('Banche & Wallet preconfigurati'),
+                _SectionHeader(l10n.preconfiguredBanksHeader),
                 Card(
                   child: Column(
                     children: knownFiltered.map((app) {
@@ -959,7 +951,7 @@ class _MonitoredAppsScreenState extends State<_MonitoredAppsScreen> {
                 ),
                 if (installedFiltered.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  const _SectionHeader('Altre app installate sul telefono'),
+                  _SectionHeader(l10n.otherInstalledAppsHeader),
                   Card(
                     child: Column(
                       children: installedFiltered.map((app) {
@@ -991,16 +983,17 @@ class _MerchantRulesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final rules = provider.merchantRules;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Regole Esercenti')),
+      appBar: AppBar(title: Text(l10n.merchantRulesPageTitle)),
       body: rules.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Quando confermi una notifica bancaria dall\'Inbox, BankTracker memorizza l\'esercente qui per registrarlo in automatico la volta successiva.',
+                  l10n.merchantRulesEmptyHint,
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -1020,7 +1013,11 @@ class _MerchantRulesScreen extends StatelessWidget {
                     ),
                     title: Text(r.displayName, style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(
-                      'Match: "${r.merchantPattern}" → ${cat.name} • ${r.autoSave ? "Auto-salva" : "Inbox"}',
+                      l10n.merchantRuleSubtitle(
+                        r.merchantPattern,
+                        l10n.localizedCategoryName(cat),
+                        r.autoSave ? l10n.ruleModeAutoSave : l10n.ruleModeInbox,
+                      ),
                       style: const TextStyle(fontSize: 12),
                     ),
                     trailing: IconButton(
@@ -1043,14 +1040,15 @@ class _CategoriesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
     final cats = provider.categories.where((c) => c.id != 'risparmi').toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Categorie')),
+      appBar: AppBar(title: Text(l10n.categoriesPageTitle)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openCategoryDialog(context),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Nuova Categoria'),
+        label: Text(l10n.newCategoryBtn),
       ),
       body: ListView.separated(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
@@ -1069,13 +1067,16 @@ class _CategoriesScreen extends StatelessWidget {
                 ),
                 child: Icon(c.icon, color: c.color, size: 20),
               ),
-              title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              title: Text(l10n.localizedCategoryName(c), style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(
                 c.isIncome
-                    ? 'Entrata'
+                    ? l10n.incomeLabel
                     : (c.hasMonthlyBudget
-                        ? 'Uscita • Budget variabili: ${MoneyFormatter.format(c.monthlyBudget!)}/mese'
-                        : 'Uscita • Nessun budget'),
+                        ? l10n.categoryBudgetSubtitle(
+                            l10n.expenseLabel,
+                            MoneyFormatter.format(c.monthlyBudget!),
+                          )
+                        : l10n.categoryNoBudgetSubtitle(l10n.expenseLabel)),
                 style: const TextStyle(fontSize: 12),
               ),
               trailing: Row(
@@ -1100,7 +1101,10 @@ class _CategoriesScreen extends StatelessWidget {
   }
 
   Future<void> _openCategoryDialog(BuildContext context, {CategoryItem? initial}) async {
-    final nameCtrl = TextEditingController(text: initial?.name ?? '');
+    final l10n = context.l10n;
+    final displayedInitialName =
+        initial != null ? l10n.localizedCategoryName(initial) : '';
+    final nameCtrl = TextEditingController(text: displayedInitialName);
     final budgetCtrl = TextEditingController(
       text: initial?.hasMonthlyBudget == true
           ? initial!.monthlyBudget!.toStringAsFixed(2)
@@ -1113,8 +1117,10 @@ class _CategoriesScreen extends StatelessWidget {
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(initial == null ? 'Nuova Categoria' : 'Modifica Categoria'),
+        builder: (ctx, setState) {
+          final dlgL10n = ctx.l10n;
+          return AlertDialog(
+          title: Text(initial == null ? dlgL10n.newCategoryBtn : dlgL10n.editCategoryTitle),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1122,12 +1128,12 @@ class _CategoriesScreen extends StatelessWidget {
               children: [
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Nome *', isDense: true),
+                  decoration: InputDecoration(labelText: dlgL10n.nameRequiredLabel, isDense: true),
                 ),
                 const SizedBox(height: 10),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Categoria di entrata', style: TextStyle(fontSize: 13)),
+                  title: Text(dlgL10n.incomeCategorySwitch, style: const TextStyle(fontSize: 13)),
                   value: isIncome,
                   onChanged: (v) => setState(() => isIncome = v),
                 ),
@@ -1138,17 +1144,17 @@ class _CategoriesScreen extends StatelessWidget {
                     inputFormatters: [
                       FilteringTextInputFormatter.allow(RegExp(r'^\d*[\.,]?\d{0,2}')),
                     ],
-                    decoration: const InputDecoration(
-                      labelText: 'Budget mensile variabili (€, opzionale)',
-                      hintText: 'Es. 200.00',
-                      helperText: 'Conta solo spese variabili (escluse fisse)',
-                      prefixIcon: Icon(Icons.pie_chart_outline_rounded, size: 18),
+                    decoration: InputDecoration(
+                      labelText: dlgL10n.variableMonthlyBudgetField(MoneyFormatter.currencySymbol),
+                      hintText: dlgL10n.budgetHintExample,
+                      helperText: dlgL10n.variableBudgetHelper,
+                      prefixIcon: const Icon(Icons.pie_chart_outline_rounded, size: 18),
                       isDense: true,
                     ),
                   ),
                   const SizedBox(height: 12),
                 ],
-                const Text('Icona', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                Text(dlgL10n.iconLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
@@ -1175,7 +1181,7 @@ class _CategoriesScreen extends StatelessWidget {
                   }).toList(),
                 ),
                 const SizedBox(height: 12),
-                const Text('Colore', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                Text(dlgL10n.colorLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
@@ -1200,17 +1206,20 @@ class _CategoriesScreen extends StatelessWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Annulla')),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(dlgL10n.cancel)),
             FilledButton(
               onPressed: () async {
                 final name = nameCtrl.text.trim();
                 if (name.isEmpty) return;
+                final savedName = (initial != null && name == displayedInitialName)
+                    ? initial.name
+                    : name;
                 final parsedBudget = isIncome
                     ? null
                     : double.tryParse(budgetCtrl.text.trim().replaceAll(',', '.'));
                 final cat = CategoryItem(
                   id: initial?.id ?? '',
-                  name: name,
+                  name: savedName,
                   iconKey: iconKey,
                   colorValue: colorVal,
                   isIncome: isIncome,
@@ -1226,10 +1235,11 @@ class _CategoriesScreen extends StatelessWidget {
                     );
                 if (ctx.mounted) Navigator.of(ctx).pop();
               },
-              child: const Text('Salva'),
+              child: Text(dlgL10n.save),
             ),
           ],
-        ),
+        );
+        },
       ),
     );
   }

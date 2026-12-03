@@ -268,7 +268,7 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
                     children: [
                       Icon(c.icon, size: 17, color: c.color),
                       const SizedBox(width: 8),
-                      Expanded(child: Text(c.name, overflow: TextOverflow.ellipsis)),
+                      Expanded(child: Text(l10n.localizedCategoryName(c), overflow: TextOverflow.ellipsis)),
                     ],
                   ),
                 );
@@ -295,7 +295,7 @@ class _PendingNotificationCardState extends State<_PendingNotificationCard> {
                       children: [
                         Icon(a.icon, size: 17, color: a.color),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(a.name, overflow: TextOverflow.ellipsis)),
+                        Expanded(child: Text(l10n.localizedAccountName(a), overflow: TextOverflow.ellipsis)),
                       ],
                     ),
                   );

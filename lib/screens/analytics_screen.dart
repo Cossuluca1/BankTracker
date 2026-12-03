@@ -66,12 +66,12 @@ class AnalyticsScreen extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: _KpiCard(
-                        label: 'Media / giorno',
+                        label: l10n.dailyAvgLabel,
                         value: MoneyFormatter.format(
                           comparison.dailyAverageExpense,
                           discreet: discreet,
                         ),
-                        subtitle: 'Spese giornaliere',
+                        subtitle: l10n.dailyExpensesSubtitle,
                       ),
                     ),
                   ],
@@ -110,11 +110,11 @@ class AnalyticsScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Media / giorno',
+                                  l10n.dailyAvgLabel,
                                   style: theme.textTheme.labelMedium,
                                 ),
                                 Text(
-                                  'Spese giornaliere',
+                                  l10n.dailyExpensesSubtitle,
                                   style: theme.textTheme.labelSmall,
                                 ),
                               ],
@@ -231,7 +231,10 @@ class AnalyticsScreen extends StatelessWidget {
                     alignment: WrapAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Fisse: ${MoneyFormatter.format(monthSummary.fixedPaid, discreet: discreet)} (${(fixedRatio * 100).toStringAsFixed(0)}%)',
+                        l10n.fixedAmountPct(
+                          MoneyFormatter.format(monthSummary.fixedPaid, discreet: discreet),
+                          (fixedRatio * 100).toStringAsFixed(0),
+                        ),
                         style: MoneyFormatter.tabular(const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
@@ -239,7 +242,10 @@ class AnalyticsScreen extends StatelessWidget {
                         )),
                       ),
                       Text(
-                        'Variabili: ${MoneyFormatter.format(monthSummary.variableExpenses, discreet: discreet)} (${((1 - fixedRatio) * 100).toStringAsFixed(0)}%)',
+                        l10n.variableAmountPct(
+                          MoneyFormatter.format(monthSummary.variableExpenses, discreet: discreet),
+                          ((1 - fixedRatio) * 100).toStringAsFixed(0),
+                        ),
                         style: MoneyFormatter.tabular(const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
@@ -304,7 +310,7 @@ class AnalyticsScreen extends StatelessWidget {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Imposta un budget mensile per le categorie variabili (es. Ristoranti, Shopping, Svago) e ricevi un avviso visivo in Home all\'80%.',
+                              l10n.budgetEmptyHint,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: theme.colorScheme.onSurfaceVariant,
@@ -334,7 +340,7 @@ class AnalyticsScreen extends StatelessWidget {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      b.category.name,
+                                      l10n.localizedCategoryName(b.category),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w700,
                                         fontSize: 13.5,
@@ -379,8 +385,8 @@ class AnalyticsScreen extends StatelessWidget {
                               const SizedBox(height: 4),
                               Text(
                                 b.isExceeded
-                                    ? 'Sforato di ${MoneyFormatter.format(-b.remaining, discreet: discreet)}'
-                                    : 'Residuo: ${MoneyFormatter.format(b.remaining, discreet: discreet)}',
+                                    ? l10n.budgetOverBy(MoneyFormatter.format(-b.remaining, discreet: discreet))
+                                    : l10n.budgetRemaining(MoneyFormatter.format(b.remaining, discreet: discreet)),
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: (b.isExceeded || b.isWarning)
@@ -412,9 +418,9 @@ class AnalyticsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Spese per Categoria',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  Text(
+                    l10n.categoriesBreakdown,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 14),
                   Center(
@@ -430,7 +436,7 @@ class AnalyticsScreen extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Text(
-                          'Nessuna spesa registrata in questo mese',
+                          l10n.noExpensesThisMonth,
                           style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                         ),
                       ),
@@ -449,7 +455,7 @@ class AnalyticsScreen extends StatelessWidget {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    stat.category.name,
+                                    l10n.localizedCategoryName(stat.category),
                                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                                   ),
                                 ),
@@ -478,7 +484,11 @@ class AnalyticsScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${(stat.percentageOfTotal * 100).toStringAsFixed(1)}% • Media ${MoneyFormatter.format(stat.dailyAverage, discreet: discreet)}/gg • Media 6M ${MoneyFormatter.format(stat.monthlyAverage, discreet: discreet)}/mese',
+                              l10n.categoryStatDetails(
+                                (stat.percentageOfTotal * 100).toStringAsFixed(1),
+                                MoneyFormatter.format(stat.dailyAverage, discreet: discreet),
+                                MoneyFormatter.format(stat.monthlyAverage, discreet: discreet),
+                              ),
                               style: TextStyle(
                                 fontSize: 11,
                                 color: theme.colorScheme.onSurfaceVariant,
@@ -502,16 +512,16 @@ class AnalyticsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Top Esercenti del Mese',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  Text(
+                    l10n.topMerchantsOfMonthTitle,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 10),
                   if (topMerchants.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Text(
-                        'Nessun esercente in questo mese',
+                        l10n.noMerchantsThisMonth,
                         style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                       ),
                     )
@@ -520,6 +530,7 @@ class AnalyticsScreen extends StatelessWidget {
                       final rank = e.key + 1;
                       final m = e.value;
                       final cat = provider.categoryById(m.categoryId);
+                      final catLabel = l10n.localizedCategoryName(cat);
                       return ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
@@ -541,7 +552,9 @@ class AnalyticsScreen extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
-                          '${m.count} moviment${m.count == 1 ? "o" : "i"} • ${cat.name}',
+                          m.count == 1
+                              ? l10n.merchantTxCountSingle(catLabel)
+                              : l10n.merchantTxCountPlural(m.count, catLabel),
                           style: TextStyle(
                             fontSize: 11,
                             color: theme.colorScheme.onSurfaceVariant,
@@ -570,14 +583,14 @@ class AnalyticsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Andamento Patrimonio Totale',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  Text(
+                    l10n.netWorthTrendTitle,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   ),
                   Text(
                     provider.accounts.length > 1
-                        ? 'Tutti i conti + Salvadanai'
-                        : 'Conto principale + Salvadanai',
+                        ? l10n.allAccountsPlusSavings
+                        : l10n.mainAccountPlusSavings,
                     style: TextStyle(
                       fontSize: 12,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -601,6 +614,7 @@ class AnalyticsScreen extends StatelessWidget {
       showDragHandle: true,
       builder: (sheetCtx) {
         final provider = sheetCtx.watch<BankTrackerProvider>();
+        final l10n = sheetCtx.l10n;
         final expenseCats = provider.expenseCategories;
         return SafeArea(
           child: ConstrainedBox(
@@ -611,17 +625,17 @@ class AnalyticsScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 4, 20, 4),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
                   child: Text(
-                    'Budget Mensili per Categoria',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    l10n.manageBudgetsSheetTitle,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                   child: Text(
-                    'Conta solo le spese variabili del mese (escluse spese fisse e giroconti).',
+                    l10n.manageBudgetsSheetSubtitle,
                     style: TextStyle(
                       fontSize: 12,
                       color: Theme.of(sheetCtx).colorScheme.onSurfaceVariant,
@@ -648,13 +662,13 @@ class AnalyticsScreen extends StatelessWidget {
                           child: Icon(cat.icon, color: cat.color, size: 18),
                         ),
                         title: Text(
-                          cat.name,
+                          l10n.localizedCategoryName(cat),
                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                         ),
                         subtitle: Text(
                           cat.hasMonthlyBudget
-                              ? 'Limite: ${MoneyFormatter.format(cat.monthlyBudget!)} / mese'
-                              : 'Nessun budget impostato',
+                              ? l10n.budgetLimitPerMonth(MoneyFormatter.format(cat.monthlyBudget!))
+                              : l10n.noBudgetSet,
                           style: const TextStyle(fontSize: 12),
                         ),
                         trailing: const Icon(Icons.edit_outlined, size: 18),
@@ -681,76 +695,80 @@ class AnalyticsScreen extends StatelessWidget {
 
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(cat.icon, color: cat.color, size: 22),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Budget ${cat.name}',
-                overflow: TextOverflow.ellipsis,
+      builder: (ctx) {
+        final l10n = ctx.l10n;
+        final catName = l10n.localizedCategoryName(cat);
+        return AlertDialog(
+          title: Row(
+            children: [
+              Icon(cat.icon, color: cat.color, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.budgetDialogTitle(catName),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Imposta il tetto mensile per le spese variabili in "${cat.name}". Lascia vuoto per rimuovere il budget.',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.budgetDialogDescription(catName),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'^\d*[\.,]?\d{0,2}')),
-              ],
-              decoration: InputDecoration(
-                labelText: MoneyFormatter.currencyLabel('Budget mensile'),
-                hintText: 'Es. 250.00',
-                prefixIcon: Icon(MoneyFormatter.currencyIcon),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'^\d*[\.,]?\d{0,2}')),
+                ],
+                decoration: InputDecoration(
+                  labelText: l10n.monthlyBudgetField(MoneyFormatter.currencySymbol),
+                  hintText: l10n.budgetHintExample,
+                  prefixIcon: Icon(MoneyFormatter.currencyIcon),
+                ),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          if (cat.hasMonthlyBudget)
+            ],
+          ),
+          actions: [
+            if (cat.hasMonthlyBudget)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: AppColors.expense),
+                onPressed: () async {
+                  await context
+                      .read<BankTrackerProvider>()
+                      .setCategoryMonthlyBudget(cat, null);
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                },
+                child: Text(l10n.removeBtn),
+              ),
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: AppColors.expense),
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
               onPressed: () async {
-                await context
-                    .read<BankTrackerProvider>()
-                    .setCategoryMonthlyBudget(cat, null);
+                final raw = ctrl.text.trim().replaceAll(',', '.');
+                final parsed = raw.isEmpty ? null : double.tryParse(raw);
+                await context.read<BankTrackerProvider>().setCategoryMonthlyBudget(
+                      cat,
+                      (parsed != null && parsed > 0) ? parsed : null,
+                    );
                 if (ctx.mounted) Navigator.of(ctx).pop();
               },
-              child: const Text('Rimuovi'),
+              child: Text(l10n.save),
             ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Annulla'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final raw = ctrl.text.trim().replaceAll(',', '.');
-              final parsed = raw.isEmpty ? null : double.tryParse(raw);
-              await context.read<BankTrackerProvider>().setCategoryMonthlyBudget(
-                    cat,
-                    (parsed != null && parsed > 0) ? parsed : null,
-                  );
-              if (ctx.mounted) Navigator.of(ctx).pop();
-            },
-            child: const Text('Salva'),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }
@@ -809,7 +827,7 @@ class _KpiCard extends StatelessWidget {
               )
             else
               Text(
-                subtitle ?? 'vs mese prec. —',
+                subtitle ?? context.l10n.vsPrevMonthEmpty,
                 style: TextStyle(
                   fontSize: 11.5,
                   color: theme.colorScheme.onSurfaceVariant,

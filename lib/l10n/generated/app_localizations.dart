@@ -1441,6 +1441,1168 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Saldo Iniziale'**
   String get initialBalanceLabel;
+
+  /// No description provided for @catHomeRent.
+  ///
+  /// In it, this message translates to:
+  /// **'Casa & Affitto'**
+  String get catHomeRent;
+
+  /// No description provided for @catUtilitiesBills.
+  ///
+  /// In it, this message translates to:
+  /// **'Utenze & Bollette'**
+  String get catUtilitiesBills;
+
+  /// No description provided for @catGroceriesFood.
+  ///
+  /// In it, this message translates to:
+  /// **'Spesa & Alimentari'**
+  String get catGroceriesFood;
+
+  /// No description provided for @catDiningBars.
+  ///
+  /// In it, this message translates to:
+  /// **'Ristoranti & Bar'**
+  String get catDiningBars;
+
+  /// No description provided for @catTransportCar.
+  ///
+  /// In it, this message translates to:
+  /// **'Trasporti & Auto'**
+  String get catTransportCar;
+
+  /// No description provided for @catSubscriptionsTech.
+  ///
+  /// In it, this message translates to:
+  /// **'Abbonamenti & Tech'**
+  String get catSubscriptionsTech;
+
+  /// No description provided for @catHealthSport.
+  ///
+  /// In it, this message translates to:
+  /// **'Salute & Sport'**
+  String get catHealthSport;
+
+  /// No description provided for @catShopping.
+  ///
+  /// In it, this message translates to:
+  /// **'Shopping'**
+  String get catShopping;
+
+  /// No description provided for @catSalaryIncome.
+  ///
+  /// In it, this message translates to:
+  /// **'Stipendio & Entrate'**
+  String get catSalaryIncome;
+
+  /// No description provided for @catRefundsBonus.
+  ///
+  /// In it, this message translates to:
+  /// **'Rimborsi & Bonus'**
+  String get catRefundsBonus;
+
+  /// No description provided for @catSavingsTransfer.
+  ///
+  /// In it, this message translates to:
+  /// **'Trasferimento Salvadanaio'**
+  String get catSavingsTransfer;
+
+  /// No description provided for @catOther.
+  ///
+  /// In it, this message translates to:
+  /// **'Altro'**
+  String get catOther;
+
+  /// No description provided for @defaultMainAccountName.
+  ///
+  /// In it, this message translates to:
+  /// **'Conto Principale'**
+  String get defaultMainAccountName;
+
+  /// No description provided for @dailyAvgLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Media / giorno'**
+  String get dailyAvgLabel;
+
+  /// No description provided for @dailyExpensesSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Spese giornaliere'**
+  String get dailyExpensesSubtitle;
+
+  /// No description provided for @fixedAmountPct.
+  ///
+  /// In it, this message translates to:
+  /// **'Fisse: {amount} ({pct}%)'**
+  String fixedAmountPct(Object amount, Object pct);
+
+  /// No description provided for @variableAmountPct.
+  ///
+  /// In it, this message translates to:
+  /// **'Variabili: {amount} ({pct}%)'**
+  String variableAmountPct(Object amount, Object pct);
+
+  /// No description provided for @budgetEmptyHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Imposta un budget mensile per le categorie variabili (es. Ristoranti, Shopping, Svago) e ricevi un avviso visivo in Home all\'80%.'**
+  String get budgetEmptyHint;
+
+  /// No description provided for @budgetOverBy.
+  ///
+  /// In it, this message translates to:
+  /// **'Sforato di {amount}'**
+  String budgetOverBy(Object amount);
+
+  /// No description provided for @budgetRemaining.
+  ///
+  /// In it, this message translates to:
+  /// **'Residuo: {amount}'**
+  String budgetRemaining(Object amount);
+
+  /// No description provided for @noExpensesThisMonth.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna spesa registrata in questo mese'**
+  String get noExpensesThisMonth;
+
+  /// No description provided for @categoryStatDetails.
+  ///
+  /// In it, this message translates to:
+  /// **'{pct}% • Media {dailyAvg}/gg • Media 6M {monthlyAvg}/mese'**
+  String categoryStatDetails(Object pct, Object dailyAvg, Object monthlyAvg);
+
+  /// No description provided for @topMerchantsOfMonthTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Top Esercenti del Mese'**
+  String get topMerchantsOfMonthTitle;
+
+  /// No description provided for @noMerchantsThisMonth.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun esercente in questo mese'**
+  String get noMerchantsThisMonth;
+
+  /// No description provided for @merchantTxCountSingle.
+  ///
+  /// In it, this message translates to:
+  /// **'1 movimento • {category}'**
+  String merchantTxCountSingle(Object category);
+
+  /// No description provided for @merchantTxCountPlural.
+  ///
+  /// In it, this message translates to:
+  /// **'{count} movimenti • {category}'**
+  String merchantTxCountPlural(Object count, Object category);
+
+  /// No description provided for @allAccountsPlusSavings.
+  ///
+  /// In it, this message translates to:
+  /// **'Tutti i conti + Salvadanai'**
+  String get allAccountsPlusSavings;
+
+  /// No description provided for @mainAccountPlusSavings.
+  ///
+  /// In it, this message translates to:
+  /// **'Conto principale + Salvadanai'**
+  String get mainAccountPlusSavings;
+
+  /// No description provided for @manageBudgetsSheetTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Budget Mensili per Categoria'**
+  String get manageBudgetsSheetTitle;
+
+  /// No description provided for @manageBudgetsSheetSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Conta solo le spese variabili del mese (escluse spese fisse e giroconti).'**
+  String get manageBudgetsSheetSubtitle;
+
+  /// No description provided for @budgetLimitPerMonth.
+  ///
+  /// In it, this message translates to:
+  /// **'Limite: {amount} / mese'**
+  String budgetLimitPerMonth(Object amount);
+
+  /// No description provided for @noBudgetSet.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun budget impostato'**
+  String get noBudgetSet;
+
+  /// No description provided for @budgetDialogTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Budget {category}'**
+  String budgetDialogTitle(Object category);
+
+  /// No description provided for @budgetDialogDescription.
+  ///
+  /// In it, this message translates to:
+  /// **'Imposta il tetto mensile per le spese variabili in \"{category}\". Lascia vuoto per rimuovere il budget.'**
+  String budgetDialogDescription(Object category);
+
+  /// No description provided for @monthlyBudgetField.
+  ///
+  /// In it, this message translates to:
+  /// **'Budget mensile ({symbol})'**
+  String monthlyBudgetField(Object symbol);
+
+  /// No description provided for @budgetHintExample.
+  ///
+  /// In it, this message translates to:
+  /// **'Es. 250.00'**
+  String get budgetHintExample;
+
+  /// No description provided for @removeBtn.
+  ///
+  /// In it, this message translates to:
+  /// **'Rimuovi'**
+  String get removeBtn;
+
+  /// No description provided for @vsPrevMonthEmpty.
+  ///
+  /// In it, this message translates to:
+  /// **'vs mese prec. —'**
+  String get vsPrevMonthEmpty;
+
+  /// No description provided for @noDataShort.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun dato'**
+  String get noDataShort;
+
+  /// No description provided for @cashFlowBarSemantics.
+  ///
+  /// In it, this message translates to:
+  /// **'{month}: Entrate {income}, Uscite {expenses}'**
+  String cashFlowBarSemantics(Object month, Object income, Object expenses);
+
+  /// No description provided for @totalExpensesLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Totale Uscite'**
+  String get totalExpensesLabel;
+
+  /// No description provided for @insufficientData.
+  ///
+  /// In it, this message translates to:
+  /// **'Dati insufficienti'**
+  String get insufficientData;
+
+  /// No description provided for @netWorthRangeSemantics.
+  ///
+  /// In it, this message translates to:
+  /// **'Patrimonio da {start} a {end}'**
+  String netWorthRangeSemantics(Object start, Object end);
+
+  /// No description provided for @dueSoonCountSingle.
+  ///
+  /// In it, this message translates to:
+  /// **'1 spesa in arrivo nei prossimi giorni'**
+  String get dueSoonCountSingle;
+
+  /// No description provided for @dueSoonCountPlural.
+  ///
+  /// In it, this message translates to:
+  /// **'{count} spese in arrivo nei prossimi giorni'**
+  String dueSoonCountPlural(Object count);
+
+  /// No description provided for @remainingInstallmentsLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Residuo: {count} {unit} ({amount})'**
+  String remainingInstallmentsLabel(Object count, Object unit, Object amount);
+
+  /// No description provided for @completedPlanSummary.
+  ///
+  /// In it, this message translates to:
+  /// **'Completata ({paid}/{total} {unit} • Totale {amount})'**
+  String completedPlanSummary(
+    Object paid,
+    Object total,
+    Object unit,
+    Object amount,
+  );
+
+  /// No description provided for @reserveAllTooltipOn.
+  ///
+  /// In it, this message translates to:
+  /// **'Blocca tutte le rate residue (tocca per scalare solo il mese)'**
+  String get reserveAllTooltipOn;
+
+  /// No description provided for @reserveAllTooltipOff.
+  ///
+  /// In it, this message translates to:
+  /// **'Scala solo il mese (tocca per bloccare tutte le rate residue)'**
+  String get reserveAllTooltipOff;
+
+  /// No description provided for @installmentExpenseNameLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Nome spesa a rate *'**
+  String get installmentExpenseNameLabel;
+
+  /// No description provided for @fixedExpenseNameLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Nome spesa fissa *'**
+  String get fixedExpenseNameLabel;
+
+  /// No description provided for @installmentExpenseNameHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Es. PayPal 3 rate, Finanziamento Auto'**
+  String get installmentExpenseNameHint;
+
+  /// No description provided for @periodicExpenseNameHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Es. Bollo Auto, Assicurazione, TARI, Luce'**
+  String get periodicExpenseNameHint;
+
+  /// No description provided for @monthlyExpenseNameHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Es. Affitto, Palestra, Netflix'**
+  String get monthlyExpenseNameHint;
+
+  /// No description provided for @planTotalSummary.
+  ///
+  /// In it, this message translates to:
+  /// **'Totale piano: {total} ({count} × {single})'**
+  String planTotalSummary(Object total, Object count, Object single);
+
+  /// No description provided for @alreadyLoggedInAppCount.
+  ///
+  /// In it, this message translates to:
+  /// **'Già registrate nell\'app: {count}'**
+  String alreadyLoggedInAppCount(Object count);
+
+  /// No description provided for @reserveAllSubtitleOn.
+  ///
+  /// In it, this message translates to:
+  /// **'Sottrae subito l\'intero residuo dal saldo disponibile (ideale per 3–6 rate)'**
+  String get reserveAllSubtitleOn;
+
+  /// No description provided for @reserveAllSubtitleOff.
+  ///
+  /// In it, this message translates to:
+  /// **'Scala solo la rata del mese corrente (ideale per finanziamenti lunghi)'**
+  String get reserveAllSubtitleOff;
+
+  /// No description provided for @bankKeywordDedupHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Es. netflix, klarna, paypal, affitto'**
+  String get bankKeywordDedupHint;
+
+  /// No description provided for @decreaseTooltip.
+  ///
+  /// In it, this message translates to:
+  /// **'Diminuisci'**
+  String get decreaseTooltip;
+
+  /// No description provided for @increaseTooltip.
+  ///
+  /// In it, this message translates to:
+  /// **'Aumenta'**
+  String get increaseTooltip;
+
+  /// No description provided for @csvAllDuplicatesSnack.
+  ///
+  /// In it, this message translates to:
+  /// **'Tutti i {count} movimenti risultano già importati!'**
+  String csvAllDuplicatesSnack(Object count);
+
+  /// No description provided for @csvNoValidRowsSnack.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun movimento valido trovato nel file CSV.'**
+  String get csvNoValidRowsSnack;
+
+  /// No description provided for @csvConfirmContent.
+  ///
+  /// In it, this message translates to:
+  /// **'Trovati {newCount} nuovi movimenti da importare.\nDuplicati saltati: {duplicates}\nRighe ignorate: {skipped}'**
+  String csvConfirmContent(Object newCount, Object duplicates, Object skipped);
+
+  /// No description provided for @csvImportedSuccessSnack.
+  ///
+  /// In it, this message translates to:
+  /// **'{count} movimenti importati con successo!'**
+  String csvImportedSuccessSnack(Object count);
+
+  /// No description provided for @accountTransferInfoDialog.
+  ///
+  /// In it, this message translates to:
+  /// **'Giroconto tra conti del {date}.\nSe lo elimini, i saldi di entrambi i conti verranno aggiornati automaticamente.'**
+  String accountTransferInfoDialog(Object date);
+
+  /// No description provided for @savingsTransferInfoDialog.
+  ///
+  /// In it, this message translates to:
+  /// **'Trasferimento salvadanaio del {date}.\nSe lo elimini, il saldo del salvadanaio verrà ripristinato automaticamente.'**
+  String savingsTransferInfoDialog(Object date);
+
+  /// No description provided for @savingsHeroHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Ogni versamento sposta soldi dal conto principale al salvadanaio senza risultare una spesa nelle statistiche.'**
+  String get savingsHeroHint;
+
+  /// No description provided for @noSavingsSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Crea conti risparmio separati (es. Fondo Emergenze, Libretto, Vacanze) e sposta fondi con un tocco.'**
+  String get noSavingsSubtitle;
+
+  /// No description provided for @goalAmountLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Obiettivo: {amount}'**
+  String goalAmountLabel(Object amount);
+
+  /// No description provided for @percentReachedLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'{pct}% raggiunto'**
+  String percentReachedLabel(Object pct);
+
+  /// No description provided for @depositToPotTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Versa in {pot}'**
+  String depositToPotTitle(Object pot);
+
+  /// No description provided for @withdrawFromPotTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Preleva da {pot}'**
+  String withdrawFromPotTitle(Object pot);
+
+  /// No description provided for @depositTransferDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'I soldi verranno spostati da {account} a {pot}.'**
+  String depositTransferDesc(Object account, Object pot);
+
+  /// No description provided for @withdrawTransferDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'I soldi verranno riportati da {pot} su {account}.'**
+  String withdrawTransferDesc(Object pot, Object account);
+
+  /// No description provided for @editPotTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica Salvadanaio'**
+  String get editPotTitle;
+
+  /// No description provided for @nameRequiredLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Nome *'**
+  String get nameRequiredLabel;
+
+  /// No description provided for @potNameHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Es. Fondo Emergenze, Conto Deposito'**
+  String get potNameHint;
+
+  /// No description provided for @currentBalanceWithSymbol.
+  ///
+  /// In it, this message translates to:
+  /// **'Saldo attuale ({symbol})'**
+  String currentBalanceWithSymbol(Object symbol);
+
+  /// No description provided for @optionalGoalWithSymbol.
+  ///
+  /// In it, this message translates to:
+  /// **'Obiettivo opzionale ({symbol})'**
+  String optionalGoalWithSymbol(Object symbol);
+
+  /// No description provided for @leaveEmptyIfNotNeeded.
+  ///
+  /// In it, this message translates to:
+  /// **'Lascia vuoto se non serve'**
+  String get leaveEmptyIfNotNeeded;
+
+  /// No description provided for @iconLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Icona'**
+  String get iconLabel;
+
+  /// No description provided for @colorLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Colore'**
+  String get colorLabel;
+
+  /// No description provided for @deletePotTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Elimina salvadanaio'**
+  String get deletePotTitle;
+
+  /// No description provided for @deletePotConfirm.
+  ///
+  /// In it, this message translates to:
+  /// **'Eliminare \"{name}\"?'**
+  String deletePotConfirm(Object name);
+
+  /// No description provided for @singleInstallmentAmountWithSymbol.
+  ///
+  /// In it, this message translates to:
+  /// **'Importo singola rata ({symbol})'**
+  String singleInstallmentAmountWithSymbol(Object symbol);
+
+  /// No description provided for @transferExplanation.
+  ///
+  /// In it, this message translates to:
+  /// **'Il giroconto sposta fondi tra i tuoi conti senza alterare spese, entrate o budget.'**
+  String get transferExplanation;
+
+  /// No description provided for @expenseTitleHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Es. Conad, Affitto, PayPal 3 rate'**
+  String get expenseTitleHint;
+
+  /// No description provided for @incomeTitleHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Es. Stipendio, Rimborso'**
+  String get incomeTitleHint;
+
+  /// No description provided for @enterTitleError.
+  ///
+  /// In it, this message translates to:
+  /// **'Inserisci un titolo'**
+  String get enterTitleError;
+
+  /// No description provided for @fixedSwitchEditSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Contrassegna come spesa fissa'**
+  String get fixedSwitchEditSubtitle;
+
+  /// No description provided for @fixedSwitchNewSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Ricorrente ogni mese oppure divisa in N rate'**
+  String get fixedSwitchNewSubtitle;
+
+  /// No description provided for @futureReminderTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Notifica promemoria spesa futura'**
+  String get futureReminderTitle;
+
+  /// No description provided for @futureReminderDisabledSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun avviso prima della data scelta'**
+  String get futureReminderDisabledSubtitle;
+
+  /// No description provided for @futureReminderScheduledSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Notifica il {date} alle {time} + avviso in Home'**
+  String futureReminderScheduledSubtitle(Object date, Object time);
+
+  /// No description provided for @futureReminderHomeOnlySubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Avviso visibile nella schermata Home'**
+  String get futureReminderHomeOnlySubtitle;
+
+  /// No description provided for @reminderLeadTimeShort.
+  ///
+  /// In it, this message translates to:
+  /// **'Anticipo notifica'**
+  String get reminderLeadTimeShort;
+
+  /// No description provided for @totalInstallmentsShort.
+  ///
+  /// In it, this message translates to:
+  /// **'Numero totale di rate'**
+  String get totalInstallmentsShort;
+
+  /// No description provided for @installmentTotalClosedSummary.
+  ///
+  /// In it, this message translates to:
+  /// **'Totale: {total} ({count} {unit} da {single}). Al pagamento dell\'ultima rata si chiude da sola.'**
+  String installmentTotalClosedSummary(
+    Object total,
+    Object count,
+    Object unit,
+    Object single,
+  );
+
+  /// No description provided for @installmentDurationSummarySingle.
+  ///
+  /// In it, this message translates to:
+  /// **'Dura esattamente 1 mese e si chiude da sola al termine.'**
+  String get installmentDurationSummarySingle;
+
+  /// No description provided for @installmentDurationSummaryPlural.
+  ///
+  /// In it, this message translates to:
+  /// **'Dura esattamente {count} mesi e si chiude da sola al termine.'**
+  String installmentDurationSummaryPlural(Object count);
+
+  /// No description provided for @reserveAllShortSubtitleOn.
+  ///
+  /// In it, this message translates to:
+  /// **'Impegna subito tutte le rate residue sul saldo disponibile'**
+  String get reserveAllShortSubtitleOn;
+
+  /// No description provided for @reserveAllShortSubtitleOff.
+  ///
+  /// In it, this message translates to:
+  /// **'Scala solo la rata del mese corrente'**
+  String get reserveAllShortSubtitleOff;
+
+  /// No description provided for @repeatsPeriodicSummary.
+  ///
+  /// In it, this message translates to:
+  /// **'Si ripeterà {unit} ({date})'**
+  String repeatsPeriodicSummary(Object unit, Object date);
+
+  /// No description provided for @repeatsMonthlyDaySummary.
+  ///
+  /// In it, this message translates to:
+  /// **'Si ripeterà ogni mese il giorno {day} finché non la disattivi.'**
+  String repeatsMonthlyDaySummary(Object day);
+
+  /// No description provided for @alreadyPaidSubtitleYes.
+  ///
+  /// In it, this message translates to:
+  /// **'Registra subito il pagamento sul conto'**
+  String get alreadyPaidSubtitleYes;
+
+  /// No description provided for @alreadyPaidSubtitleNo.
+  ///
+  /// In it, this message translates to:
+  /// **'La mette in attesa nella tab Fisse per questo mese'**
+  String get alreadyPaidSubtitleNo;
+
+  /// No description provided for @realBalanceHelper.
+  ///
+  /// In it, this message translates to:
+  /// **'Inserisci la cifra reale che vedi oggi su questa carta/conto:'**
+  String get realBalanceHelper;
+
+  /// No description provided for @initialBalanceHelper.
+  ///
+  /// In it, this message translates to:
+  /// **'Saldo di partenza storico prima delle transazioni registrate:'**
+  String get initialBalanceHelper;
+
+  /// No description provided for @newAccountDialogTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Nuovo Conto / Carta'**
+  String get newAccountDialogTitle;
+
+  /// No description provided for @editAccountDialogTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica Conto'**
+  String get editAccountDialogTitle;
+
+  /// No description provided for @accountNameRequiredLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Nome conto *'**
+  String get accountNameRequiredLabel;
+
+  /// No description provided for @accountNameHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Es. BPER, PostePay, Revolut, Contanti'**
+  String get accountNameHint;
+
+  /// No description provided for @realBalanceTodayWithSymbol.
+  ///
+  /// In it, this message translates to:
+  /// **'Saldo reale oggi ({symbol})'**
+  String realBalanceTodayWithSymbol(Object symbol);
+
+  /// No description provided for @defaultAccountTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Conto predefinito'**
+  String get defaultAccountTitle;
+
+  /// No description provided for @defaultAccountSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Usato di default per notifiche bancarie e nuove spese'**
+  String get defaultAccountSubtitle;
+
+  /// No description provided for @deleteAccountTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Elimina conto'**
+  String get deleteAccountTitle;
+
+  /// No description provided for @deleteAccountConfirm.
+  ///
+  /// In it, this message translates to:
+  /// **'Eliminare \"{name}\"?\nI movimenti e le fisse collegate verranno spostati sul conto predefinito.'**
+  String deleteAccountConfirm(Object name);
+
+  /// No description provided for @transferDialogDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'Sposta denaro tra due conti senza contarlo come spesa o entrata nelle statistiche.'**
+  String get transferDialogDesc;
+
+  /// No description provided for @transferBtn.
+  ///
+  /// In it, this message translates to:
+  /// **'Trasferisci'**
+  String get transferBtn;
+
+  /// No description provided for @currentBalanceColon.
+  ///
+  /// In it, this message translates to:
+  /// **'Saldo attuale: {amount}'**
+  String currentBalanceColon(Object amount);
+
+  /// No description provided for @setBalanceTooltip.
+  ///
+  /// In it, this message translates to:
+  /// **'Imposta saldo'**
+  String get setBalanceTooltip;
+
+  /// No description provided for @addAccountSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Gestisci più conti bancari, carte prepagate o contanti'**
+  String get addAccountSubtitle;
+
+  /// No description provided for @transferAccountsSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Sposta fondi da un conto all\'altro senza contarli come spesa'**
+  String get transferAccountsSubtitle;
+
+  /// No description provided for @sectionApplePay.
+  ///
+  /// In it, this message translates to:
+  /// **'Automazione Apple Pay & Regole'**
+  String get sectionApplePay;
+
+  /// No description provided for @applePayAutomationTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Automazione Apple Pay (Comandi Rapidi)'**
+  String get applePayAutomationTitle;
+
+  /// No description provided for @applePayAutomationSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Registra in automatico ogni pagamento Apple Pay in background, 100% offline (iOS 16+)'**
+  String get applePayAutomationSubtitle;
+
+  /// No description provided for @learnedMerchantRulesTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Regole esercenti apprese'**
+  String get learnedMerchantRulesTitle;
+
+  /// No description provided for @learnedRulesApplePaySubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'{count} regole usate per Apple Pay e import CSV'**
+  String learnedRulesApplePaySubtitle(Object count);
+
+  /// No description provided for @learnedRulesAutoSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'{count} esercenti registrati in automatico'**
+  String learnedRulesAutoSubtitle(Object count);
+
+  /// No description provided for @sectionBankSyncFull.
+  ///
+  /// In it, this message translates to:
+  /// **'Sincronizzazione Notifiche Bancarie (Universale)'**
+  String get sectionBankSyncFull;
+
+  /// No description provided for @bankPermissionNotGrantedTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Permesso notifiche bancarie non attivo'**
+  String get bankPermissionNotGrantedTitle;
+
+  /// No description provided for @bankPermissionGrantedTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Accesso notifiche Android attivo'**
+  String get bankPermissionGrantedTitle;
+
+  /// No description provided for @bankPermissionNotGrantedSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Tocca per abilitare BankTracker nelle impostazioni Android.'**
+  String get bankPermissionNotGrantedSubtitle;
+
+  /// No description provided for @bankPermissionGrantedSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'BankTracker ascolta in locale le notifiche delle app selezionate.'**
+  String get bankPermissionGrantedSubtitle;
+
+  /// No description provided for @bankListenerDisconnectedSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Permesso attivo ma Android/MIUI ha scollegato il servizio. Tocca Ricollega e abilita Avvio automatico.'**
+  String get bankListenerDisconnectedSubtitle;
+
+  /// No description provided for @enableBtn.
+  ///
+  /// In it, this message translates to:
+  /// **'Attiva'**
+  String get enableBtn;
+
+  /// No description provided for @autostartBatterySubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Su Xiaomi/MIUI attiva Avvio automatico e imposta Risparmio energetico su \"Nessuna restrizione\"'**
+  String get autostartBatterySubtitle;
+
+  /// No description provided for @publicEditionTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Edizione Pubblica'**
+  String get publicEditionTitle;
+
+  /// No description provided for @publicEditionSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Questa edizione non richiede il permesso sensibile di lettura notifiche (così si installa senza blocchi Play Protect). Puoi usare Import CSV, Backup JSON e il Simulatore Parser.'**
+  String get publicEditionSubtitle;
+
+  /// No description provided for @autoCaptureBankNotifTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Cattura automatica notifiche bancarie'**
+  String get autoCaptureBankNotifTitle;
+
+  /// No description provided for @autoCaptureBankNotifSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Riconosce sia pagamenti (uscite) sia accrediti/bonifici (entrate) da qualsiasi banca o wallet'**
+  String get autoCaptureBankNotifSubtitle;
+
+  /// No description provided for @monitoredAppsTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'App bancarie e wallet monitorate'**
+  String get monitoredAppsTitle;
+
+  /// No description provided for @monitoredAppsSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'{count} app selezionate (BPER, Intesa, Revolut, PostePay, Wallet...)'**
+  String monitoredAppsSubtitle(Object count);
+
+  /// No description provided for @simulateNotifTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Simula / Testa lettura notifica'**
+  String get simulateNotifTitle;
+
+  /// No description provided for @simulateNotifSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Incolla un testo di notifica della tua banca per verificarne il riconoscimento'**
+  String get simulateNotifSubtitle;
+
+  /// No description provided for @categoriesActiveSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'{count} categorie attive (crea, modifica o elimina)'**
+  String categoriesActiveSubtitle(Object count);
+
+  /// No description provided for @exportBackupSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Salva tutto per trasferire o ripristinare i dati su Android e iPhone'**
+  String get exportBackupSubtitle;
+
+  /// No description provided for @backupSavedSnack.
+  ///
+  /// In it, this message translates to:
+  /// **'Backup salvato: {path}'**
+  String backupSavedSnack(Object path);
+
+  /// No description provided for @restoreBackupSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Sostituisce i dati correnti con un file di backup BankTracker'**
+  String get restoreBackupSubtitle;
+
+  /// No description provided for @backupRestoredSnack.
+  ///
+  /// In it, this message translates to:
+  /// **'Backup ripristinato con successo!'**
+  String get backupRestoredSnack;
+
+  /// No description provided for @noValidBackupSelectedSnack.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun backup valido selezionato.'**
+  String get noValidBackupSelectedSnack;
+
+  /// No description provided for @exportCsvSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Compatibile con Excel e LibreOffice Calc'**
+  String get exportCsvSubtitle;
+
+  /// No description provided for @csvExportedSnack.
+  ///
+  /// In it, this message translates to:
+  /// **'CSV esportato: {path}'**
+  String csvExportedSnack(Object path);
+
+  /// No description provided for @loadDemoSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Popola conti, fisse, salvadanai e grafici di prova'**
+  String get loadDemoSubtitle;
+
+  /// No description provided for @demoDataLoadedSnack.
+  ///
+  /// In it, this message translates to:
+  /// **'Dati demo caricati!'**
+  String get demoDataLoadedSnack;
+
+  /// No description provided for @offlinePrivateFooter.
+  ///
+  /// In it, this message translates to:
+  /// **'BankTracker • 100% Offline & Privato'**
+  String get offlinePrivateFooter;
+
+  /// No description provided for @applePayGuideTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Automazione Apple Pay (iOS 16+)'**
+  String get applePayGuideTitle;
+
+  /// No description provided for @applePayGuideIntro.
+  ///
+  /// In it, this message translates to:
+  /// **'iOS non permette alle app di leggere le notifiche bancarie, ma puoi registrare in automatico ogni pagamento Apple Pay (iPhone e Apple Watch) in 30 secondi con Comandi Rapidi:'**
+  String get applePayGuideIntro;
+
+  /// No description provided for @applePayGuideStep1.
+  ///
+  /// In it, this message translates to:
+  /// **'Apri l\'app Comandi Rapidi su iPhone → scheda Automazione → tocca + → scegli Transazione.'**
+  String get applePayGuideStep1;
+
+  /// No description provided for @applePayGuideStep2.
+  ///
+  /// In it, this message translates to:
+  /// **'Seleziona le carte Apple Wallet che vuoi monitorare, scegli Esegui immediatamente e premi Avanti.'**
+  String get applePayGuideStep2;
+
+  /// No description provided for @applePayGuideStep3.
+  ///
+  /// In it, this message translates to:
+  /// **'Tocca Nuova automazione vuota → cerca BankTracker → aggiungi l\'azione Registra spesa Apple Pay.'**
+  String get applePayGuideStep3;
+
+  /// No description provided for @applePayGuideStep4.
+  ///
+  /// In it, this message translates to:
+  /// **'Collega i 3 campi all\'input della Transazione: Importo → Importo, Esercente → Commerciante, Carta → Carta o biglietto, poi salva con Fine.'**
+  String get applePayGuideStep4;
+
+  /// No description provided for @applePayGuideHowItWorks.
+  ///
+  /// In it, this message translates to:
+  /// **'Come funziona: la spesa viene salvata in silenzio in background. Se il nome della carta coincide con uno dei tuoi conti (es. Revolut), BankTracker seleziona quel conto in automatico; gli esercenti nuovi finiscono in Inbox \"Da confermare\" e una volta appresi vengono registrati da soli.'**
+  String get applePayGuideHowItWorks;
+
+  /// No description provided for @gotItBtn.
+  ///
+  /// In it, this message translates to:
+  /// **'Ho capito'**
+  String get gotItBtn;
+
+  /// No description provided for @notifSimulatorTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Simulatore Notifica Bancaria'**
+  String get notifSimulatorTitle;
+
+  /// No description provided for @notifTitleField.
+  ///
+  /// In it, this message translates to:
+  /// **'Titolo notifica'**
+  String get notifTitleField;
+
+  /// No description provided for @notifBodyField.
+  ///
+  /// In it, this message translates to:
+  /// **'Testo notifica'**
+  String get notifBodyField;
+
+  /// No description provided for @processNowBtn.
+  ///
+  /// In it, this message translates to:
+  /// **'Elabora ora'**
+  String get processNowBtn;
+
+  /// No description provided for @notifAutoLoggedSnack.
+  ///
+  /// In it, this message translates to:
+  /// **'Riconosciuta e registrata automaticamente!'**
+  String get notifAutoLoggedSnack;
+
+  /// No description provided for @notifNoValidAmountSnack.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun importo valido riconosciuto nella notifica.'**
+  String get notifNoValidAmountSnack;
+
+  /// No description provided for @resetAllConfirmTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Azzera tutti i dati?'**
+  String get resetAllConfirmTitle;
+
+  /// No description provided for @resetAllConfirmContent.
+  ///
+  /// In it, this message translates to:
+  /// **'Verranno eliminati definitivamente movimenti, spese fisse, salvadanai e regole. Fai prima un backup JSON se vuoi conservarli.'**
+  String get resetAllConfirmContent;
+
+  /// No description provided for @resetAllBtn.
+  ///
+  /// In it, this message translates to:
+  /// **'Azzera tutto'**
+  String get resetAllBtn;
+
+  /// No description provided for @monitoredAppsPageTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'App Bancarie Monitorate'**
+  String get monitoredAppsPageTitle;
+
+  /// No description provided for @searchBankAppHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Cerca banca, wallet o app...'**
+  String get searchBankAppHint;
+
+  /// No description provided for @loadInstalledAppsBtn.
+  ///
+  /// In it, this message translates to:
+  /// **'Carica tutte le app installate sul telefono'**
+  String get loadInstalledAppsBtn;
+
+  /// No description provided for @preconfiguredBanksHeader.
+  ///
+  /// In it, this message translates to:
+  /// **'Banche & Wallet preconfigurati'**
+  String get preconfiguredBanksHeader;
+
+  /// No description provided for @otherInstalledAppsHeader.
+  ///
+  /// In it, this message translates to:
+  /// **'Altre app installate sul telefono'**
+  String get otherInstalledAppsHeader;
+
+  /// No description provided for @merchantRulesPageTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Regole Esercenti'**
+  String get merchantRulesPageTitle;
+
+  /// No description provided for @merchantRulesEmptyHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Quando confermi una notifica bancaria dall\'Inbox, BankTracker memorizza l\'esercente qui per registrarlo in automatico la volta successiva.'**
+  String get merchantRulesEmptyHint;
+
+  /// No description provided for @merchantRuleSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Match: \"{pattern}\" → {category} • {mode}'**
+  String merchantRuleSubtitle(Object pattern, Object category, Object mode);
+
+  /// No description provided for @ruleModeAutoSave.
+  ///
+  /// In it, this message translates to:
+  /// **'Auto-salva'**
+  String get ruleModeAutoSave;
+
+  /// No description provided for @ruleModeInbox.
+  ///
+  /// In it, this message translates to:
+  /// **'Inbox'**
+  String get ruleModeInbox;
+
+  /// No description provided for @categoriesPageTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Categorie'**
+  String get categoriesPageTitle;
+
+  /// No description provided for @newCategoryBtn.
+  ///
+  /// In it, this message translates to:
+  /// **'Nuova Categoria'**
+  String get newCategoryBtn;
+
+  /// No description provided for @editCategoryTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica Categoria'**
+  String get editCategoryTitle;
+
+  /// No description provided for @categoryBudgetSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'{expense} • Budget variabili: {amount}/mese'**
+  String categoryBudgetSubtitle(Object expense, Object amount);
+
+  /// No description provided for @categoryNoBudgetSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'{expense} • Nessun budget'**
+  String categoryNoBudgetSubtitle(Object expense);
+
+  /// No description provided for @incomeCategorySwitch.
+  ///
+  /// In it, this message translates to:
+  /// **'Categoria di entrata'**
+  String get incomeCategorySwitch;
+
+  /// No description provided for @variableMonthlyBudgetField.
+  ///
+  /// In it, this message translates to:
+  /// **'Budget mensile variabili ({symbol}, opzionale)'**
+  String variableMonthlyBudgetField(Object symbol);
+
+  /// No description provided for @variableBudgetHelper.
+  ///
+  /// In it, this message translates to:
+  /// **'Conta solo spese variabili (escluse fisse)'**
+  String get variableBudgetHelper;
 }
 
 class _AppLocalizationsDelegate

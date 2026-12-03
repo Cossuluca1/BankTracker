@@ -20,6 +20,7 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
   late TextEditingController _amountCtrl;
   late TextEditingController _nameCtrl;
   late String _targetAccountId;
+  String? _initialDisplayedName;
   bool _editCurrent = true;
 
   @override
@@ -34,6 +35,17 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
       text: provider.balanceForAccount(acc.id).toStringAsFixed(2),
     );
     _nameCtrl = TextEditingController(text: acc.name);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialDisplayedName == null) {
+      final acc = context.read<BankTrackerProvider>().accountById(_targetAccountId);
+      final displayed = context.l10n.localizedAccountName(acc);
+      _initialDisplayedName = displayed;
+      _nameCtrl.text = displayed;
+    }
   }
 
   @override
@@ -53,7 +65,7 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text(
-        '${l10n.editBalanceTitle}: ${acc.name}',
+        '${l10n.editBalanceTitle}: ${l10n.localizedAccountName(acc)}',
         style: const TextStyle(fontWeight: FontWeight.w800),
       ),
       content: SingleChildScrollView(
@@ -96,8 +108,8 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
             const SizedBox(height: 14),
             Text(
               _editCurrent
-                  ? 'Inserisci la cifra reale che vedi oggi su questa carta/conto:'
-                  : 'Saldo di partenza storico prima delle transazioni registrate:',
+                  ? l10n.realBalanceHelper
+                  : l10n.initialBalanceHelper,
               style: TextStyle(
                 fontSize: 12,
                 color: theme.colorScheme.onSurfaceVariant,
@@ -131,14 +143,15 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Annulla'),
+          child: Text(l10n.cancel),
         ),
         FilledButton(
           onPressed: () async {
             final name = _nameCtrl.text.trim();
             final parsed = double.tryParse(_amountCtrl.text.replaceAll(',', '.'));
             var currentAcc = provider.accountById(_targetAccountId);
-            if (name.isNotEmpty && name != currentAcc.name) {
+            final nameChanged = name.isNotEmpty && name != _initialDisplayedName;
+            if (nameChanged && name != currentAcc.name) {
               currentAcc = currentAcc.copyWith(name: name);
               await provider.saveAccount(currentAcc);
             }
@@ -153,7 +166,7 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
             }
             if (context.mounted) Navigator.of(context).pop();
           },
-          child: const Text('Salva'),
+          child: Text(l10n.save),
         ),
       ],
     );
@@ -166,8 +179,11 @@ Future<void> showAccountFormDialog(
   AccountItem? initial,
 }) async {
   final provider = context.read<BankTrackerProvider>();
+  final l10n = context.l10n;
   final isNew = initial == null;
-  final nameCtrl = TextEditingController(text: initial?.name ?? '');
+  final initialDisplayedName =
+      initial != null ? l10n.localizedAccountName(initial) : '';
+  final nameCtrl = TextEditingController(text: initialDisplayedName);
   final balCtrl = TextEditingController(
     text: initial != null
         ? provider.balanceForAccount(initial.id).toStringAsFixed(2)
@@ -191,10 +207,12 @@ Future<void> showAccountFormDialog(
   await showDialog<void>(
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => AlertDialog(
+      builder: (ctx, setState) {
+        final dlgL10n = ctx.l10n;
+        return AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          isNew ? 'Nuovo Conto / Carta' : 'Modifica Conto',
+          isNew ? dlgL10n.newAccountDialogTitle : dlgL10n.editAccountDialogTitle,
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         content: SingleChildScrollView(
@@ -205,9 +223,9 @@ Future<void> showAccountFormDialog(
               TextField(
                 controller: nameCtrl,
                 autofocus: isNew,
-                decoration: const InputDecoration(
-                  labelText: 'Nome conto *',
-                  hintText: 'Es. BPER, PostePay, Revolut, Contanti',
+                decoration: InputDecoration(
+                  labelText: dlgL10n.accountNameRequiredLabel,
+                  hintText: dlgL10n.accountNameHint,
                   isDense: true,
                 ),
               ),
@@ -223,8 +241,8 @@ Future<void> showAccountFormDialog(
                 ],
                 decoration: InputDecoration(
                   labelText: isNew
-                      ? MoneyFormatter.currencyLabel('Saldo attuale')
-                      : MoneyFormatter.currencyLabel('Saldo reale oggi'),
+                      ? dlgL10n.currentBalanceWithSymbol(MoneyFormatter.currencySymbol)
+                      : dlgL10n.realBalanceTodayWithSymbol(MoneyFormatter.currencySymbol),
                   prefixIcon: Icon(MoneyFormatter.currencyIcon),
                   isDense: true,
                 ),
@@ -234,20 +252,20 @@ Future<void> showAccountFormDialog(
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: const Text(
-                    'Conto predefinito',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  title: Text(
+                    dlgL10n.defaultAccountTitle,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
-                  subtitle: const Text(
-                    'Usato di default per notifiche bancarie e nuove spese',
-                    style: TextStyle(fontSize: 11),
+                  subtitle: Text(
+                    dlgL10n.defaultAccountSubtitle,
+                    style: const TextStyle(fontSize: 11),
                   ),
                   value: isDefault,
                   onChanged: (v) => setState(() => isDefault = v),
                 ),
               ],
               const SizedBox(height: 8),
-              const Text('Icona', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              Text(dlgL10n.iconLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
@@ -280,7 +298,7 @@ Future<void> showAccountFormDialog(
                 }).toList(),
               ),
               const SizedBox(height: 12),
-              const Text('Colore', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              Text(dlgL10n.colorLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
@@ -320,19 +338,19 @@ Future<void> showAccountFormDialog(
                 final ok = await showDialog<bool>(
                   context: ctx,
                   builder: (dCtx) => AlertDialog(
-                    title: const Text('Elimina conto'),
+                    title: Text(dlgL10n.deleteAccountTitle),
                     content: Text(
-                      'Eliminare "${initial.name}"?\nI movimenti e le fisse collegate verranno spostati sul conto predefinito.',
+                      dlgL10n.deleteAccountConfirm(dlgL10n.localizedAccountName(initial)),
                     ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.of(dCtx).pop(false),
-                        child: const Text('Annulla'),
+                        child: Text(dlgL10n.cancel),
                       ),
                       FilledButton(
                         style: FilledButton.styleFrom(backgroundColor: AppColors.expense),
                         onPressed: () => Navigator.of(dCtx).pop(true),
-                        child: const Text('Elimina'),
+                        child: Text(dlgL10n.delete),
                       ),
                     ],
                   ),
@@ -342,11 +360,11 @@ Future<void> showAccountFormDialog(
                   if (ctx.mounted) Navigator.of(ctx).pop();
                 }
               },
-              child: const Text('Elimina'),
+              child: Text(dlgL10n.delete),
             ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Annulla'),
+            child: Text(dlgL10n.cancel),
           ),
           FilledButton(
             onPressed: () async {
@@ -367,9 +385,11 @@ Future<void> showAccountFormDialog(
                   isNew: true,
                 );
               } else {
+                final savedName =
+                    name == initialDisplayedName ? initial.name : name;
                 await provider.saveAccount(
                   initial.copyWith(
-                    name: name,
+                    name: savedName,
                     iconKey: iconKey,
                     colorValue: colorVal,
                     isDefault: isDefault,
@@ -379,10 +399,11 @@ Future<void> showAccountFormDialog(
               }
               if (ctx.mounted) Navigator.of(ctx).pop();
             },
-            child: const Text('Salva'),
+            child: Text(dlgL10n.save),
           ),
         ],
-      ),
+      );
+      },
     ),
   );
 }
@@ -407,11 +428,13 @@ Future<void> showAccountTransferDialog(
   await showDialog<void>(
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => AlertDialog(
+      builder: (ctx, setState) {
+        final l10n = ctx.l10n;
+        return AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Giroconto tra Conti',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          l10n.transferBetweenAccountsTitle,
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -419,7 +442,7 @@ Future<void> showAccountTransferDialog(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Sposta denaro tra due conti senza contarlo come spesa o entrata nelle statistiche.',
+                l10n.transferDialogDesc,
                 style: TextStyle(
                   fontSize: 12,
                   color: Theme.of(ctx).colorScheme.onSurfaceVariant,
@@ -429,8 +452,8 @@ Future<void> showAccountTransferDialog(
               DropdownButtonFormField<String>(
                 initialValue: fromId,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Da conto',
+                decoration: InputDecoration(
+                  labelText: l10n.fromAccount,
                   isDense: true,
                 ),
                 items: accounts.map((a) {
@@ -440,7 +463,7 @@ Future<void> showAccountTransferDialog(
                       children: [
                         Icon(a.icon, size: 17, color: a.color),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(a.name, overflow: TextOverflow.ellipsis)),
+                        Expanded(child: Text(l10n.localizedAccountName(a), overflow: TextOverflow.ellipsis)),
                       ],
                     ),
                   );
@@ -459,8 +482,8 @@ Future<void> showAccountTransferDialog(
               DropdownButtonFormField<String>(
                 initialValue: toId,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'A conto',
+                decoration: InputDecoration(
+                  labelText: l10n.toAccount,
                   isDense: true,
                 ),
                 items: accounts.where((a) => a.id != fromId).map((a) {
@@ -470,7 +493,7 @@ Future<void> showAccountTransferDialog(
                       children: [
                         Icon(a.icon, size: 17, color: a.color),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(a.name, overflow: TextOverflow.ellipsis)),
+                        Expanded(child: Text(l10n.localizedAccountName(a), overflow: TextOverflow.ellipsis)),
                       ],
                     ),
                   );
@@ -488,7 +511,7 @@ Future<void> showAccountTransferDialog(
                   FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),
                 ],
                 decoration: InputDecoration(
-                  labelText: '${MoneyFormatter.currencyLabel('Importo')} *',
+                  labelText: '${l10n.amountWithSymbol(MoneyFormatter.currencySymbol)} *',
                   prefixIcon: Icon(MoneyFormatter.currencyIcon),
                   isDense: true,
                 ),
@@ -496,8 +519,8 @@ Future<void> showAccountTransferDialog(
               const SizedBox(height: 10),
               TextField(
                 controller: notesCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Note (opzionale)',
+                decoration: InputDecoration(
+                  labelText: l10n.notesOptional,
                   isDense: true,
                 ),
               ),
@@ -507,11 +530,11 @@ Future<void> showAccountTransferDialog(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Annulla'),
+            child: Text(l10n.cancel),
           ),
           FilledButton.icon(
             icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-            label: const Text('Trasferisci'),
+            label: Text(l10n.transferBtn),
             onPressed: () async {
               final amt = double.tryParse(amountCtrl.text.replaceAll(',', '.'));
               if (amt == null || amt <= 0 || fromId == toId) return;
@@ -525,7 +548,8 @@ Future<void> showAccountTransferDialog(
             },
           ),
         ],
-      ),
+      );
+      },
     ),
   );
 }

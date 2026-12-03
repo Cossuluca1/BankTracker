@@ -420,11 +420,11 @@ class _RecurringScreenState extends State<RecurringScreen> {
                         Text(
                           rec.isPeriodic
                               ? (provider.accounts.length > 1
-                                  ? '${cat.name} • ${provider.accountById(rec.accountId).name} • $freqLabel'
-                                  : '${cat.name} • $freqLabel ($dueStr)')
+                                  ? '${l10n.localizedCategoryName(cat)} • ${l10n.localizedAccountName(provider.accountById(rec.accountId))} • $freqLabel'
+                                  : '${l10n.localizedCategoryName(cat)} • $freqLabel ($dueStr)')
                               : (provider.accounts.length > 1
-                                  ? '${cat.name} • ${provider.accountById(rec.accountId).name} • ${l10n.dayNumber(rec.dayOfMonth)}'
-                                  : '${cat.name} • ${l10n.dayNumber(rec.dayOfMonth)}'),
+                                  ? '${l10n.localizedCategoryName(cat)} • ${l10n.localizedAccountName(provider.accountById(rec.accountId))} • ${l10n.dayNumber(rec.dayOfMonth)}'
+                                  : '${l10n.localizedCategoryName(cat)} • ${l10n.dayNumber(rec.dayOfMonth)}'),
                           style: TextStyle(
                             fontSize: 12,
                             color: theme.colorScheme.onSurfaceVariant,
@@ -503,9 +503,13 @@ class _RecurringScreenState extends State<RecurringScreen> {
                                 ),
                                 Text(
                                   rec.isInstallment
-                                      ? (rec.reserveAllRemaining
-                                          ? 'Residuo: $remInst ${remInst == 1 ? l10n.installmentWordSingular : l10n.installmentWordPlural} (${MoneyFormatter.format(remAmount, discreet: discreet)})'
-                                          : 'Residuo: $remInst ${remInst == 1 ? l10n.installmentWordSingular : l10n.installmentWordPlural} (${MoneyFormatter.format(remAmount, discreet: discreet)})')
+                                      ? l10n.remainingInstallmentsLabel(
+                                          remInst,
+                                          remInst == 1
+                                              ? l10n.installmentWordSingular
+                                              : l10n.installmentWordPlural,
+                                          MoneyFormatter.format(remAmount, discreet: discreet),
+                                        )
                                       : (rec.isPeriodic
                                           ? (isWithinReserveWindow
                                               ? l10n.periodicWithin40Subtitle(daysUntilDue)
@@ -577,7 +581,14 @@ class _RecurringScreenState extends State<RecurringScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Completata ($paidInst/${rec.totalInstallments} ${rec.totalInstallments == 1 ? "rata" : "rate"} • Totale ${MoneyFormatter.format(rec.totalPlanAmount ?? rec.amount, discreet: discreet)})',
+                          l10n.completedPlanSummary(
+                            paidInst,
+                            rec.totalInstallments!,
+                            rec.totalInstallments == 1
+                                ? l10n.installmentWordSingular
+                                : l10n.installmentWordPlural,
+                            MoneyFormatter.format(rec.totalPlanAmount ?? rec.amount, discreet: discreet),
+                          ),
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -591,8 +602,8 @@ class _RecurringScreenState extends State<RecurringScreen> {
                           value: rec.totalInstallments!,
                           min: paidInst > 1 ? paidInst : 1,
                           max: 60,
-                          suffix: 'rate',
-                          singularSuffix: 'rata',
+                          suffix: l10n.installmentWordPlural,
+                          singularSuffix: l10n.installmentWordSingular,
                           onChanged: (val) =>
                               provider.updateRecurringInstallments(rec, val),
                         ),
@@ -691,8 +702,8 @@ class _RecurringScreenState extends State<RecurringScreen> {
                             : theme.colorScheme.onSurfaceVariant,
                       ),
                       tooltip: rec.reserveAllRemaining
-                          ? 'Blocca tutte le rate residue (tocca per scalare solo il mese)'
-                          : 'Scala solo il mese (tocca per bloccare tutte le rate residue)',
+                          ? l10n.reserveAllTooltipOn
+                          : l10n.reserveAllTooltipOff,
                       onPressed: () => provider.toggleRecurringReserveAll(
                         rec,
                         !rec.reserveAllRemaining,

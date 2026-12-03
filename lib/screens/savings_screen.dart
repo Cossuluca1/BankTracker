@@ -97,7 +97,7 @@ class SavingsScreen extends StatelessWidget {
                             Text(
                               provider.accounts.length > 1
                                   ? l10n.allAccounts
-                                  : provider.accountName,
+                                  : l10n.localizedAccountName(provider.defaultAccount),
                               style: const TextStyle(
                                 color: AppColors.heroTextMuted,
                                 fontSize: 11.5,
@@ -163,9 +163,9 @@ class SavingsScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  'Ogni versamento sposta soldi dal conto principale al salvadanaio senza risultare una spesa nelle statistiche.',
-                  style: TextStyle(
+                Text(
+                  l10n.savingsHeroHint,
+                  style: const TextStyle(
                     color: AppColors.heroTextMuted,
                     fontSize: 12,
                     height: 1.35,
@@ -197,13 +197,13 @@ class SavingsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'Nessun salvadanaio ancora creato',
+                      l10n.noSavingsTitle,
                       style: theme.textTheme.titleMedium,
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Crea conti risparmio separati (es. Fondo Emergenze, Libretto, Vacanze) e sposta fondi con un tocco.',
+                      l10n.noSavingsSubtitle,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall,
                     ),
@@ -253,7 +253,7 @@ class SavingsScreen extends StatelessWidget {
                                   ),
                                   if (pot.targetAmount != null && pot.targetAmount! > 0)
                                     Text(
-                                      'Obiettivo: ${MoneyFormatter.format(pot.targetAmount!, discreet: discreet)}',
+                                      l10n.goalAmountLabel(MoneyFormatter.format(pot.targetAmount!, discreet: discreet)),
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: theme.colorScheme.onSurfaceVariant,
@@ -285,7 +285,7 @@ class SavingsScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${(progress * 100).toStringAsFixed(0)}% raggiunto',
+                            l10n.percentReachedLabel((progress * 100).toStringAsFixed(0)),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
@@ -301,7 +301,7 @@ class SavingsScreen extends StatelessWidget {
                             Expanded(
                               child: FilledButton.tonalIcon(
                                 icon: const Icon(Icons.arrow_downward_rounded, size: 16),
-                                label: const Text('Versa', style: TextStyle(fontSize: 12.5)),
+                                label: Text(l10n.depositBtn, style: const TextStyle(fontSize: 12.5)),
                                 onPressed: () => _openTransferDialog(
                                   context,
                                   pot: pot,
@@ -313,7 +313,7 @@ class SavingsScreen extends StatelessWidget {
                             Expanded(
                               child: OutlinedButton.icon(
                                 icon: const Icon(Icons.arrow_upward_rounded, size: 16),
-                                label: const Text('Preleva', style: TextStyle(fontSize: 12.5)),
+                                label: Text(l10n.withdrawBtn, style: const TextStyle(fontSize: 12.5)),
                                 onPressed: pot.balance > 0
                                     ? () => _openTransferDialog(
                                           context,
@@ -360,17 +360,19 @@ class SavingsScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) {
+          final l10n = ctx.l10n;
           final acc = provider.accountById(selectedAccountId);
+          final accName = l10n.localizedAccountName(acc);
           return AlertDialog(
-            title: Text(isDeposit ? 'Versa in ${pot.name}' : 'Preleva da ${pot.name}'),
+            title: Text(isDeposit ? l10n.depositToPotTitle(pot.name) : l10n.withdrawFromPotTitle(pot.name)),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   isDeposit
-                      ? 'I soldi verranno spostati da ${acc.name} a ${pot.name}.'
-                      : 'I soldi verranno riportati da ${pot.name} su ${acc.name}.',
+                      ? l10n.depositTransferDesc(accName, pot.name)
+                      : l10n.withdrawTransferDesc(pot.name, accName),
                   style: TextStyle(
                     fontSize: 12,
                     color: Theme.of(ctx).colorScheme.onSurfaceVariant,
@@ -382,7 +384,7 @@ class SavingsScreen extends StatelessWidget {
                     initialValue: selectedAccountId,
                     isExpanded: true,
                     decoration: InputDecoration(
-                      labelText: isDeposit ? 'Da conto' : 'Su conto',
+                      labelText: isDeposit ? l10n.fromAccount : l10n.toAccount,
                       isDense: true,
                     ),
                     items: provider.accounts.map((a) {
@@ -392,7 +394,7 @@ class SavingsScreen extends StatelessWidget {
                           children: [
                             Icon(a.icon, size: 17, color: a.color),
                             const SizedBox(width: 8),
-                            Expanded(child: Text(a.name, overflow: TextOverflow.ellipsis)),
+                            Expanded(child: Text(l10n.localizedAccountName(a), overflow: TextOverflow.ellipsis)),
                           ],
                         ),
                       );
@@ -411,22 +413,22 @@ class SavingsScreen extends StatelessWidget {
                     FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),
                   ],
                   decoration: InputDecoration(
-                    labelText: MoneyFormatter.currencyLabel('Importo'),
+                    labelText: l10n.amountWithSymbol(MoneyFormatter.currencySymbol),
                     prefixIcon: Icon(MoneyFormatter.currencyIcon),
                   ),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: notesCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Note (opzionale)',
+                  decoration: InputDecoration(
+                    labelText: l10n.notesOptional,
                     isDense: true,
                   ),
                 ),
               ],
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Annulla')),
+              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(l10n.cancel)),
               FilledButton(
                 onPressed: () async {
                   final amt = double.tryParse(amountCtrl.text.replaceAll(',', '.'));
@@ -448,7 +450,7 @@ class SavingsScreen extends StatelessWidget {
                   }
                   if (ctx.mounted) Navigator.of(ctx).pop();
                 },
-                child: Text(isDeposit ? 'Versa' : 'Preleva'),
+                child: Text(isDeposit ? l10n.depositBtn : l10n.withdrawBtn),
               ),
             ],
           );
@@ -471,8 +473,10 @@ class SavingsScreen extends StatelessWidget {
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(initial == null ? 'Nuovo Salvadanaio' : 'Modifica Salvadanaio'),
+        builder: (ctx, setState) {
+          final l10n = ctx.l10n;
+          return AlertDialog(
+          title: Text(initial == null ? l10n.newPotBtn : l10n.editPotTitle),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -480,9 +484,9 @@ class SavingsScreen extends StatelessWidget {
               children: [
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nome *',
-                    hintText: 'Es. Fondo Emergenze, Conto Deposito',
+                  decoration: InputDecoration(
+                    labelText: l10n.nameRequiredLabel,
+                    hintText: l10n.potNameHint,
                     isDense: true,
                   ),
                 ),
@@ -494,7 +498,7 @@ class SavingsScreen extends StatelessWidget {
                     FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),
                   ],
                   decoration: InputDecoration(
-                    labelText: MoneyFormatter.currencyLabel('Saldo attuale'),
+                    labelText: l10n.currentBalanceWithSymbol(MoneyFormatter.currencySymbol),
                     isDense: true,
                   ),
                 ),
@@ -506,13 +510,13 @@ class SavingsScreen extends StatelessWidget {
                     FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),
                   ],
                   decoration: InputDecoration(
-                    labelText: MoneyFormatter.currencyLabel('Obiettivo opzionale'),
-                    hintText: 'Lascia vuoto se non serve',
+                    labelText: l10n.optionalGoalWithSymbol(MoneyFormatter.currencySymbol),
+                    hintText: l10n.leaveEmptyIfNotNeeded,
                     isDense: true,
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text('Icona', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                Text(l10n.iconLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
@@ -550,7 +554,7 @@ class SavingsScreen extends StatelessWidget {
                   }).toList(),
                 ),
                 const SizedBox(height: 12),
-                const Text('Colore', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                Text(l10n.colorLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
@@ -578,7 +582,7 @@ class SavingsScreen extends StatelessWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Annulla')),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(l10n.cancel)),
             FilledButton(
               onPressed: () async {
                 final name = nameCtrl.text.trim();
@@ -600,26 +604,28 @@ class SavingsScreen extends StatelessWidget {
                     );
                 if (ctx.mounted) Navigator.of(ctx).pop();
               },
-              child: const Text('Salva'),
+              child: Text(l10n.save),
             ),
           ],
-        ),
+        );
+        },
       ),
     );
   }
 
   Future<void> _confirmDelete(BuildContext context, SavingsPot pot) async {
+    final l10n = context.l10n;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Elimina salvadanaio'),
-        content: Text('Eliminare "${pot.name}"?'),
+        title: Text(l10n.deletePotTitle),
+        content: Text(l10n.deletePotConfirm(pot.name)),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Annulla')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(l10n.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.expense),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Elimina'),
+            child: Text(l10n.delete),
           ),
         ],
       ),

@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/analytics_models.dart';
 import '../theme/app_theme.dart';
 
@@ -24,8 +25,9 @@ class CashFlowBarChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     if (data.isEmpty) {
-      return const SizedBox(height: 150, child: Center(child: Text('Nessun dato')));
+      return SizedBox(height: 150, child: Center(child: Text(l10n.noDataShort)));
     }
 
     double maxVal = 10.0;
@@ -54,12 +56,12 @@ class CashFlowBarChart extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           alignment: WrapAlignment.spaceBetween,
           children: [
-            const Row(
+            Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _LegendDot(color: AppColors.income, label: 'Entrate'),
-                SizedBox(width: 14),
-                _LegendDot(color: AppColors.expense, label: 'Uscite'),
+                _LegendDot(color: AppColors.income, label: l10n.filterIncome),
+                const SizedBox(width: 14),
+                _LegendDot(color: AppColors.expense, label: l10n.filterExpenses),
               ],
             ),
             Container(
@@ -91,8 +93,11 @@ class CashFlowBarChart extends StatelessWidget {
               child: Semantics(
                 button: true,
                 selected: isSelected,
-                label:
-                    '${m.label}: Entrate ${MoneyFormatter.format(m.income, discreet: discreet)}, Uscite ${MoneyFormatter.format(m.totalExpenses, discreet: discreet)}',
+                label: l10n.cashFlowBarSemantics(
+                  m.label,
+                  MoneyFormatter.format(m.income, discreet: discreet),
+                  MoneyFormatter.format(m.totalExpenses, discreet: discreet),
+                ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
                   onTap: () {
@@ -244,9 +249,10 @@ class CategoryDonutChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final totalFormatted = MoneyFormatter.format(totalExpenses, discreet: discreet);
     return Semantics(
-      label: 'Totale Uscite: $totalFormatted',
+      label: '${l10n.totalExpensesLabel}: $totalFormatted',
       child: SizedBox(
         height: 176,
         width: 176,
@@ -266,7 +272,7 @@ class CategoryDonutChart extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Totale Uscite',
+                    l10n.totalExpensesLabel,
                     style: TextStyle(
                       fontSize: 11.5,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -359,8 +365,9 @@ class NetWorthLineChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     if (data.length < 2) {
-      return const SizedBox(height: 110, child: Center(child: Text('Dati insufficienti')));
+      return SizedBox(height: 110, child: Center(child: Text(l10n.insufficientData)));
     }
 
     final values = data.map((d) => d.endOfMonthNetWorth).toList();
@@ -369,8 +376,10 @@ class NetWorthLineChart extends StatelessWidget {
     final surfaceColor = theme.cardTheme.color ?? theme.colorScheme.surface;
 
     return Semantics(
-      label:
-          'Patrimonio da ${MoneyFormatter.compact(data.first.endOfMonthNetWorth, discreet: discreet)} a ${MoneyFormatter.compact(data.last.endOfMonthNetWorth, discreet: discreet)}',
+      label: l10n.netWorthRangeSemantics(
+        MoneyFormatter.compact(data.first.endOfMonthNetWorth, discreet: discreet),
+        MoneyFormatter.compact(data.last.endOfMonthNetWorth, discreet: discreet),
+      ),
       child: Column(
         children: [
           SizedBox(

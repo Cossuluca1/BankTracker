@@ -45,8 +45,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final filtered = provider.selectedMonthTransactions.where((t) {
       if (_query.isNotEmpty) {
         final q = _query.toLowerCase();
-        final catName = provider.categoryById(t.categoryId).name.toLowerCase();
-        if (!t.title.toLowerCase().contains(q) && !catName.contains(q)) {
+        final cat = provider.categoryById(t.categoryId);
+        final catName = cat.name.toLowerCase();
+        final localizedCatName = l10n.localizedCategoryName(cat).toLowerCase();
+        if (!t.title.toLowerCase().contains(q) &&
+            !catName.contains(q) &&
+            !localizedCatName.contains(q)) {
           return false;
         }
       }
@@ -319,6 +323,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   Future<void> _importCsv(BuildContext context) async {
     final provider = context.read<BankTrackerProvider>();
+    final l10n = context.l10n;
     final preview = await provider.pickAndPreviewCsv();
     if (!context.mounted) return;
     if (preview == null) return;
@@ -328,8 +333,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         SnackBar(
           content: Text(
             preview.duplicateCount > 0
-                ? 'Tutti i ${preview.duplicateCount} movimenti risultano già importati!'
-                : 'Nessun movimento valido trovato nel file CSV.',
+                ? l10n.csvAllDuplicatesSnack(preview.duplicateCount)
+                : l10n.csvNoValidRowsSnack,
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -340,17 +345,19 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Conferma Importazione CSV'),
+        title: Text(l10n.confirmCsvTitle),
         content: Text(
-          'Trovati ${preview.newTransactions.length} nuovi movimenti da importare.\n'
-          'Duplicati saltati: ${preview.duplicateCount}\n'
-          'Righe ignorate: ${preview.skippedInvalidRows}',
+          l10n.csvConfirmContent(
+            preview.newTransactions.length,
+            preview.duplicateCount,
+            preview.skippedInvalidRows,
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Annulla')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(l10n.cancel)),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Importa'),
+            child: Text(l10n.importBtn),
           ),
         ],
       ),
@@ -361,7 +368,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('$count movimenti importati con successo!'),
+            content: Text(l10n.csvImportedSuccessSnack(count)),
             behavior: SnackBarBehavior.floating,
           ),
         );

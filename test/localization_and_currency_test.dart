@@ -2,10 +2,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:spese_app/l10n/l10n_ext.dart';
 import 'package:spese_app/main.dart';
+import 'package:spese_app/models/account_item.dart';
 import 'package:spese_app/models/app_locale_config.dart';
 import 'package:spese_app/models/bank_source_app.dart';
+import 'package:spese_app/models/category_item.dart';
 import 'package:spese_app/models/recurring_expense.dart';
+import 'package:spese_app/models/transaction_item.dart';
 import 'package:spese_app/providers/bank_tracker_provider.dart';
 import 'package:spese_app/services/bank_notification_parser.dart';
 import 'package:spese_app/services/database_helper.dart';
@@ -483,6 +487,135 @@ void main() {
       });
       await tester.pumpAndSettle();
       expect(provider.currency, AppCurrency.gbp);
+
+      await tester.runAsync(() async {
+        MoneyFormatter.configure(localeTag: 'it_IT', currency: AppCurrency.eur);
+        await DatabaseHelper.instance.close();
+      });
+    });
+
+    testWidgets('Analytics screen translates headings, charts, budgets, top merchants, and default categories live while preserving custom renames', (tester) async {
+      tester.view.physicalSize = const Size(520, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      late BankTrackerProvider provider;
+      await tester.runAsync(() async {
+        for (final loc in ['it_IT', 'en_US', 'es_ES', 'fr_FR', 'de_DE']) {
+          await initializeDateFormatting(loc, null);
+        }
+        await DatabaseHelper.setTestDatabasePath(inMemoryDatabasePath);
+        provider = BankTrackerProvider(
+          notifications: NotificationService.withAdapter(_RecordingDeliveryAdapter()),
+          native: _RecordingNativeBridge(),
+          autoInit: false,
+        );
+        await provider.reloadAll();
+        await provider.setLanguagePreference('en');
+        await provider.setCurrentMainBalance(2000.0);
+
+        final now = DateTime.now();
+        await provider.addTransaction(
+          title: 'Whole Foods',
+          amount: 85.0,
+          type: TransactionType.expense,
+          categoryId: 'spesa',
+          date: now,
+        );
+        await provider.addTransaction(
+          title: 'Bistro Roma',
+          amount: 42.0,
+          type: TransactionType.expense,
+          categoryId: 'ristoranti',
+          date: now,
+        );
+
+        // User-renamed default category must keep its custom name
+        final customCat = provider.categoryById('salute').copyWith(name: 'My Gym');
+        await provider.saveCategory(customCat);
+        await provider.addTransaction(
+          title: 'Gym Club',
+          amount: 30.0,
+          type: TransactionType.expense,
+          categoryId: 'salute',
+          date: now,
+        );
+      });
+
+      await tester.pumpWidget(BankTrackerApp(providerOverride: provider));
+      await tester.pumpAndSettle();
+
+      // Default account name translates to English
+      expect(find.textContaining('Main Account'), findsWidgets);
+
+      // Navigate to Analytics tab
+      await tester.tap(find.text('Analytics'));
+      await tester.pumpAndSettle();
+
+      // Top KPI & Charts translated
+      expect(find.text('Analytics & Insights'), findsOneWidget);
+      expect(find.text('Daily avg'), findsOneWidget);
+      expect(find.text('Daily expenses'), findsOneWidget);
+
+      // Scroll to Spending by Category, Top Merchants, and Net Worth Trend
+      final listFinder = find.descendant(
+        of: find.byType(Scaffold).last,
+        matching: find.byType(Scrollable),
+      ).first;
+
+      await tester.scrollUntilVisible(
+        find.text('Spending by Category'),
+        300,
+        scrollable: listFinder,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Spending by Category'), findsOneWidget);
+      expect(find.text('Total Expenses'), findsOneWidget);
+      expect(find.text('Groceries & Food'), findsOneWidget);
+      expect(find.text('Dining & Bars'), findsOneWidget);
+      expect(find.text('My Gym'), findsOneWidget);
+      // Old Italian strings must NOT appear in English mode
+      expect(find.text('Spese per Categoria'), findsNothing);
+      expect(find.text('Spesa & Alimentari'), findsNothing);
+      expect(find.text('Ristoranti & Bar'), findsNothing);
+
+      await tester.scrollUntilVisible(
+        find.text('Top Merchants of the Month'),
+        300,
+        scrollable: listFinder,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Top Merchants of the Month'), findsOneWidget);
+      expect(find.text('1 transaction • Groceries & Food'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Total Net Worth Trend'),
+        300,
+        scrollable: listFinder,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Total Net Worth Trend'), findsOneWidget);
+      expect(find.text('Main account + Savings Pots'), findsOneWidget);
+
+      // Switch to German live and confirm Analytics updates immediately
+      await tester.runAsync(() async {
+        await provider.setLanguagePreference('de');
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('Vermögensentwicklung'), findsOneWidget);
+      expect(find.text('Hauptkonto + Spartöpfe'), findsOneWidget);
+      expect(find.text('Top Händler des Monats'), findsOneWidget);
+
+      // Unit-check localizedCategoryName & localizedAccountName helper directly across locales
+      final l10nFr = lookupAppLocalizations(const Locale('fr'));
+      final spesaCat = CategoryItem.defaultCategories.firstWhere((c) => c.id == 'spesa');
+      expect(l10nFr.localizedCategoryName(spesaCat), 'Courses & Alimentation');
+      expect(l10nFr.localizedCategoryName(spesaCat.copyWith(name: 'Perso')), 'Perso');
+      final mainAcc = AccountItem(id: AccountItem.defaultAccountId, name: 'Conto Principale');
+      expect(l10nFr.localizedAccountName(mainAcc), 'Compte Principal');
+      expect(l10nFr.localizedAccountName(mainAcc.copyWith(name: 'Revolut')), 'Revolut');
 
       await tester.runAsync(() async {
         MoneyFormatter.configure(localeTag: 'it_IT', currency: AppCurrency.eur);

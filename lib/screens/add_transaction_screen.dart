@@ -207,7 +207,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ),
                     decoration: InputDecoration(
                       labelText: (_isExpense && _isFixed && _isInstallment)
-                          ? '${MoneyFormatter.currencyLabel('Importo singola rata')} *'
+                          ? '${l10n.singleInstallmentAmountWithSymbol(MoneyFormatter.currencySymbol)} *'
                           : '${l10n.amountWithSymbol(MoneyFormatter.currencySymbol)} *',
                       hintText: '0.00',
                       prefixIcon: Icon(MoneyFormatter.currencyIcon),
@@ -216,7 +216,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     validator: (v) {
                       final parsed = double.tryParse((v ?? '').replaceAll(',', '.'));
                       if (parsed == null || parsed <= 0) {
-                        return 'Inserisci un importo maggiore di 0';
+                        return l10n.enterValidAmount;
                       }
                       return null;
                     },
@@ -226,15 +226,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     DropdownButtonFormField<String>(
                       initialValue: validAccountId,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Da conto',
-                        prefixIcon: Icon(Icons.outbox_rounded),
+                      decoration: InputDecoration(
+                        labelText: l10n.fromAccount,
+                        prefixIcon: const Icon(Icons.outbox_rounded),
                       ),
                       items: accounts
                           .map((a) => DropdownMenuItem(
                                 value: a.id,
                                 child: Text(
-                                  '${a.name} (${MoneyFormatter.format(provider.balanceForAccount(a.id), discreet: provider.discreetMode)})',
+                                  '${l10n.localizedAccountName(a)} (${MoneyFormatter.format(provider.balanceForAccount(a.id), discreet: provider.discreetMode)})',
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ))
@@ -255,15 +255,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     DropdownButtonFormField<String>(
                       initialValue: validTargetAccountId,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'A conto',
-                        prefixIcon: Icon(Icons.move_to_inbox_rounded),
+                      decoration: InputDecoration(
+                        labelText: l10n.toAccount,
+                        prefixIcon: const Icon(Icons.move_to_inbox_rounded),
                       ),
                       items: targetCandidates
                           .map((a) => DropdownMenuItem(
                                 value: a.id,
                                 child: Text(
-                                  '${a.name} (${MoneyFormatter.format(provider.balanceForAccount(a.id), discreet: provider.discreetMode)})',
+                                  '${l10n.localizedAccountName(a)} (${MoneyFormatter.format(provider.balanceForAccount(a.id), discreet: provider.discreetMode)})',
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ))
@@ -276,7 +276,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Il giroconto sposta fondi tra i tuoi conti senza alterare spese, entrate o budget.',
+                      l10n.transferExplanation,
                       style: TextStyle(
                         fontSize: 12,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -287,14 +287,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       controller: _titleCtrl,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: InputDecoration(
-                        labelText: 'Titolo / Esercente *',
+                        labelText: l10n.merchantTitleLabel,
                         hintText: _isExpense
-                            ? 'Es. Conad, Affitto, PayPal 3 rate'
-                            : 'Es. Stipendio, Rimborso',
+                            ? l10n.expenseTitleHint
+                            : l10n.incomeTitleHint,
                         prefixIcon: const Icon(Icons.storefront_outlined),
                       ),
                       validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Inserisci un titolo'
+                          ? l10n.enterTitleError
                           : null,
                     ),
                     if (accounts.length > 1) ...[
@@ -302,9 +302,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       DropdownButtonFormField<String>(
                         initialValue: validAccountId,
                         isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Conto / Carta',
-                          prefixIcon: Icon(Icons.account_balance_wallet_outlined),
+                        decoration: InputDecoration(
+                          labelText: l10n.accountCard,
+                          prefixIcon: const Icon(Icons.account_balance_wallet_outlined),
                         ),
                         items: accounts
                             .map((a) => DropdownMenuItem(
@@ -315,7 +315,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                       const SizedBox(width: 8),
                                       Flexible(
                                         child: Text(
-                                          a.name,
+                                          l10n.localizedAccountName(a),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
@@ -332,7 +332,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ],
                     const SizedBox(height: 14),
                     Text(
-                      'Categoria',
+                      l10n.category,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -350,7 +350,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             size: 16,
                             color: selected ? Colors.white : cat.color,
                           ),
-                          label: Text(cat.name),
+                          label: Text(l10n.localizedCategoryName(cat)),
                           selected: selected,
                           selectedColor: cat.color,
                           labelStyle: TextStyle(
@@ -378,9 +378,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       }
                     },
                     child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Data',
-                        prefixIcon: Icon(Icons.calendar_today_rounded),
+                      decoration: InputDecoration(
+                        labelText: l10n.dateLabel,
+                        prefixIcon: const Icon(Icons.calendar_today_rounded),
                       ),
                       child: Text(DateFormat('EEEE d MMMM yyyy', provider.effectiveIntlLocale).format(_selectedDate)),
                     ),
@@ -389,11 +389,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Spesa fissa / A rate', style: TextStyle(fontWeight: FontWeight.w700)),
+                      title: Text(l10n.fixedExpenseSwitch, style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text(
                         _isEditing
-                            ? 'Contrassegna come spesa fissa'
-                            : 'Ricorrente ogni mese oppure divisa in N rate',
+                            ? l10n.fixedSwitchEditSubtitle
+                            : l10n.fixedSwitchNewSubtitle,
                         style: const TextStyle(fontSize: 12),
                       ),
                       value: _isFixed,
@@ -411,10 +411,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             reminderMinute: provider.reminderMinute,
                           );
                           final subtitleText = !_enableFutureReminder
-                              ? 'Nessun avviso prima della data scelta'
+                              ? l10n.futureReminderDisabledSubtitle
                               : effectiveTime != null
-                                  ? 'Notifica il ${DateFormat('dd/MM/yyyy').format(effectiveTime)} alle ${effectiveTime.hour.toString().padLeft(2, '0')}:${effectiveTime.minute.toString().padLeft(2, '0')} + avviso in Home'
-                                  : 'Avviso visibile nella schermata Home';
+                                  ? l10n.futureReminderScheduledSubtitle(
+                                      DateFormat('dd/MM/yyyy').format(effectiveTime),
+                                      '${effectiveTime.hour.toString().padLeft(2, '0')}:${effectiveTime.minute.toString().padLeft(2, '0')}',
+                                    )
+                                  : l10n.futureReminderHomeOnlySubtitle;
 
                           return Container(
                             padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
@@ -435,9 +438,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                     Icons.notifications_active_outlined,
                                     color: AppColors.warning,
                                   ),
-                                  title: const Text(
-                                    'Notifica promemoria spesa futura',
-                                    style: TextStyle(
+                                  title: Text(
+                                    l10n.futureReminderTitle,
+                                    style: const TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -458,36 +461,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                         ? _futureRemindDays
                                         : 2,
                                     isExpanded: true,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Anticipo notifica',
+                                    decoration: InputDecoration(
+                                      labelText: l10n.reminderLeadTimeShort,
                                       isDense: true,
                                     ),
-                                    items: const [
-                                      DropdownMenuItem(
-                                        value: 0,
-                                        child: Text('Il giorno stesso'),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 1,
-                                        child: Text('1 giorno prima'),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 2,
-                                        child: Text('2 giorni prima'),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 3,
-                                        child: Text('3 giorni prima'),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 5,
-                                        child: Text('5 giorni prima'),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 7,
-                                        child: Text('7 giorni prima'),
-                                      ),
-                                    ],
+                                    items: const [0, 1, 2, 3, 5, 7]
+                                        .map((d) => DropdownMenuItem(
+                                              value: d,
+                                              child: Text(l10n.advanceDaysLabel(d)),
+                                            ))
+                                        .toList(),
                                     onChanged: (v) {
                                       if (v != null) {
                                         setState(() => _futureRemindDays = v);
@@ -521,16 +504,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 SegmentedButton<bool>(
-                                  segments: const [
+                                  segments: [
                                     ButtonSegment(
                                       value: false,
-                                      label: Text('Ricorrente', style: TextStyle(fontSize: 12)),
-                                      icon: Icon(Icons.all_inclusive_rounded, size: 16),
+                                      label: Text(l10n.recurringModeLabel, style: const TextStyle(fontSize: 12)),
+                                      icon: const Icon(Icons.all_inclusive_rounded, size: 16),
                                     ),
                                     ButtonSegment(
                                       value: true,
-                                      label: Text('A Rate (N mesi)', style: TextStyle(fontSize: 12)),
-                                      icon: Icon(Icons.layers_rounded, size: 16),
+                                      label: Text(l10n.installmentsModeLabel, style: const TextStyle(fontSize: 12)),
+                                      icon: const Icon(Icons.layers_rounded, size: 16),
                                     ),
                                   ],
                                   selected: {_isInstallment},
@@ -541,10 +524,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                   const SizedBox(height: 12),
                                     Row(
                                       children: [
-                                        const Expanded(
+                                        Expanded(
                                           child: Text(
-                                            'Numero totale di rate',
-                                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                            l10n.totalInstallmentsShort,
+                                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                                           ),
                                         ),
                                         Builder(
@@ -567,8 +550,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                               value: safeValue,
                                               min: minRate,
                                               max: 60,
-                                              suffix: 'rate',
-                                              singularSuffix: 'rata',
+                                              suffix: l10n.installmentWordPlural,
+                                              singularSuffix: l10n.installmentWordSingular,
                                               onChanged: (v) =>
                                                   setState(() => _totalInstallments = v),
                                             );
@@ -579,8 +562,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                     const SizedBox(height: 6),
                                     Text(
                                       enteredAmount > 0
-                                          ? 'Totale: ${MoneyFormatter.format(totalPlan)} ($_totalInstallments ${_totalInstallments == 1 ? "rata" : "rate"} da ${MoneyFormatter.format(enteredAmount)}). Al pagamento dell\'ultima rata si chiude da sola.'
-                                          : 'Dura esattamente $_totalInstallments ${_totalInstallments == 1 ? "mese" : "mesi"} e si chiude da sola al termine.',
+                                          ? l10n.installmentTotalClosedSummary(
+                                              MoneyFormatter.format(totalPlan),
+                                              _totalInstallments,
+                                              _totalInstallments == 1
+                                                  ? l10n.installmentWordSingular
+                                                  : l10n.installmentWordPlural,
+                                              MoneyFormatter.format(enteredAmount),
+                                            )
+                                          : (_totalInstallments == 1
+                                              ? l10n.installmentDurationSummarySingle
+                                              : l10n.installmentDurationSummaryPlural(_totalInstallments)),
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         color: theme.colorScheme.onSurfaceVariant,
@@ -589,14 +581,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                   SwitchListTile(
                                     contentPadding: EdgeInsets.zero,
                                     dense: true,
-                                    title: const Text(
-                                      'Blocca tutte le rate residue dal Saldo Spendibile',
-                                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                                    title: Text(
+                                      l10n.reserveAllRemainingTitle,
+                                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                                     ),
                                     subtitle: Text(
                                       _reserveAllRemaining
-                                          ? 'Impegna subito tutte le rate residue sul saldo disponibile'
-                                          : 'Scala solo la rata del mese corrente',
+                                          ? l10n.reserveAllShortSubtitleOn
+                                          : l10n.reserveAllShortSubtitleOff,
                                       style: const TextStyle(fontSize: 11),
                                     ),
                                     value: _reserveAllRemaining,
@@ -611,7 +603,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                     children: RecurringExpense.supportedIntervals.map((months) {
                                       return ChoiceChip(
                                         label: Text(
-                                          RecurringExpense.labelForInterval(months),
+                                          l10n.frequencyLabelFor(months),
                                           style: const TextStyle(fontSize: 11.5),
                                         ),
                                         selected: _intervalMonths == months,
@@ -624,8 +616,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                   const SizedBox(height: 8),
                                   Text(
                                     _intervalMonths > 1
-                                        ? 'Si ripeterà ${l10n.frequencyUnitFor(_intervalMonths)} (${DateFormat('d MMM yyyy', provider.effectiveIntlLocale).format(_selectedDate)})'
-                                        : 'Si ripeterà ogni mese il giorno ${_selectedDate.day} finché non la disattivi.',
+                                        ? l10n.repeatsPeriodicSummary(
+                                            l10n.frequencyUnitFor(_intervalMonths),
+                                            DateFormat('d MMM yyyy', provider.effectiveIntlLocale).format(_selectedDate),
+                                          )
+                                        : l10n.repeatsMonthlyDaySummary(_selectedDate.day),
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: theme.colorScheme.onSurfaceVariant,
@@ -639,14 +634,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                     dense: true,
                                     title: Text(
                                       _isInstallment
-                                          ? '1ª rata già pagata questo mese'
-                                          : 'Già pagata questo mese',
+                                          ? l10n.firstInstallmentAlreadyPaid
+                                          : l10n.alreadyPaidThisMonth,
                                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                                     ),
                                     subtitle: Text(
                                       _alreadyPaidThisMonth
-                                          ? 'Registra subito il pagamento sul conto'
-                                          : 'La mette in attesa nella tab Fisse per questo mese',
+                                          ? l10n.alreadyPaidSubtitleYes
+                                          : l10n.alreadyPaidSubtitleNo,
                                       style: const TextStyle(fontSize: 11.5),
                                     ),
                                     value: _alreadyPaidThisMonth,
@@ -797,17 +792,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   Future<void> _delete() async {
     final tx = widget.initialTransaction;
     if (tx == null) return;
+    final l10n = context.l10n;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Elimina movimento'),
-        content: Text('Vuoi eliminare "${tx.title}"?'),
+        title: Text(l10n.deleteTransactionTitle),
+        content: Text(l10n.deleteTransactionConfirm(tx.title)),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Annulla')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(l10n.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.expense),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Elimina'),
+            child: Text(l10n.delete),
           ),
         ],
       ),

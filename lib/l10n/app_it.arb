@@ -438,5 +438,635 @@
   "rememberMerchantCheckbox": "Ricorda esercente (registra in automatico la prossima volta)",
   "editBalanceTitle": "Riallinea Saldo",
   "realBalanceToday": "Saldo Reale Oggi",
-  "initialBalanceLabel": "Saldo Iniziale"
+  "initialBalanceLabel": "Saldo Iniziale",
+  "catHomeRent": "Casa & Affitto",
+  "catUtilitiesBills": "Utenze & Bollette",
+  "catGroceriesFood": "Spesa & Alimentari",
+  "catDiningBars": "Ristoranti & Bar",
+  "catTransportCar": "Trasporti & Auto",
+  "catSubscriptionsTech": "Abbonamenti & Tech",
+  "catHealthSport": "Salute & Sport",
+  "catShopping": "Shopping",
+  "catSalaryIncome": "Stipendio & Entrate",
+  "catRefundsBonus": "Rimborsi & Bonus",
+  "catSavingsTransfer": "Trasferimento Salvadanaio",
+  "catOther": "Altro",
+  "defaultMainAccountName": "Conto Principale",
+  "dailyAvgLabel": "Media / giorno",
+  "dailyExpensesSubtitle": "Spese giornaliere",
+  "fixedAmountPct": "Fisse: {amount} ({pct}%)",
+  "@fixedAmountPct": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      },
+      "pct": {
+        "type": "Object"
+      }
+    }
+  },
+  "variableAmountPct": "Variabili: {amount} ({pct}%)",
+  "@variableAmountPct": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      },
+      "pct": {
+        "type": "Object"
+      }
+    }
+  },
+  "budgetEmptyHint": "Imposta un budget mensile per le categorie variabili (es. Ristoranti, Shopping, Svago) e ricevi un avviso visivo in Home all'80%.",
+  "budgetOverBy": "Sforato di {amount}",
+  "@budgetOverBy": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "budgetRemaining": "Residuo: {amount}",
+  "@budgetRemaining": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "noExpensesThisMonth": "Nessuna spesa registrata in questo mese",
+  "categoryStatDetails": "{pct}% • Media {dailyAvg}/gg • Media 6M {monthlyAvg}/mese",
+  "@categoryStatDetails": {
+    "placeholders": {
+      "pct": {
+        "type": "Object"
+      },
+      "dailyAvg": {
+        "type": "Object"
+      },
+      "monthlyAvg": {
+        "type": "Object"
+      }
+    }
+  },
+  "topMerchantsOfMonthTitle": "Top Esercenti del Mese",
+  "noMerchantsThisMonth": "Nessun esercente in questo mese",
+  "merchantTxCountSingle": "1 movimento • {category}",
+  "@merchantTxCountSingle": {
+    "placeholders": {
+      "category": {
+        "type": "Object"
+      }
+    }
+  },
+  "merchantTxCountPlural": "{count} movimenti • {category}",
+  "@merchantTxCountPlural": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      },
+      "category": {
+        "type": "Object"
+      }
+    }
+  },
+  "allAccountsPlusSavings": "Tutti i conti + Salvadanai",
+  "mainAccountPlusSavings": "Conto principale + Salvadanai",
+  "manageBudgetsSheetTitle": "Budget Mensili per Categoria",
+  "manageBudgetsSheetSubtitle": "Conta solo le spese variabili del mese (escluse spese fisse e giroconti).",
+  "budgetLimitPerMonth": "Limite: {amount} / mese",
+  "@budgetLimitPerMonth": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "noBudgetSet": "Nessun budget impostato",
+  "budgetDialogTitle": "Budget {category}",
+  "@budgetDialogTitle": {
+    "placeholders": {
+      "category": {
+        "type": "Object"
+      }
+    }
+  },
+  "budgetDialogDescription": "Imposta il tetto mensile per le spese variabili in \"{category}\". Lascia vuoto per rimuovere il budget.",
+  "@budgetDialogDescription": {
+    "placeholders": {
+      "category": {
+        "type": "Object"
+      }
+    }
+  },
+  "monthlyBudgetField": "Budget mensile ({symbol})",
+  "@monthlyBudgetField": {
+    "placeholders": {
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "budgetHintExample": "Es. 250.00",
+  "removeBtn": "Rimuovi",
+  "vsPrevMonthEmpty": "vs mese prec. —",
+  "noDataShort": "Nessun dato",
+  "cashFlowBarSemantics": "{month}: Entrate {income}, Uscite {expenses}",
+  "@cashFlowBarSemantics": {
+    "placeholders": {
+      "month": {
+        "type": "Object"
+      },
+      "income": {
+        "type": "Object"
+      },
+      "expenses": {
+        "type": "Object"
+      }
+    }
+  },
+  "totalExpensesLabel": "Totale Uscite",
+  "insufficientData": "Dati insufficienti",
+  "netWorthRangeSemantics": "Patrimonio da {start} a {end}",
+  "@netWorthRangeSemantics": {
+    "placeholders": {
+      "start": {
+        "type": "Object"
+      },
+      "end": {
+        "type": "Object"
+      }
+    }
+  },
+  "dueSoonCountSingle": "1 spesa in arrivo nei prossimi giorni",
+  "dueSoonCountPlural": "{count} spese in arrivo nei prossimi giorni",
+  "@dueSoonCountPlural": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "remainingInstallmentsLabel": "Residuo: {count} {unit} ({amount})",
+  "@remainingInstallmentsLabel": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      },
+      "unit": {
+        "type": "Object"
+      },
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "completedPlanSummary": "Completata ({paid}/{total} {unit} • Totale {amount})",
+  "@completedPlanSummary": {
+    "placeholders": {
+      "paid": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      },
+      "unit": {
+        "type": "Object"
+      },
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "reserveAllTooltipOn": "Blocca tutte le rate residue (tocca per scalare solo il mese)",
+  "reserveAllTooltipOff": "Scala solo il mese (tocca per bloccare tutte le rate residue)",
+  "installmentExpenseNameLabel": "Nome spesa a rate *",
+  "fixedExpenseNameLabel": "Nome spesa fissa *",
+  "installmentExpenseNameHint": "Es. PayPal 3 rate, Finanziamento Auto",
+  "periodicExpenseNameHint": "Es. Bollo Auto, Assicurazione, TARI, Luce",
+  "monthlyExpenseNameHint": "Es. Affitto, Palestra, Netflix",
+  "planTotalSummary": "Totale piano: {total} ({count} × {single})",
+  "@planTotalSummary": {
+    "placeholders": {
+      "total": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      },
+      "single": {
+        "type": "Object"
+      }
+    }
+  },
+  "alreadyLoggedInAppCount": "Già registrate nell'app: {count}",
+  "@alreadyLoggedInAppCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "reserveAllSubtitleOn": "Sottrae subito l'intero residuo dal saldo disponibile (ideale per 3–6 rate)",
+  "reserveAllSubtitleOff": "Scala solo la rata del mese corrente (ideale per finanziamenti lunghi)",
+  "bankKeywordDedupHint": "Es. netflix, klarna, paypal, affitto",
+  "decreaseTooltip": "Diminuisci",
+  "increaseTooltip": "Aumenta",
+  "csvAllDuplicatesSnack": "Tutti i {count} movimenti risultano già importati!",
+  "@csvAllDuplicatesSnack": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "csvNoValidRowsSnack": "Nessun movimento valido trovato nel file CSV.",
+  "csvConfirmContent": "Trovati {newCount} nuovi movimenti da importare.\nDuplicati saltati: {duplicates}\nRighe ignorate: {skipped}",
+  "@csvConfirmContent": {
+    "placeholders": {
+      "newCount": {
+        "type": "Object"
+      },
+      "duplicates": {
+        "type": "Object"
+      },
+      "skipped": {
+        "type": "Object"
+      }
+    }
+  },
+  "csvImportedSuccessSnack": "{count} movimenti importati con successo!",
+  "@csvImportedSuccessSnack": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "accountTransferInfoDialog": "Giroconto tra conti del {date}.\nSe lo elimini, i saldi di entrambi i conti verranno aggiornati automaticamente.",
+  "@accountTransferInfoDialog": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "savingsTransferInfoDialog": "Trasferimento salvadanaio del {date}.\nSe lo elimini, il saldo del salvadanaio verrà ripristinato automaticamente.",
+  "@savingsTransferInfoDialog": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "savingsHeroHint": "Ogni versamento sposta soldi dal conto principale al salvadanaio senza risultare una spesa nelle statistiche.",
+  "noSavingsSubtitle": "Crea conti risparmio separati (es. Fondo Emergenze, Libretto, Vacanze) e sposta fondi con un tocco.",
+  "goalAmountLabel": "Obiettivo: {amount}",
+  "@goalAmountLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "percentReachedLabel": "{pct}% raggiunto",
+  "@percentReachedLabel": {
+    "placeholders": {
+      "pct": {
+        "type": "Object"
+      }
+    }
+  },
+  "depositToPotTitle": "Versa in {pot}",
+  "@depositToPotTitle": {
+    "placeholders": {
+      "pot": {
+        "type": "Object"
+      }
+    }
+  },
+  "withdrawFromPotTitle": "Preleva da {pot}",
+  "@withdrawFromPotTitle": {
+    "placeholders": {
+      "pot": {
+        "type": "Object"
+      }
+    }
+  },
+  "depositTransferDesc": "I soldi verranno spostati da {account} a {pot}.",
+  "@depositTransferDesc": {
+    "placeholders": {
+      "account": {
+        "type": "Object"
+      },
+      "pot": {
+        "type": "Object"
+      }
+    }
+  },
+  "withdrawTransferDesc": "I soldi verranno riportati da {pot} su {account}.",
+  "@withdrawTransferDesc": {
+    "placeholders": {
+      "pot": {
+        "type": "Object"
+      },
+      "account": {
+        "type": "Object"
+      }
+    }
+  },
+  "editPotTitle": "Modifica Salvadanaio",
+  "nameRequiredLabel": "Nome *",
+  "potNameHint": "Es. Fondo Emergenze, Conto Deposito",
+  "currentBalanceWithSymbol": "Saldo attuale ({symbol})",
+  "@currentBalanceWithSymbol": {
+    "placeholders": {
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "optionalGoalWithSymbol": "Obiettivo opzionale ({symbol})",
+  "@optionalGoalWithSymbol": {
+    "placeholders": {
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "leaveEmptyIfNotNeeded": "Lascia vuoto se non serve",
+  "iconLabel": "Icona",
+  "colorLabel": "Colore",
+  "deletePotTitle": "Elimina salvadanaio",
+  "deletePotConfirm": "Eliminare \"{name}\"?",
+  "@deletePotConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "singleInstallmentAmountWithSymbol": "Importo singola rata ({symbol})",
+  "@singleInstallmentAmountWithSymbol": {
+    "placeholders": {
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "transferExplanation": "Il giroconto sposta fondi tra i tuoi conti senza alterare spese, entrate o budget.",
+  "expenseTitleHint": "Es. Conad, Affitto, PayPal 3 rate",
+  "incomeTitleHint": "Es. Stipendio, Rimborso",
+  "enterTitleError": "Inserisci un titolo",
+  "fixedSwitchEditSubtitle": "Contrassegna come spesa fissa",
+  "fixedSwitchNewSubtitle": "Ricorrente ogni mese oppure divisa in N rate",
+  "futureReminderTitle": "Notifica promemoria spesa futura",
+  "futureReminderDisabledSubtitle": "Nessun avviso prima della data scelta",
+  "futureReminderScheduledSubtitle": "Notifica il {date} alle {time} + avviso in Home",
+  "@futureReminderScheduledSubtitle": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      },
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "futureReminderHomeOnlySubtitle": "Avviso visibile nella schermata Home",
+  "reminderLeadTimeShort": "Anticipo notifica",
+  "totalInstallmentsShort": "Numero totale di rate",
+  "installmentTotalClosedSummary": "Totale: {total} ({count} {unit} da {single}). Al pagamento dell'ultima rata si chiude da sola.",
+  "@installmentTotalClosedSummary": {
+    "placeholders": {
+      "total": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      },
+      "unit": {
+        "type": "Object"
+      },
+      "single": {
+        "type": "Object"
+      }
+    }
+  },
+  "installmentDurationSummarySingle": "Dura esattamente 1 mese e si chiude da sola al termine.",
+  "installmentDurationSummaryPlural": "Dura esattamente {count} mesi e si chiude da sola al termine.",
+  "@installmentDurationSummaryPlural": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "reserveAllShortSubtitleOn": "Impegna subito tutte le rate residue sul saldo disponibile",
+  "reserveAllShortSubtitleOff": "Scala solo la rata del mese corrente",
+  "repeatsPeriodicSummary": "Si ripeterà {unit} ({date})",
+  "@repeatsPeriodicSummary": {
+    "placeholders": {
+      "unit": {
+        "type": "Object"
+      },
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "repeatsMonthlyDaySummary": "Si ripeterà ogni mese il giorno {day} finché non la disattivi.",
+  "@repeatsMonthlyDaySummary": {
+    "placeholders": {
+      "day": {
+        "type": "Object"
+      }
+    }
+  },
+  "alreadyPaidSubtitleYes": "Registra subito il pagamento sul conto",
+  "alreadyPaidSubtitleNo": "La mette in attesa nella tab Fisse per questo mese",
+  "realBalanceHelper": "Inserisci la cifra reale che vedi oggi su questa carta/conto:",
+  "initialBalanceHelper": "Saldo di partenza storico prima delle transazioni registrate:",
+  "newAccountDialogTitle": "Nuovo Conto / Carta",
+  "editAccountDialogTitle": "Modifica Conto",
+  "accountNameRequiredLabel": "Nome conto *",
+  "accountNameHint": "Es. BPER, PostePay, Revolut, Contanti",
+  "realBalanceTodayWithSymbol": "Saldo reale oggi ({symbol})",
+  "@realBalanceTodayWithSymbol": {
+    "placeholders": {
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "defaultAccountTitle": "Conto predefinito",
+  "defaultAccountSubtitle": "Usato di default per notifiche bancarie e nuove spese",
+  "deleteAccountTitle": "Elimina conto",
+  "deleteAccountConfirm": "Eliminare \"{name}\"?\nI movimenti e le fisse collegate verranno spostati sul conto predefinito.",
+  "@deleteAccountConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "transferDialogDesc": "Sposta denaro tra due conti senza contarlo come spesa o entrata nelle statistiche.",
+  "transferBtn": "Trasferisci",
+  "currentBalanceColon": "Saldo attuale: {amount}",
+  "@currentBalanceColon": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "setBalanceTooltip": "Imposta saldo",
+  "addAccountSubtitle": "Gestisci più conti bancari, carte prepagate o contanti",
+  "transferAccountsSubtitle": "Sposta fondi da un conto all'altro senza contarli come spesa",
+  "sectionApplePay": "Automazione Apple Pay & Regole",
+  "applePayAutomationTitle": "Automazione Apple Pay (Comandi Rapidi)",
+  "applePayAutomationSubtitle": "Registra in automatico ogni pagamento Apple Pay in background, 100% offline (iOS 16+)",
+  "learnedMerchantRulesTitle": "Regole esercenti apprese",
+  "learnedRulesApplePaySubtitle": "{count} regole usate per Apple Pay e import CSV",
+  "@learnedRulesApplePaySubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "learnedRulesAutoSubtitle": "{count} esercenti registrati in automatico",
+  "@learnedRulesAutoSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "sectionBankSyncFull": "Sincronizzazione Notifiche Bancarie (Universale)",
+  "bankPermissionNotGrantedTitle": "Permesso notifiche bancarie non attivo",
+  "bankPermissionGrantedTitle": "Accesso notifiche Android attivo",
+  "bankPermissionNotGrantedSubtitle": "Tocca per abilitare BankTracker nelle impostazioni Android.",
+  "bankPermissionGrantedSubtitle": "BankTracker ascolta in locale le notifiche delle app selezionate.",
+  "bankListenerDisconnectedSubtitle": "Permesso attivo ma Android/MIUI ha scollegato il servizio. Tocca Ricollega e abilita Avvio automatico.",
+  "enableBtn": "Attiva",
+  "autostartBatterySubtitle": "Su Xiaomi/MIUI attiva Avvio automatico e imposta Risparmio energetico su \"Nessuna restrizione\"",
+  "publicEditionTitle": "Edizione Pubblica",
+  "publicEditionSubtitle": "Questa edizione non richiede il permesso sensibile di lettura notifiche (così si installa senza blocchi Play Protect). Puoi usare Import CSV, Backup JSON e il Simulatore Parser.",
+  "autoCaptureBankNotifTitle": "Cattura automatica notifiche bancarie",
+  "autoCaptureBankNotifSubtitle": "Riconosce sia pagamenti (uscite) sia accrediti/bonifici (entrate) da qualsiasi banca o wallet",
+  "monitoredAppsTitle": "App bancarie e wallet monitorate",
+  "monitoredAppsSubtitle": "{count} app selezionate (BPER, Intesa, Revolut, PostePay, Wallet...)",
+  "@monitoredAppsSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "simulateNotifTitle": "Simula / Testa lettura notifica",
+  "simulateNotifSubtitle": "Incolla un testo di notifica della tua banca per verificarne il riconoscimento",
+  "categoriesActiveSubtitle": "{count} categorie attive (crea, modifica o elimina)",
+  "@categoriesActiveSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "exportBackupSubtitle": "Salva tutto per trasferire o ripristinare i dati su Android e iPhone",
+  "backupSavedSnack": "Backup salvato: {path}",
+  "@backupSavedSnack": {
+    "placeholders": {
+      "path": {
+        "type": "Object"
+      }
+    }
+  },
+  "restoreBackupSubtitle": "Sostituisce i dati correnti con un file di backup BankTracker",
+  "backupRestoredSnack": "Backup ripristinato con successo!",
+  "noValidBackupSelectedSnack": "Nessun backup valido selezionato.",
+  "exportCsvSubtitle": "Compatibile con Excel e LibreOffice Calc",
+  "csvExportedSnack": "CSV esportato: {path}",
+  "@csvExportedSnack": {
+    "placeholders": {
+      "path": {
+        "type": "Object"
+      }
+    }
+  },
+  "loadDemoSubtitle": "Popola conti, fisse, salvadanai e grafici di prova",
+  "demoDataLoadedSnack": "Dati demo caricati!",
+  "offlinePrivateFooter": "BankTracker • 100% Offline & Privato",
+  "applePayGuideTitle": "Automazione Apple Pay (iOS 16+)",
+  "applePayGuideIntro": "iOS non permette alle app di leggere le notifiche bancarie, ma puoi registrare in automatico ogni pagamento Apple Pay (iPhone e Apple Watch) in 30 secondi con Comandi Rapidi:",
+  "applePayGuideStep1": "Apri l'app Comandi Rapidi su iPhone → scheda Automazione → tocca + → scegli Transazione.",
+  "applePayGuideStep2": "Seleziona le carte Apple Wallet che vuoi monitorare, scegli Esegui immediatamente e premi Avanti.",
+  "applePayGuideStep3": "Tocca Nuova automazione vuota → cerca BankTracker → aggiungi l'azione Registra spesa Apple Pay.",
+  "applePayGuideStep4": "Collega i 3 campi all'input della Transazione: Importo → Importo, Esercente → Commerciante, Carta → Carta o biglietto, poi salva con Fine.",
+  "applePayGuideHowItWorks": "Come funziona: la spesa viene salvata in silenzio in background. Se il nome della carta coincide con uno dei tuoi conti (es. Revolut), BankTracker seleziona quel conto in automatico; gli esercenti nuovi finiscono in Inbox \"Da confermare\" e una volta appresi vengono registrati da soli.",
+  "gotItBtn": "Ho capito",
+  "notifSimulatorTitle": "Simulatore Notifica Bancaria",
+  "notifTitleField": "Titolo notifica",
+  "notifBodyField": "Testo notifica",
+  "processNowBtn": "Elabora ora",
+  "notifAutoLoggedSnack": "Riconosciuta e registrata automaticamente!",
+  "notifNoValidAmountSnack": "Nessun importo valido riconosciuto nella notifica.",
+  "resetAllConfirmTitle": "Azzera tutti i dati?",
+  "resetAllConfirmContent": "Verranno eliminati definitivamente movimenti, spese fisse, salvadanai e regole. Fai prima un backup JSON se vuoi conservarli.",
+  "resetAllBtn": "Azzera tutto",
+  "monitoredAppsPageTitle": "App Bancarie Monitorate",
+  "searchBankAppHint": "Cerca banca, wallet o app...",
+  "loadInstalledAppsBtn": "Carica tutte le app installate sul telefono",
+  "preconfiguredBanksHeader": "Banche & Wallet preconfigurati",
+  "otherInstalledAppsHeader": "Altre app installate sul telefono",
+  "merchantRulesPageTitle": "Regole Esercenti",
+  "merchantRulesEmptyHint": "Quando confermi una notifica bancaria dall'Inbox, BankTracker memorizza l'esercente qui per registrarlo in automatico la volta successiva.",
+  "merchantRuleSubtitle": "Match: \"{pattern}\" → {category} • {mode}",
+  "@merchantRuleSubtitle": {
+    "placeholders": {
+      "pattern": {
+        "type": "Object"
+      },
+      "category": {
+        "type": "Object"
+      },
+      "mode": {
+        "type": "Object"
+      }
+    }
+  },
+  "ruleModeAutoSave": "Auto-salva",
+  "ruleModeInbox": "Inbox",
+  "categoriesPageTitle": "Categorie",
+  "newCategoryBtn": "Nuova Categoria",
+  "editCategoryTitle": "Modifica Categoria",
+  "categoryBudgetSubtitle": "{expense} • Budget variabili: {amount}/mese",
+  "@categoryBudgetSubtitle": {
+    "placeholders": {
+      "expense": {
+        "type": "Object"
+      },
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "categoryNoBudgetSubtitle": "{expense} • Nessun budget",
+  "@categoryNoBudgetSubtitle": {
+    "placeholders": {
+      "expense": {
+        "type": "Object"
+      }
+    }
+  },
+  "incomeCategorySwitch": "Categoria di entrata",
+  "variableMonthlyBudgetField": "Budget mensile variabili ({symbol}, opzionale)",
+  "@variableMonthlyBudgetField": {
+    "placeholders": {
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "variableBudgetHelper": "Conta solo spese variabili (escluse fisse)"
 }

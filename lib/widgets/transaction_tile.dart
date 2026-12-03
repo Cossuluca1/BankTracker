@@ -142,8 +142,8 @@ class TransactionTile extends StatelessWidget {
           transaction.isAccountTransfer
               ? '${l10n.transfer} • $dateLabel'
               : (provider.accounts.length > 1
-                  ? '${category.name} • ${provider.accountById(transaction.accountId).name} • $dateLabel'
-                  : '${category.name} • $dateLabel'),
+                  ? '${l10n.localizedCategoryName(category)} • ${l10n.localizedAccountName(provider.accountById(transaction.accountId))} • $dateLabel'
+                  : '${l10n.localizedCategoryName(category)} • $dateLabel'),
           style: TextStyle(
             fontSize: 12,
             color: theme.colorScheme.onSurfaceVariant,
@@ -194,10 +194,8 @@ class TransactionTile extends StatelessWidget {
         title: Text(transaction.title),
         content: Text(
           isAccTransfer
-              ? 'Giroconto tra conti del ${DateFormat('dd/MM/yyyy').format(transaction.date)}.\n'
-                  'Se lo elimini, i saldi di entrambi i conti verranno aggiornati automaticamente.'
-              : 'Trasferimento salvadanaio del ${DateFormat('dd/MM/yyyy').format(transaction.date)}.\n'
-                  'Se lo elimini, il saldo del salvadanaio verrà ripristinato automaticamente.',
+              ? l10n.accountTransferInfoDialog(DateFormat('dd/MM/yyyy').format(transaction.date))
+              : l10n.savingsTransferInfoDialog(DateFormat('dd/MM/yyyy').format(transaction.date)),
         ),
         actions: [
           TextButton(

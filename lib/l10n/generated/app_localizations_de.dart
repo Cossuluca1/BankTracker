@@ -751,4 +751,743 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get initialBalanceLabel => 'Anfangssaldo';
+
+  @override
+  String get catHomeRent => 'Wohnen & Miete';
+
+  @override
+  String get catUtilitiesBills => 'Nebenkosten & Strom';
+
+  @override
+  String get catGroceriesFood => 'Lebensmittel';
+
+  @override
+  String get catDiningBars => 'Restaurants & Bars';
+
+  @override
+  String get catTransportCar => 'Transport & Auto';
+
+  @override
+  String get catSubscriptionsTech => 'Abos & Technik';
+
+  @override
+  String get catHealthSport => 'Gesundheit & Sport';
+
+  @override
+  String get catShopping => 'Shopping';
+
+  @override
+  String get catSalaryIncome => 'Gehalt & Einkommen';
+
+  @override
+  String get catRefundsBonus => 'Erstattungen & Boni';
+
+  @override
+  String get catSavingsTransfer => 'Sparübertrag';
+
+  @override
+  String get catOther => 'Sonstiges';
+
+  @override
+  String get defaultMainAccountName => 'Hauptkonto';
+
+  @override
+  String get dailyAvgLabel => 'Ø / Tag';
+
+  @override
+  String get dailyExpensesSubtitle => 'Tägliche Ausgaben';
+
+  @override
+  String fixedAmountPct(Object amount, Object pct) {
+    return 'Fix: $amount ($pct%)';
+  }
+
+  @override
+  String variableAmountPct(Object amount, Object pct) {
+    return 'Variabel: $amount ($pct%)';
+  }
+
+  @override
+  String get budgetEmptyHint =>
+      'Lege ein Monatsbudget für variable Kategorien fest (z. B. Restaurants, Shopping) und erhalte ab 80 % einen Hinweis auf dem Startbildschirm.';
+
+  @override
+  String budgetOverBy(Object amount) {
+    return 'Überschritten um $amount';
+  }
+
+  @override
+  String budgetRemaining(Object amount) {
+    return 'Verbleibend: $amount';
+  }
+
+  @override
+  String get noExpensesThisMonth => 'Keine Ausgaben in diesem Monat';
+
+  @override
+  String categoryStatDetails(Object pct, Object dailyAvg, Object monthlyAvg) {
+    return '$pct% • Ø $dailyAvg/Tag • 6M-Ø $monthlyAvg/Mon.';
+  }
+
+  @override
+  String get topMerchantsOfMonthTitle => 'Top Händler des Monats';
+
+  @override
+  String get noMerchantsThisMonth => 'Keine Händler in diesem Monat';
+
+  @override
+  String merchantTxCountSingle(Object category) {
+    return '1 Umsatz • $category';
+  }
+
+  @override
+  String merchantTxCountPlural(Object count, Object category) {
+    return '$count Umsätze • $category';
+  }
+
+  @override
+  String get allAccountsPlusSavings => 'Alle Konten + Spartöpfe';
+
+  @override
+  String get mainAccountPlusSavings => 'Hauptkonto + Spartöpfe';
+
+  @override
+  String get manageBudgetsSheetTitle => 'Monatsbudgets pro Kategorie';
+
+  @override
+  String get manageBudgetsSheetSubtitle =>
+      'Zählt nur variable Ausgaben des Monats (ohne Fixkosten und Umbuchungen).';
+
+  @override
+  String budgetLimitPerMonth(Object amount) {
+    return 'Limit: $amount / Monat';
+  }
+
+  @override
+  String get noBudgetSet => 'Kein Budget festgelegt';
+
+  @override
+  String budgetDialogTitle(Object category) {
+    return 'Budget $category';
+  }
+
+  @override
+  String budgetDialogDescription(Object category) {
+    return 'Lege das monatliche Limit für variable Ausgaben in \"$category\" fest. Leer lassen zum Entfernen.';
+  }
+
+  @override
+  String monthlyBudgetField(Object symbol) {
+    return 'Monatsbudget ($symbol)';
+  }
+
+  @override
+  String get budgetHintExample => 'z. B. 250.00';
+
+  @override
+  String get removeBtn => 'Entfernen';
+
+  @override
+  String get vsPrevMonthEmpty => 'vs Vormonat —';
+
+  @override
+  String get noDataShort => 'Keine Daten';
+
+  @override
+  String cashFlowBarSemantics(Object month, Object income, Object expenses) {
+    return '$month: Einnahmen $income, Ausgaben $expenses';
+  }
+
+  @override
+  String get totalExpensesLabel => 'Ausgaben gesamt';
+
+  @override
+  String get insufficientData => 'Unzureichende Daten';
+
+  @override
+  String netWorthRangeSemantics(Object start, Object end) {
+    return 'Vermögen von $start bis $end';
+  }
+
+  @override
+  String get dueSoonCountSingle => '1 Ausgabe in den nächsten Tagen fällig';
+
+  @override
+  String dueSoonCountPlural(Object count) {
+    return '$count Ausgaben in den nächsten Tagen fällig';
+  }
+
+  @override
+  String remainingInstallmentsLabel(Object count, Object unit, Object amount) {
+    return 'Verbleibend: $count $unit ($amount)';
+  }
+
+  @override
+  String completedPlanSummary(
+    Object paid,
+    Object total,
+    Object unit,
+    Object amount,
+  ) {
+    return 'Abgeschlossen ($paid/$total $unit • Gesamt $amount)';
+  }
+
+  @override
+  String get reserveAllTooltipOn =>
+      'Reserviert alle offenen Raten (tippen, um nur diesen Monat abzuziehen)';
+
+  @override
+  String get reserveAllTooltipOff =>
+      'Zieht nur diesen Monat ab (tippen, um alle offenen Raten zu reservieren)';
+
+  @override
+  String get installmentExpenseNameLabel => 'Name der Ratenzahlung *';
+
+  @override
+  String get fixedExpenseNameLabel => 'Name der Fixkosten *';
+
+  @override
+  String get installmentExpenseNameHint =>
+      'z. B. PayPal Ratenzahlung, Autokredit';
+
+  @override
+  String get periodicExpenseNameHint => 'z. B. Kfz-Steuer, Versicherung, Strom';
+
+  @override
+  String get monthlyExpenseNameHint => 'z. B. Miete, Fitnessstudio, Netflix';
+
+  @override
+  String planTotalSummary(Object total, Object count, Object single) {
+    return 'Gesamtbetrag: $total ($count × $single)';
+  }
+
+  @override
+  String alreadyLoggedInAppCount(Object count) {
+    return 'Bereits in der App gebucht: $count';
+  }
+
+  @override
+  String get reserveAllSubtitleOn =>
+      'Zieht sofort den gesamten Restbetrag vom Verfügbaren ab (ideal für 3–6 Raten)';
+
+  @override
+  String get reserveAllSubtitleOff =>
+      'Zieht nur die Rate des aktuellen Monats ab (ideal für lange Kredite)';
+
+  @override
+  String get bankKeywordDedupHint => 'z. B. netflix, klarna, paypal, miete';
+
+  @override
+  String get decreaseTooltip => 'Verringern';
+
+  @override
+  String get increaseTooltip => 'Erhöhen';
+
+  @override
+  String csvAllDuplicatesSnack(Object count) {
+    return 'Alle $count Umsätze wurden bereits importiert!';
+  }
+
+  @override
+  String get csvNoValidRowsSnack =>
+      'Keine gültigen Umsätze in der CSV-Datei gefunden.';
+
+  @override
+  String csvConfirmContent(Object newCount, Object duplicates, Object skipped) {
+    return '$newCount neue Umsätze zum Importieren gefunden.\nÜbersprungene Duplikate: $duplicates\nIgnorierte Zeilen: $skipped';
+  }
+
+  @override
+  String csvImportedSuccessSnack(Object count) {
+    return '$count Umsätze erfolgreich importiert!';
+  }
+
+  @override
+  String accountTransferInfoDialog(Object date) {
+    return 'Umbuchung zwischen Konten vom $date.\nBeim Löschen werden beide Kontostände automatisch aktualisiert.';
+  }
+
+  @override
+  String savingsTransferInfoDialog(Object date) {
+    return 'Spartopf-Übertrag vom $date.\nBeim Löschen wird der Stand des Spartopfs automatisch wiederhergestellt.';
+  }
+
+  @override
+  String get savingsHeroHint =>
+      'Jede Einzahlung verschiebt Geld vom Konto in den Spartopf, ohne als Ausgabe in der Analyse zu zählen.';
+
+  @override
+  String get noSavingsSubtitle =>
+      'Erstelle getrennte Spartöpfe (z. B. Notgroschen, Urlaub) und verschiebe Geld mit einem Tipp.';
+
+  @override
+  String goalAmountLabel(Object amount) {
+    return 'Ziel: $amount';
+  }
+
+  @override
+  String percentReachedLabel(Object pct) {
+    return '$pct% erreicht';
+  }
+
+  @override
+  String depositToPotTitle(Object pot) {
+    return 'Einzahlen in $pot';
+  }
+
+  @override
+  String withdrawFromPotTitle(Object pot) {
+    return 'Abheben von $pot';
+  }
+
+  @override
+  String depositTransferDesc(Object account, Object pot) {
+    return 'Das Geld wird von $account nach $pot verschoben.';
+  }
+
+  @override
+  String withdrawTransferDesc(Object pot, Object account) {
+    return 'Das Geld wird von $pot zurück auf $account verschoben.';
+  }
+
+  @override
+  String get editPotTitle => 'Spartopf bearbeiten';
+
+  @override
+  String get nameRequiredLabel => 'Name *';
+
+  @override
+  String get potNameHint => 'z. B. Notgroschen, Tagesgeld';
+
+  @override
+  String currentBalanceWithSymbol(Object symbol) {
+    return 'Aktueller Saldo ($symbol)';
+  }
+
+  @override
+  String optionalGoalWithSymbol(Object symbol) {
+    return 'Optionales Ziel ($symbol)';
+  }
+
+  @override
+  String get leaveEmptyIfNotNeeded => 'Leer lassen, falls nicht benötigt';
+
+  @override
+  String get iconLabel => 'Symbol';
+
+  @override
+  String get colorLabel => 'Farbe';
+
+  @override
+  String get deletePotTitle => 'Spartopf löschen';
+
+  @override
+  String deletePotConfirm(Object name) {
+    return '\"$name\" löschen?';
+  }
+
+  @override
+  String singleInstallmentAmountWithSymbol(Object symbol) {
+    return 'Betrag pro Rate ($symbol)';
+  }
+
+  @override
+  String get transferExplanation =>
+      'Eine Umbuchung verschiebt Geld zwischen deinen Konten, ohne Ausgaben, Einnahmen oder Budgets zu verändern.';
+
+  @override
+  String get expenseTitleHint => 'z. B. Supermarkt, Miete, PayPal 3 Raten';
+
+  @override
+  String get incomeTitleHint => 'z. B. Gehalt, Erstattung';
+
+  @override
+  String get enterTitleError => 'Titel eingeben';
+
+  @override
+  String get fixedSwitchEditSubtitle => 'Als Fixkosten markieren';
+
+  @override
+  String get fixedSwitchNewSubtitle =>
+      'Wiederkehrend oder auf N Raten aufgeteilt';
+
+  @override
+  String get futureReminderTitle => 'Erinnerung für geplante Ausgabe';
+
+  @override
+  String get futureReminderDisabledSubtitle =>
+      'Keine Erinnerung vor dem gewählten Datum';
+
+  @override
+  String futureReminderScheduledSubtitle(Object date, Object time) {
+    return 'Benachrichtigung am $date um $time + Hinweis auf Start';
+  }
+
+  @override
+  String get futureReminderHomeOnlySubtitle =>
+      'Hinweis sichtbar auf dem Startbildschirm';
+
+  @override
+  String get reminderLeadTimeShort => 'Vorlaufzeit';
+
+  @override
+  String get totalInstallmentsShort => 'Gesamtanzahl Raten';
+
+  @override
+  String installmentTotalClosedSummary(
+    Object total,
+    Object count,
+    Object unit,
+    Object single,
+  ) {
+    return 'Gesamt: $total ($count $unit à $single). Endet automatisch nach der letzten Rate.';
+  }
+
+  @override
+  String get installmentDurationSummarySingle =>
+      'Dauert genau 1 Monat und endet automatisch.';
+
+  @override
+  String installmentDurationSummaryPlural(Object count) {
+    return 'Dauert genau $count Monate und endet automatisch.';
+  }
+
+  @override
+  String get reserveAllShortSubtitleOn =>
+      'Reserviert sofort alle offenen Raten vom verfügbaren Guthaben';
+
+  @override
+  String get reserveAllShortSubtitleOff =>
+      'Zieht nur die Rate des aktuellen Monats ab';
+
+  @override
+  String repeatsPeriodicSummary(Object unit, Object date) {
+    return 'Wiederholt sich $unit ($date)';
+  }
+
+  @override
+  String repeatsMonthlyDaySummary(Object day) {
+    return 'Wiederholt sich jeden Monat am Tag $day bis zur Deaktivierung.';
+  }
+
+  @override
+  String get alreadyPaidSubtitleYes => 'Bucht die Zahlung sofort auf dem Konto';
+
+  @override
+  String get alreadyPaidSubtitleNo =>
+      'Hält sie für diesen Monat im Tab Fixkosten offen';
+
+  @override
+  String get realBalanceHelper =>
+      'Gib den tatsächlichen Stand ein, den du heute auf dieser Karte/diesem Konto siehst:';
+
+  @override
+  String get initialBalanceHelper =>
+      'Historischer Anfangssaldo vor den erfassten Umsätzen:';
+
+  @override
+  String get newAccountDialogTitle => 'Neues Konto / Karte';
+
+  @override
+  String get editAccountDialogTitle => 'Konto bearbeiten';
+
+  @override
+  String get accountNameRequiredLabel => 'Kontoname *';
+
+  @override
+  String get accountNameHint => 'z. B. Girokonto, Revolut, Karte, Bargeld';
+
+  @override
+  String realBalanceTodayWithSymbol(Object symbol) {
+    return 'Aktueller Saldo heute ($symbol)';
+  }
+
+  @override
+  String get defaultAccountTitle => 'Standardkonto';
+
+  @override
+  String get defaultAccountSubtitle =>
+      'Standardmäßig für Bankbenachrichtigungen und neue Ausgaben genutzt';
+
+  @override
+  String get deleteAccountTitle => 'Konto löschen';
+
+  @override
+  String deleteAccountConfirm(Object name) {
+    return '\"$name\" löschen?\nVerknüpfte Umsätze und Fixkosten werden auf das Standardkonto verschoben.';
+  }
+
+  @override
+  String get transferDialogDesc =>
+      'Verschiebe Geld zwischen zwei Konten, ohne es in der Analyse als Ausgabe oder Einnahme zu zählen.';
+
+  @override
+  String get transferBtn => 'Umbuchen';
+
+  @override
+  String currentBalanceColon(Object amount) {
+    return 'Aktueller Saldo: $amount';
+  }
+
+  @override
+  String get setBalanceTooltip => 'Saldo festlegen';
+
+  @override
+  String get addAccountSubtitle =>
+      'Verwalte mehrere Bankkonten, Karten oder Bargeld';
+
+  @override
+  String get transferAccountsSubtitle =>
+      'Verschiebe Geld zwischen Konten, ohne es als Ausgabe zu zählen';
+
+  @override
+  String get sectionApplePay => 'Apple Pay Automation & Regeln';
+
+  @override
+  String get applePayAutomationTitle => 'Apple Pay Automation (Kurzbefehle)';
+
+  @override
+  String get applePayAutomationSubtitle =>
+      'Erfasst jede Apple Pay-Zahlung automatisch im Hintergrund, 100 % offline (iOS 16+)';
+
+  @override
+  String get learnedMerchantRulesTitle => 'Gelernte Händlerregeln';
+
+  @override
+  String learnedRulesApplePaySubtitle(Object count) {
+    return '$count Regeln für Apple Pay und CSV-Import';
+  }
+
+  @override
+  String learnedRulesAutoSubtitle(Object count) {
+    return '$count automatisch gebuchte Händler';
+  }
+
+  @override
+  String get sectionBankSyncFull =>
+      'Bankbenachrichtigungen synchronisieren (Universal)';
+
+  @override
+  String get bankPermissionNotGrantedTitle =>
+      'Berechtigung für Bankbenachrichtigungen inaktiv';
+
+  @override
+  String get bankPermissionGrantedTitle =>
+      'Android-Benachrichtigungszugriff aktiv';
+
+  @override
+  String get bankPermissionNotGrantedSubtitle =>
+      'Tippen, um BankTracker in den Android-Einstellungen zu aktivieren.';
+
+  @override
+  String get bankPermissionGrantedSubtitle =>
+      'BankTracker liest lokal die Benachrichtigungen der ausgewählten Apps.';
+
+  @override
+  String get bankListenerDisconnectedSubtitle =>
+      'Berechtigung aktiv, aber Android/MIUI hat den Dienst getrennt. Tippe auf Neu verbinden und aktiviere Autostart.';
+
+  @override
+  String get enableBtn => 'Aktivieren';
+
+  @override
+  String get autostartBatterySubtitle =>
+      'Auf Xiaomi/MIUI Autostart aktivieren und Energiesparmodus auf \"Keine Beschränkungen\" stellen';
+
+  @override
+  String get publicEditionTitle => 'Öffentliche Edition';
+
+  @override
+  String get publicEditionSubtitle =>
+      'Diese Edition benötigt keine sensible Benachrichtigungs-Berechtigung. Du kannst CSV-Import, JSON-Backup und den Simulator nutzen.';
+
+  @override
+  String get autoCaptureBankNotifTitle =>
+      'Bankbenachrichtigungen automatisch erfassen';
+
+  @override
+  String get autoCaptureBankNotifSubtitle =>
+      'Erkennt sowohl Zahlungen (Ausgaben) als auch Gutschriften/Überweisungen (Einnahmen)';
+
+  @override
+  String get monitoredAppsTitle => 'Überwachte Bank- & Wallet-Apps';
+
+  @override
+  String monitoredAppsSubtitle(Object count) {
+    return '$count Apps ausgewählt (Revolut, N26, PayPal, Wallet...)';
+  }
+
+  @override
+  String get simulateNotifTitle =>
+      'Benachrichtigungs-Parser simulieren / testen';
+
+  @override
+  String get simulateNotifSubtitle =>
+      'Füge einen Bankbenachrichtigungs-Text ein, um die Erkennung zu testen';
+
+  @override
+  String categoriesActiveSubtitle(Object count) {
+    return '$count aktive Kategorien (erstellen, bearbeiten oder löschen)';
+  }
+
+  @override
+  String get exportBackupSubtitle =>
+      'Speichere alles, um Daten auf Android und iPhone zu übertragen oder wiederherzustellen';
+
+  @override
+  String backupSavedSnack(Object path) {
+    return 'Backup gespeichert: $path';
+  }
+
+  @override
+  String get restoreBackupSubtitle =>
+      'Ersetzt aktuelle Daten durch eine BankTracker-Backup-Datei';
+
+  @override
+  String get backupRestoredSnack => 'Backup erfolgreich wiederhergestellt!';
+
+  @override
+  String get noValidBackupSelectedSnack => 'Kein gültiges Backup ausgewählt.';
+
+  @override
+  String get exportCsvSubtitle => 'Kompatibel mit Excel und LibreOffice Calc';
+
+  @override
+  String csvExportedSnack(Object path) {
+    return 'CSV exportiert: $path';
+  }
+
+  @override
+  String get loadDemoSubtitle =>
+      'Füllt Beispielkonten, Fixkosten, Spartöpfe und Diagramme';
+
+  @override
+  String get demoDataLoadedSnack => 'Demodaten geladen!';
+
+  @override
+  String get offlinePrivateFooter => 'BankTracker • 100 % Offline & Privat';
+
+  @override
+  String get applePayGuideTitle => 'Apple Pay Automation (iOS 16+)';
+
+  @override
+  String get applePayGuideIntro =>
+      'iOS erlaubt Apps keinen Zugriff auf Bankbenachrichtigungen, aber du kannst jede Apple Pay-Zahlung (iPhone & Apple Watch) in 30 Sekunden per Kurzbefehle automatisch erfassen:';
+
+  @override
+  String get applePayGuideStep1 =>
+      'Öffne die Kurzbefehle-App auf dem iPhone → Tab Automation → tippe auf + → wähle Transaktion.';
+
+  @override
+  String get applePayGuideStep2 =>
+      'Wähle die gewünschten Apple Wallet-Karten, wähle Sofort ausführen und tippe auf Weiter.';
+
+  @override
+  String get applePayGuideStep3 =>
+      'Tippe auf Neue leere Automation → suche BankTracker → füge die Aktion Apple Pay-Ausgabe erfassen hinzu.';
+
+  @override
+  String get applePayGuideStep4 =>
+      'Verknüpfe die 3 Felder mit der Transaktion: Betrag → Betrag, Händler → Händler, Karte → Karte oder Pass, dann Fertig.';
+
+  @override
+  String get applePayGuideHowItWorks =>
+      'So funktioniert es: Die Ausgabe wird lautlos im Hintergrund gespeichert. Passt der Kartenname zu einem Konto (z. B. Revolut), wählt BankTracker dieses Konto automatisch; neue Händler landen im Posteingang.';
+
+  @override
+  String get gotItBtn => 'Verstanden';
+
+  @override
+  String get notifSimulatorTitle => 'Bankbenachrichtigungs-Simulator';
+
+  @override
+  String get notifTitleField => 'Benachrichtigungstitel';
+
+  @override
+  String get notifBodyField => 'Benachrichtigungstext';
+
+  @override
+  String get processNowBtn => 'Jetzt prüfen';
+
+  @override
+  String get notifAutoLoggedSnack => 'Erkannt und automatisch gebucht!';
+
+  @override
+  String get notifNoValidAmountSnack =>
+      'Kein gültiger Betrag in der Benachrichtigung erkannt.';
+
+  @override
+  String get resetAllConfirmTitle => 'Alle Daten zurücksetzen?';
+
+  @override
+  String get resetAllConfirmContent =>
+      'Alle Umsätze, Fixkosten, Spartöpfe und Regeln werden dauerhaft gelöscht. Erstelle vorher ein JSON-Backup, um sie zu sichern.';
+
+  @override
+  String get resetAllBtn => 'Alles zurücksetzen';
+
+  @override
+  String get monitoredAppsPageTitle => 'Überwachte Bank-Apps';
+
+  @override
+  String get searchBankAppHint => 'Bank, Wallet oder App suchen...';
+
+  @override
+  String get loadInstalledAppsBtn =>
+      'Alle auf dem Gerät installierten Apps laden';
+
+  @override
+  String get preconfiguredBanksHeader => 'Vorkonfigurierte Banken & Wallets';
+
+  @override
+  String get otherInstalledAppsHeader => 'Weitere installierte Apps';
+
+  @override
+  String get merchantRulesPageTitle => 'Händlerregeln';
+
+  @override
+  String get merchantRulesEmptyHint =>
+      'Wenn du eine Bankbenachrichtigung im Posteingang bestätigst, speichert BankTracker den Händler hier für automatisches Buchen beim nächsten Mal.';
+
+  @override
+  String merchantRuleSubtitle(Object pattern, Object category, Object mode) {
+    return 'Treffer: \"$pattern\" → $category • $mode';
+  }
+
+  @override
+  String get ruleModeAutoSave => 'Auto-Speichern';
+
+  @override
+  String get ruleModeInbox => 'Posteingang';
+
+  @override
+  String get categoriesPageTitle => 'Kategorien';
+
+  @override
+  String get newCategoryBtn => 'Neue Kategorie';
+
+  @override
+  String get editCategoryTitle => 'Kategorie bearbeiten';
+
+  @override
+  String categoryBudgetSubtitle(Object expense, Object amount) {
+    return '$expense • Variables Budget: $amount/Mon.';
+  }
+
+  @override
+  String categoryNoBudgetSubtitle(Object expense) {
+    return '$expense • Kein Budget';
+  }
+
+  @override
+  String get incomeCategorySwitch => 'Einnahmenkategorie';
+
+  @override
+  String variableMonthlyBudgetField(Object symbol) {
+    return 'Monatliches variables Budget ($symbol, optional)';
+  }
+
+  @override
+  String get variableBudgetHelper =>
+      'Zählt nur variable Ausgaben (ohne Fixkosten)';
 }

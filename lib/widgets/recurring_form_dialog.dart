@@ -170,18 +170,18 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                   controller: _titleCtrl,
                   decoration: InputDecoration(
                     labelText: _isInstallment
-                        ? 'Nome spesa a rate *'
-                        : 'Nome spesa fissa *',
+                        ? l10n.installmentExpenseNameLabel
+                        : l10n.fixedExpenseNameLabel,
                     hintText: _isInstallment
-                        ? 'Es. PayPal 3 rate, Finanziamento Auto'
+                        ? l10n.installmentExpenseNameHint
                         : (_intervalMonths > 1
-                            ? 'Es. Bollo Auto, Assicurazione, TARI, Luce'
-                            : 'Es. Affitto, Palestra, Netflix'),
+                            ? l10n.periodicExpenseNameHint
+                            : l10n.monthlyExpenseNameHint),
                     prefixIcon: const Icon(Icons.edit_note_rounded),
                     isDense: true,
                   ),
                   validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Inserisci un nome' : null,
+                      (v == null || v.trim().isEmpty) ? l10n.enterName : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -221,7 +221,7 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                         children: [
                           Icon(c.icon, size: 18, color: c.color),
                           const SizedBox(width: 8),
-                          Expanded(child: Text(c.name, overflow: TextOverflow.ellipsis)),
+                          Expanded(child: Text(l10n.localizedCategoryName(c), overflow: TextOverflow.ellipsis)),
                         ],
                       ),
                     );
@@ -237,9 +237,9 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                         ? _accountId
                         : provider.defaultAccount.id,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Conto di addebito',
-                      prefixIcon: Icon(Icons.account_balance_outlined),
+                    decoration: InputDecoration(
+                      labelText: l10n.chargeAccount,
+                      prefixIcon: const Icon(Icons.account_balance_outlined),
                       isDense: true,
                     ),
                     items: provider.accounts.map((a) {
@@ -249,7 +249,7 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                           children: [
                             Icon(a.icon, size: 18, color: a.color),
                             const SizedBox(width: 8),
-                            Expanded(child: Text(a.name, overflow: TextOverflow.ellipsis)),
+                            Expanded(child: Text(l10n.localizedAccountName(a), overflow: TextOverflow.ellipsis)),
                           ],
                         ),
                       );
@@ -278,18 +278,18 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                           children: [
                             const Icon(Icons.layers_rounded, size: 18, color: AppColors.fixedAccent),
                             const SizedBox(width: 6),
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                'Numero totale di rate (mesi)',
-                                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                l10n.totalInstallmentsLabel,
+                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                               ),
                             ),
                             MultiplierStepper(
                               value: effectiveTotal,
                               min: minTotalInstallments,
                               max: 60,
-                              suffix: 'rate',
-                              singularSuffix: 'rata',
+                              suffix: l10n.installmentWordPlural,
+                              singularSuffix: l10n.installmentWordSingular,
                               onChanged: (val) => setState(() {
                                 _totalInstallments = val;
                                 final newMaxInitial =
@@ -308,7 +308,9 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                               .where((val) => val >= minTotalInstallments)
                               .map((val) {
                             return ChoiceChip(
-                              label: Text('$val ${val == 1 ? "rata" : "rate"}'),
+                              label: Text(
+                                '$val ${val == 1 ? l10n.installmentWordSingular : l10n.installmentWordPlural}',
+                              ),
                               selected: effectiveTotal == val,
                               visualDensity: VisualDensity.compact,
                               onSelected: (_) => setState(() {
@@ -325,8 +327,8 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                         if (_parsedAmount > 0) ...[
                           const SizedBox(height: 8),
                           Text(
-                            'Totale piano: ${MoneyFormatter.format(totalPlan)} ($effectiveTotal × ${MoneyFormatter.format(_parsedAmount)})'
-                            '${(clampedInitialPaid + linkedCount) > 0 ? " • Residuo: ${MoneyFormatter.format(remainingNow)}" : ""}',
+                            '${l10n.planTotalSummary(MoneyFormatter.format(totalPlan), effectiveTotal, MoneyFormatter.format(_parsedAmount))}'
+                            '${(clampedInitialPaid + linkedCount) > 0 ? " • ${l10n.budgetRemaining(MoneyFormatter.format(remainingNow))}" : ""}',
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -341,13 +343,13 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'Rate già pagate prima di oggi',
-                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                                  Text(
+                                    l10n.alreadyPaidBeforeToday,
+                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                                   ),
                                   if (linkedCount > 0)
                                     Text(
-                                      'Già registrate nell\'app: $linkedCount',
+                                      l10n.alreadyLoggedInAppCount(linkedCount),
                                       style: TextStyle(
                                         fontSize: 11,
                                         color: theme.colorScheme.onSurfaceVariant,
@@ -370,14 +372,14 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           dense: true,
-                          title: const Text(
-                            'Blocca tutte le rate residue dal Saldo Spendibile',
-                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                          title: Text(
+                            l10n.reserveAllRemainingTitle,
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                           ),
                           subtitle: Text(
                             _reserveAllRemaining
-                                ? 'Sottrae subito l\'intero residuo dal saldo disponibile (ideale per 3–6 rate)'
-                                : 'Scala solo la rata del mese corrente (ideale per finanziamenti lunghi)',
+                                ? l10n.reserveAllSubtitleOn
+                                : l10n.reserveAllSubtitleOff,
                             style: const TextStyle(fontSize: 11),
                           ),
                           value: _reserveAllRemaining,
@@ -555,10 +557,10 @@ class _RecurringFormDialogState extends State<RecurringFormDialog> {
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _patternCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Parola chiave banca per deduplicazione (opzionale)',
-                    hintText: 'Es. netflix, klarna, paypal, affitto',
-                    prefixIcon: Icon(Icons.sync_rounded),
+                  decoration: InputDecoration(
+                    labelText: l10n.bankKeywordDedup,
+                    hintText: l10n.bankKeywordDedupHint,
+                    prefixIcon: const Icon(Icons.sync_rounded),
                     isDense: true,
                   ),
                 ),

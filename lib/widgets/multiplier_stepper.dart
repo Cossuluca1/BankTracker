@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_ext.dart';
 import '../theme/app_theme.dart';
 
 /// Compact inline "−  3 rate  +" or "−  3  +" integer stepper.
@@ -32,6 +33,7 @@ class MultiplierStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     const accent = AppColors.fixedAccent;
 
     return Container(
@@ -49,7 +51,7 @@ class MultiplierStepper extends StatelessWidget {
             icon: Icons.remove_rounded,
             enabled: value > min,
             color: accent,
-            tooltip: 'Diminuisci',
+            tooltip: l10n.decreaseTooltip,
             onTap: () => onChanged(value - 1),
           ),
           Container(
@@ -71,7 +73,7 @@ class MultiplierStepper extends StatelessWidget {
             icon: Icons.add_rounded,
             enabled: value < max,
             color: accent,
-            tooltip: 'Aumenta',
+            tooltip: l10n.increaseTooltip,
             onTap: () => onChanged(value + 1),
           ),
         ],

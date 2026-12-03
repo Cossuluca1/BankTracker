@@ -175,7 +175,7 @@ class HomeScreen extends StatelessWidget {
                                         const SizedBox(width: 6),
                                         Flexible(
                                           child: Text(
-                                            '${selectedAcc != null ? selectedAcc.name : (accounts.length > 1 ? l10n.allAccounts : provider.accountName)}: ${MoneyFormatter.format(currentBalance, discreet: discreet)}',
+                                            '${selectedAcc != null ? l10n.localizedAccountName(selectedAcc) : (accounts.length > 1 ? l10n.allAccounts : l10n.localizedAccountName(provider.defaultAccount))}: ${MoneyFormatter.format(currentBalance, discreet: discreet)}',
                                             overflow: TextOverflow.ellipsis,
                                             style: MoneyFormatter.tabular(const TextStyle(
                                               color: AppColors.heroTextPrimary,
@@ -349,7 +349,7 @@ class HomeScreen extends StatelessWidget {
                           ...accounts.map((acc) {
                             final bal = provider.balanceForAccount(acc.id);
                             return _AccountStripCard(
-                              label: acc.name,
+                              label: l10n.localizedAccountName(acc),
                               amountText: MoneyFormatter.format(bal, discreet: discreet),
                               icon: acc.icon,
                               accentColor: acc.color,
@@ -537,7 +537,7 @@ class HomeScreen extends StatelessWidget {
                                           const SizedBox(width: 6),
                                           Expanded(
                                             child: Text(
-                                              b.category.name,
+                                              l10n.localizedCategoryName(b.category),
                                               style: const TextStyle(
                                                 fontWeight: FontWeight.w700,
                                                 fontSize: 12.5,
@@ -619,7 +619,9 @@ class HomeScreen extends StatelessWidget {
                                         ),
                                       ),
                                       Text(
-                                        '${dueSoonAlerts.length} spes${dueSoonAlerts.length == 1 ? "a" : "e"} in arrivo nei prossimi giorni',
+                                        dueSoonAlerts.length == 1
+                                            ? l10n.dueSoonCountSingle
+                                            : l10n.dueSoonCountPlural(dueSoonAlerts.length),
                                         style: TextStyle(
                                           fontSize: 11.5,
                                           color: theme.colorScheme.onSurfaceVariant,
