@@ -8,6 +8,14 @@ It works completely offline. There are no accounts, no cloud sync, and the Andro
 
 ---
 
+## Screenshots
+
+| Home | Fixed & Installments | Analytics | Spending by Category | Top Merchants |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="screenshot/home.jpeg" width="160" alt="Home screen with Real Spendable Balance" /> | <img src="screenshot/fixed-installments.jpeg" width="160" alt="Fixed bills and installment plans" /> | <img src="screenshot/analytics-overview.jpeg" width="160" alt="Income vs Expenses analytics" /> | <img src="screenshot/analytics-categories.jpeg" width="160" alt="Spending by category breakdown" /> | <img src="screenshot/analytics-merchants.jpeg" width="160" alt="Top merchants of the month" /> |
+
+---
+
 ## Download & install
 
 You don't need to download the source code or install developer tools. Just tap the file for your phone below (or browse the [Releases](https://github.com/Cossuluca1/BankTracker/releases/latest) page).
