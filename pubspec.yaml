@@ -2,7 +2,7 @@ name: spese_app
 description: "BankTracker — Gestione budget personale offline con sincronizzazione notifiche bancarie."
 publish_to: 'none'
 
-version: 2.1.0+3
+version: 2.2.0+4
 
 environment:
   sdk: ^3.13.5
