@@ -28,51 +28,10 @@ Non serve scaricare il codice né avere strumenti da sviluppatore. Qui sotto tro
 
 Le due versioni Android hanno un identificativo diverso (`com.lucacossu.banktracker.autobank` e `com.lucacossu.banktracker`), quindi scegli e installa solo quella che preferisci.
 
-### Installazione su Android
+### Guide di installazione
 
-#### Direttamente dal telefono
-
-1. Scarica [BankTracker-android-autobank-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-autobank-arm64.apk).
-2. Tocca il file appena scaricato, concedi l'autorizzazione per installare app da fonti sconosciute se te la chiede e premi Installa.
-3. Se compare un avviso di Google Play Protect (succede spesso con app fuori dal Play Store che leggono le notifiche bancarie):
-   - Tocca *Ulteriori dettagli → Installa comunque*, se l'opzione è presente.
-   - Se invece Play Protect blocca l'installazione dal browser, il modo consigliato è installarla via cavo USB con `adb` qui sotto (oppure usare [BankTracker-android-public-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-public-arm64.apk), che si installa senza alcun avviso). Volendo, se non hai un PC a portata di mano, puoi anche disattivare temporaneamente la scansione Play Protect nelle impostazioni del Play Store solo per completare l'installazione e riattivarla subito dopo — scelta a tuo rischio, rimane comunque consigliata l'installazione tramite `adb`.
-
-#### Via cavo USB con `adb` (evita i blocchi di Play Protect)
-
-1. Sul telefono attiva le *Opzioni sviluppatore* (tocca 7 volte su *Numero build* dentro *Info telefono*) e abilita *Debug USB* (su Xiaomi/MIUI attiva anche *Installa tramite USB*).
-2. Sul PC installa `adb` (`sudo apt install adb`, `sudo dnf install android-tools`, `brew install android-platform-tools` oppure [Platform-Tools per Windows](https://developer.android.com/tools/releases/platform-tools)).
-3. Collega il telefono al PC, accetta il popup di autorizzazione sullo schermo del telefono ed esegui:
-   ```bash
-   adb install -r BankTracker-android-autobank-arm64.apk
-   ```
-
-   Il flag `-r` ti permette anche di aggiornare l'app in futuro senza perdere i dati.
-
-#### Primo avvio (solo per `autobank`)
-
-1. Alla prima apertura consenti le notifiche, così l'app potrà ricordarti le scadenze in arrivo.
-2. Vai in *Impostazioni → Sync Notifiche Bancarie* e attiva *BankTracker Sync Notifiche Bancarie* nell'accesso alle notifiche di Android.
-   - Su Android 13, 14 e 15+, se l'interruttore è grigio (*Impostazione con restrizioni*), vai in *Impostazioni Android → App → BankTracker → `⋮` in alto a destra → Consenti impostazioni con restrizioni*, poi torna indietro e attivalo.
-   - Su Xiaomi, Samsung, Oppo e Huawei conviene abilitare *Avvio automatico* e impostare la batteria su *Nessuna restrizione* nelle info app, così il sistema non chiude il servizio in background.
-3. Se ti fa comodo, puoi aggiungere anche il widget 4×1 sulla schermata Home (tieni premuto sullo sfondo → *Widget* → *BankTracker*) per vedere al volo il Saldo Spendibile, nascondere gli importi con l'occhio o aggiungere una spesa con `+`.
-
-### Installazione gratuita su iPhone
-
-1. Scarica [BankTracker-ios-unsigned.ipa](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-ios-unsigned.ipa).
-2. Installalo con il tuo Apple ID gratuito usando Sideloadly su Windows/macOS (trascina il file `.ipa`, inserisci il tuo Apple ID e premi Start) oppure direttamente da telefono con SideStore o AltStore (che rinnovano la firma in automatico ogni 7 giorni).
-3. Su iPhone vai in *Impostazioni → Generali → VPN e gestione dispositivi*, tocca il tuo Apple ID e premi *Autorizza* (da iOS 16 in poi potrebbe chiederti di attivare anche la *Modalità sviluppatore* in *Privacy e sicurezza*).
-
-#### Registrazione automatica su iPhone con Apple Pay (Comandi Rapidi)
-
-Su iOS Apple non permette alle app di leggere le notifiche bancarie come fa Android, ma puoi comunque registrare in automatico e in background ogni pagamento fatto con Apple Pay (sia da iPhone sia da Apple Watch) usando l'app *Comandi Rapidi* di iOS 17+:
-
-1. Apri *Comandi Rapidi* su iPhone, vai nella scheda *Automazione*, tocca `+` e scegli *Transazione*.
-2. Seleziona le carte Apple Wallet che vuoi monitorare, scegli *Esegui immediatamente* (senza conferma) e tocca *Avanti*.
-3. Scegli *Nuova automazione vuota*, cerca *BankTracker* e aggiungi l'azione *Registra spesa Apple Pay*.
-4. Collega i 3 parametri all'input della transazione: *Importo* → *Importo*, *Esercente* → *Commerciante*, *Carta* → *Carta o biglietto*, poi salva con *Fine*.
-
-Ogni volta che paghi con Apple Pay, BankTracker salva la spesa in silenzio senza nemmeno aprirsi: se il nome della carta corrisponde a uno dei tuoi conti (es. Revolut) seleziona quello in automatico, manda gli esercenti nuovi nell'Inbox *Da confermare* e registra da solo quelli già appresi. Trovi questa stessa guida in qualsiasi momento anche dentro *Impostazioni* su iPhone.
+- 🤖 **[Installazione su Android](docs/install-android.md)** — installazione diretta dal telefono, Play Protect, `adb` via USB, primo avvio `autobank` e widget Home
+- 🍎 **[Installazione gratuita su iPhone (iOS)](docs/install-ios.md)** — Sideloadly / SideStore / AltStore e automazione Apple Pay con Comandi Rapidi
 
 ---
 
@@ -90,11 +49,13 @@ Nella scheda *Fisse* puoi inserire affitto, abbonamenti mensili, piani a rate (d
 
 ### Movimenti automatici o manuali
 
-Se usi l'edizione `autobank` su Android, l'app riconosce in locale le notifiche di oltre 38 banche e wallet (tra cui Intesa, BPER, UniCredit, Fineco, PostePay, Revolut, N26, BBVA, HYPE, Satispay, PayPal e Google Wallet), filtrando codici OTP e doppioni ravvicinati entro 60 secondi. Su iPhone puoi ottenere un flusso simile con l'automazione Apple Pay di Comandi Rapidi qui sopra, mentre su `public` (o per movimenti fuori da Apple Pay) puoi registrare le spese a mano con `+` oppure importarle da un file CSV. In tutti i casi automatici, quando paghi da un esercente nuovo la spesa finisce nell'Inbox *Da confermare*: scegli categoria e conto una volta sola, salvi la regola e dalla volta successiva fa tutto da sola.
+Se usi l'edizione `autobank` su Android, l'app riconosce in locale le notifiche di oltre 38 banche e wallet (tra cui Intesa, BPER, UniCredit, Fineco, PostePay, Revolut, N26, BBVA, HYPE, Satispay, PayPal e Google Wallet), filtrando codici OTP e doppioni ravvicinati entro 60 secondi. Su iPhone puoi ottenere un flusso simile con l'[automazione Apple Pay di Comandi Rapidi](docs/install-ios.md#2-registrazione-automatica-su-iphone-con-apple-pay-comandi-rapidi), mentre su `public` (o per movimenti fuori da Apple Pay) puoi registrare le spese a mano con `+` oppure importarle da un file CSV. Tutte le spese automatiche vengono salvate subito nei *Movimenti* con la categoria stimata (senza inbox di conferma); se ne correggi nome o categoria puoi salvare la regola esercente per le volte successive, e puoi modificare la categoria o eliminare qualsiasi regola in ogni momento da *Impostazioni → Regole esercenti apprese*.
 
-### Budget, salvadanai e analisi
+### Budget mensile, salvadanai e analisi
 
-Per tenere d'occhio le spese di tutti i giorni puoi impostare un budget mensile su ogni categoria (conta solo le spese variabili, escludendo fisse e giroconti) con avvisi visivi chiari quando superi l'80% o il 100%. Nella scheda *Salvadanai* puoi invece mettere da parte risparmi separati con un obiettivo, senza sporcare i grafici delle spese, mentre in *Analisi* trovi il confronto con il mese scorso, l'andamento degli ultimi 6 o 12 mesi, i negozi dove spendi di più e la crescita del patrimonio totale.
+Da *Impostazioni* puoi attivare un **Budget Mensile Massimo** opzionale valido su tutti i conti, scegliendo se conteggiare anche le spese fisse già pagate nel mese o solo quelle variabili (escludendo sempre spese future, entrate, salvadanai e giroconti). Quando è attivo compare una card dedicata direttamente in Home che mostra il **rimanente spendibile** dal budget (o lo sforamento), la barra di avanzamento colorata, la quota giornaliera residua sui giorni rimasti del mese e si rinnova da sola ogni mese; toccandola puoi modificarla o disattivarla, e puoi ricevere una notifica a comparsa + avviso in-app al superamento dell'80% e del 100%.
+
+Puoi inoltre impostare budget mensili opzionali per singola categoria (solo spese variabili) con avvisi visivi all'80% e al 100%. Nella scheda *Salvadanai* puoi invece mettere da parte risparmi separati con un obiettivo, senza sporcare i grafici delle spese, mentre in *Analisi* trovi il confronto con il mese scorso, l'andamento degli ultimi 6 o 12 mesi, i negozi dove spendi di più e la crescita del patrimonio totale.
 
 ### Lingue, privacy e backup
 

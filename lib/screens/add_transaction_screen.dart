@@ -49,9 +49,33 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   bool _enableFutureReminder = true;
   int _futureRemindDays = 2;
 
+  // Optional merchant rule learning (syncs past & future expenses with the same name)
+  bool _rememberMerchantRule = false;
+  bool _rememberRuleManuallyToggled = false;
+  bool _categoryManuallyPicked = false;
+
   bool get _isEditing => widget.initialTransaction != null;
   bool get _isExpense => _mode == _EntryMode.expense;
   bool get _isTransfer => _mode == _EntryMode.transfer;
+
+  bool get _canLearnMerchantRule {
+    final tx = widget.initialTransaction;
+    return !_isTransfer && !_isFixed && (tx == null || tx.recurringExpenseId == null);
+  }
+
+  void _maybeAutoEnableRememberRule() {
+    if (_rememberRuleManuallyToggled || !_canLearnMerchantRule) return;
+    final original = widget.initialTransaction;
+    if (original != null) {
+      final titleChanged = _titleCtrl.text.trim() != original.title.trim();
+      final catChanged = _categoryId != original.categoryId;
+      if ((titleChanged || catChanged) && !_rememberMerchantRule) {
+        _rememberMerchantRule = true;
+      }
+    } else if (_categoryManuallyPicked && !_rememberMerchantRule) {
+      _rememberMerchantRule = true;
+    }
+  }
 
   bool get _isFutureDate {
     final now = DateTime.now();
@@ -293,6 +317,19 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             : l10n.incomeTitleHint,
                         prefixIcon: const Icon(Icons.storefront_outlined),
                       ),
+                      onChanged: (value) => setState(() {
+                        if (!_isEditing && !_categoryManuallyPicked) {
+                          final suggested = provider.suggestedCategoryForMerchant(
+                            value,
+                            isExpense: _isExpense,
+                          );
+                          if (suggested != null &&
+                              categories.any((c) => c.id == suggested)) {
+                            _categoryId = suggested;
+                          }
+                        }
+                        _maybeAutoEnableRememberRule();
+                      }),
                       validator: (v) => (v == null || v.trim().isEmpty)
                           ? l10n.enterTitleError
                           : null,
@@ -358,10 +395,40 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                             fontSize: 12.5,
                           ),
-                          onSelected: (_) => setState(() => _categoryId = cat.id),
+                          onSelected: (_) => setState(() {
+                            _categoryManuallyPicked = true;
+                            _categoryId = cat.id;
+                            _maybeAutoEnableRememberRule();
+                          }),
                         );
                       }).toList(),
                     ),
+                    if (_canLearnMerchantRule) ...[
+                      const SizedBox(height: 8),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(
+                          l10n.rememberMerchantCheckbox,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          l10n.rememberMerchantEditSubtitle,
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                        value: _rememberMerchantRule,
+                        onChanged: (v) {
+                          setState(() {
+                            _rememberRuleManuallyToggled = true;
+                            _rememberMerchantRule = v ?? false;
+                          });
+                        },
+                      ),
+                    ],
                   ],
                   const SizedBox(height: 16),
                   InkWell(
@@ -759,6 +826,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           );
         }
       }
+      if (_canLearnMerchantRule && _rememberMerchantRule) {
+        await provider.learnMerchantRule(
+          rawMerchant: original.title,
+          displayName: title,
+          categoryId: categoryId,
+          isExpense: _isExpense,
+        );
+      }
     } else if (_isExpense && _isFixed) {
       await provider.createFixedExpenseFromTransaction(
         title: title,
@@ -784,6 +859,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         notes: notes,
         remindDaysBefore: oneOffRemindDays,
       );
+      if (_canLearnMerchantRule && _rememberMerchantRule) {
+        await provider.learnMerchantRule(
+          rawMerchant: title,
+          displayName: title,
+          categoryId: categoryId,
+          isExpense: _isExpense,
+        );
+      }
     }
 
     if (mounted) Navigator.of(context).pop();

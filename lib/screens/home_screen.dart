@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../l10n/l10n_ext.dart';
+import '../models/analytics_models.dart';
 import '../models/recurring_expense.dart';
 import '../providers/bank_tracker_provider.dart';
 import '../services/finance_engine.dart';
@@ -10,7 +11,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_bar_actions.dart';
 import '../widgets/balance_edit_dialog.dart';
 import '../widgets/bank_tracker_logo.dart';
-import '../widgets/pending_inbox_sheet.dart';
+import '../widgets/monthly_budget_dialog.dart';
 import '../widgets/transaction_tile.dart';
 import 'add_transaction_screen.dart';
 
@@ -33,12 +34,18 @@ class HomeScreen extends StatelessWidget {
     final currentBalance = provider.activeHomeBalance;
     final selectedAcc = provider.selectedHomeAccount;
     final accounts = provider.accounts;
+    final monthlyBudgetStatus = provider.currentMonthBudgetStatus;
     final budgetAlerts = provider.currentMonthBudgetAlerts;
     final monthSummary = provider.selectedMonthSummary;
-    final pendingNotifs = provider.pendingNotifications;
     final dueSoonAlerts = provider.dueSoonAlerts();
 
     final paidIdsNow = provider.paidRecurringIdsCurrentMonth;
+    final nextMonth = DateTime(now.year, now.month + 1, 1);
+    final paidIdsNextMonth = FinanceEngine.paidRecurringIdsForMonth(
+      provider.allTransactions,
+      nextMonth.year,
+      nextMonth.month,
+    );
     final linkedCounts = provider.linkedInstallmentCounts;
     final today = DateTime(now.year, now.month, now.day);
     final windowEndExclusive = DateTime(
@@ -58,14 +65,20 @@ class HomeScreen extends StatelessWidget {
             upcomingFixed.add((r, due));
           }
         } else {
-          final nextDue = r.nextDueDateOnOrAfter(
-            DateTime(now.year, now.month + 1, 1),
-          );
+          final nextDue = r.nextDueDateOnOrAfter(nextMonth);
           if (!nextDue.isBefore(today) &&
               nextDue.isBefore(windowEndExclusive) &&
               !provider.isRecurringPaidForOccurrence(r, nextDue)) {
             upcomingFixed.add((r, nextDue));
           }
+        }
+      } else if (r.isInstallment) {
+        if (!paidIdsNow.contains(r.id)) {
+          upcomingFixed.add((r, r.dueDateForMonth(now.year, now.month)));
+        } else if (!paidIdsNextMonth.contains(r.id)) {
+          upcomingFixed.add(
+            (r, r.dueDateForMonth(nextMonth.year, nextMonth.month)),
+          );
         }
       } else if (!paidIdsNow.contains(r.id)) {
         upcomingFixed.add((r, r.dueDateForMonth(now.year, now.month)));
@@ -385,6 +398,19 @@ class HomeScreen extends StatelessWidget {
                   ),
 
                   const SizedBox(height: AppSpacing.md),
+
+                  // MONTHLY SPENDING BUDGET CARD (visible only when configured)
+                  if (monthlyBudgetStatus != null) ...[
+                    _MonthlyBudgetCard(
+                      status: monthlyBudgetStatus,
+                      discreet: discreet,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        showMonthlyBudgetDialog(context);
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
 
                   // PATRIMONIO & SALVADANAI STRIP
                   Card(
@@ -717,42 +743,6 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ],
 
-                  // PENDING BANK NOTIFICATIONS BANNER
-                  if (pendingNotifs.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    Card(
-                      color: AppColors.emerald.withValues(alpha: 0.10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.card),
-                        side: BorderSide(
-                          color: AppColors.emerald.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: ListTile(
-                        leading: const CircleAvatar(
-                          backgroundColor: AppColors.emerald,
-                          child: Icon(
-                            Icons.notifications_active_rounded,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ),
-                        title: Text(
-                          l10n.pendingBankNotificationsTitle(pendingNotifs.length),
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-                        ),
-                        subtitle: Text(
-                          l10n.pendingBankNotificationsSubtitle,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        trailing: FilledButton(
-                          onPressed: () => showPendingInboxSheet(context),
-                          child: Text(l10n.confirm),
-                        ),
-                      ),
-                    ),
-                  ],
-
                   const SizedBox(height: AppSpacing.xl),
 
                   // PROSSIME SCADENZE FISSE
@@ -803,7 +793,7 @@ class HomeScreen extends StatelessWidget {
                   else
                     Card(
                       child: Column(
-                        children: upcomingFixed.take(3).map((entry) {
+                        children: upcomingFixed.map((entry) {
                           final rec = entry.$1;
                           final due = entry.$2;
                           final isOtherMonth =
@@ -890,7 +880,10 @@ class HomeScreen extends StatelessWidget {
                                       rec,
                                       year: due.year,
                                       month: due.month,
-                                      transactionDate: isOtherMonth ? now : null,
+                                      transactionDate:
+                                          (isOtherMonth && rec.isPeriodic)
+                                              ? now
+                                              : null,
                                     );
                                   },
                                 ),
@@ -1302,6 +1295,223 @@ class _HomeSkeleton extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _MonthlyBudgetCard extends StatelessWidget {
+  final MonthlyBudgetStatus status;
+  final bool discreet;
+  final VoidCallback onTap;
+
+  const _MonthlyBudgetCard({
+    required this.status,
+    required this.discreet,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final pct = (status.ratio * 100).round();
+    final Color statusColor = status.isExceeded
+        ? AppColors.expense
+        : (status.isWarning ? AppColors.warning : AppColors.emerald);
+
+    final modeTag = status.includeFixed
+        ? l10n.monthlyBudgetModeAllTag
+        : l10n.monthlyBudgetModeVariableTag;
+
+    return Card(
+      shape: status.needsAlert
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadii.card),
+              side: BorderSide(color: statusColor.withValues(alpha: 0.42)),
+            )
+          : null,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      status.isExceeded
+                          ? Icons.warning_amber_rounded
+                          : Icons.track_changes_rounded,
+                      color: statusColor,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.monthlyBudgetCardTitle,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          modeTag,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(AppRadii.badge),
+                    ),
+                    child: Text(
+                      '$pct%',
+                      style: MoneyFormatter.tabular(TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: statusColor,
+                      )),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.tune_rounded,
+                    size: 17,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          status.isExceeded
+                              ? l10n.monthlyBudgetOverspentLabel(
+                                  MoneyFormatter.format(
+                                    status.overspent,
+                                    discreet: discreet,
+                                  ),
+                                )
+                              : l10n.monthlyBudgetRemainingLabel,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: status.isExceeded
+                                ? AppColors.expense
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            MoneyFormatter.format(
+                              status.remaining,
+                              discreet: discreet,
+                            ),
+                            style: MoneyFormatter.tabular(TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.5,
+                              color: status.isExceeded
+                                  ? AppColors.expense
+                                  : theme.colorScheme.onSurface,
+                            )),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (status.remaining > 0) ...[
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHighest
+                            .withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        l10n.monthlyBudgetDailyAllowance(
+                          MoneyFormatter.format(
+                            status.dailyAllowance,
+                            discreet: discreet,
+                          ),
+                        ),
+                        style: MoneyFormatter.tabular(TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        )),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: status.clampedProgress,
+                  minHeight: 7,
+                  backgroundColor: statusColor.withValues(alpha: 0.14),
+                  valueColor: AlwaysStoppedAnimation(statusColor),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
+                      l10n.monthlyBudgetSpentOf(
+                        MoneyFormatter.format(status.spent, discreet: discreet),
+                        MoneyFormatter.format(status.budget, discreet: discreet),
+                      ),
+                      style: MoneyFormatter.tabular(TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      )),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

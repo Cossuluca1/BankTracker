@@ -174,15 +174,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get budgetNearLimitShort => 'Proche limite';
 
   @override
-  String pendingBankNotificationsTitle(Object count) {
-    return '$count notifications bancaires à confirmer';
-  }
-
-  @override
-  String get pendingBankNotificationsSubtitle =>
-      'Touchez pour confirmer en 1 geste et mémoriser la règle';
-
-  @override
   String get upcomingFixedTitle => 'Prochaines Dépenses Fixes';
 
   @override
@@ -569,9 +560,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get importCsvTooltip => 'Importer relevé CSV';
 
   @override
-  String get inboxTooltip => 'Boîte notifications bancaires';
-
-  @override
   String get confirmCsvTitle => 'Confirmer Import CSV';
 
   @override
@@ -724,24 +712,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get autostartBatteryBtn => 'Démarrage auto / Batterie';
 
   @override
-  String get inboxTitle => 'Notifications à Confirmer';
-
-  @override
-  String get inboxSubtitle =>
-      'Confirmer apprend à l\'app à les enregistrer automatiquement la prochaine fois';
-
-  @override
-  String get inboxAllSynced => 'Tout est synchronisé !';
-
-  @override
-  String get inboxEmpty => 'Aucune notification bancaire en attente.';
-
-  @override
-  String get merchantTitleField => 'Commerçant / Titre';
-
-  @override
   String get rememberMerchantCheckbox =>
-      'Mémoriser le commerçant (ajout auto la prochaine fois)';
+      'Mémoriser la catégorie et le nom pour ce commerçant';
+
+  @override
+  String get rememberMerchantEditSubtitle =>
+      'Met à jour toutes les dépenses passées et futures portant le même nom';
 
   @override
   String get editBalanceTitle => 'Ajuster le Solde';
@@ -1261,7 +1237,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String learnedRulesAutoSubtitle(Object count) {
-    return '$count commerçants enregistrés automatiquement';
+    return '$count règles utilisées pour catégoriser notifications et CSV';
   }
 
   @override
@@ -1394,7 +1370,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get applePayGuideHowItWorks =>
-      'Fonctionnement : la dépense est enregistrée silencieusement en arrière-plan. Si le nom de la carte correspond à l\'un de vos comptes (ex. Revolut), BankTracker le sélectionne automatiquement ; les nouveaux commerçants arrivent dans la boîte de réception.';
+      'Fonctionnement : chaque dépense est enregistrée immédiatement et silencieusement en arrière-plan. Si le nom de la carte correspond à l\'un de vos comptes (ex. Revolut), BankTracker le sélectionne automatiquement ; modifier le nom ou la catégorie d\'une dépense permet d\'enregistrer une règle pour la suite.';
 
   @override
   String get gotItBtn => 'Compris';
@@ -1450,18 +1426,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get merchantRulesEmptyHint =>
-      'Lorsque vous confirmez une notification bancaire depuis la boîte de réception, BankTracker mémorise le commerçant ici pour l\'enregistrer automatiquement la fois suivante.';
+      'Lorsque vous modifiez le nom ou la catégorie d\'une dépense automatique et cochez « Mémoriser », BankTracker enregistre le commerçant ici pour le catégoriser automatiquement la fois suivante.';
 
   @override
-  String merchantRuleSubtitle(Object pattern, Object category, Object mode) {
-    return 'Correspondance : « $pattern » → $category • $mode';
+  String merchantRuleSubtitle(Object pattern, Object category) {
+    return 'Correspondance : « $pattern » → $category';
   }
-
-  @override
-  String get ruleModeAutoSave => 'Ajout auto';
-
-  @override
-  String get ruleModeInbox => 'Boîte';
 
   @override
   String get categoriesPageTitle => 'Catégories';
@@ -1493,4 +1463,85 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get variableBudgetHelper =>
       'Compte uniquement les dépenses variables (hors fixes)';
+
+  @override
+  String get monthlyBudgetTitle => 'Budget Mensuel Maximum';
+
+  @override
+  String get monthlyBudgetCardTitle => 'Budget Mensuel';
+
+  @override
+  String get monthlyBudgetRemainingLabel => 'Reste à dépenser';
+
+  @override
+  String monthlyBudgetOverspentLabel(Object amount) {
+    return 'Dépassé de $amount';
+  }
+
+  @override
+  String monthlyBudgetSpentOf(Object spent, Object budget) {
+    return 'Dépensé $spent / $budget';
+  }
+
+  @override
+  String monthlyBudgetDailyAllowance(Object amount) {
+    return '$amount/jour';
+  }
+
+  @override
+  String get monthlyBudgetModeAllTag => 'Fixes incluses';
+
+  @override
+  String get monthlyBudgetModeVariableTag => 'Variables seules';
+
+  @override
+  String get monthlyBudgetNotSetSubtitle =>
+      'Non défini · Touchez pour fixer un plafond mensuel';
+
+  @override
+  String monthlyBudgetActiveSubtitle(Object amount, Object mode) {
+    return '$amount/mois • $mode';
+  }
+
+  @override
+  String monthlyBudgetAmountField(Object symbol) {
+    return 'Budget mensuel maximum ($symbol)';
+  }
+
+  @override
+  String get monthlyBudgetIncludeFixedTitle => 'Inclure les dépenses fixes';
+
+  @override
+  String get monthlyBudgetIncludeFixedOnSubtitle =>
+      'Inclut dépenses variables + fixes payées ce mois';
+
+  @override
+  String get monthlyBudgetIncludeFixedOffSubtitle =>
+      'Inclut uniquement les dépenses variables de ce mois';
+
+  @override
+  String get monthlyBudgetAlertsSwitchTitle =>
+      'Alertes de seuil (80 % et 100 %)';
+
+  @override
+  String get monthlyBudgetAlertsSwitchSubtitle =>
+      'Notification pop-up et alerte dans l\'app une fois par seuil et par mois';
+
+  @override
+  String get monthlyBudgetRemoveBtn => 'Désactiver';
+
+  @override
+  String monthlyBudgetWarningBanner(
+    Object pct,
+    Object spent,
+    Object budget,
+    Object remaining,
+  ) {
+    return 'Budget mensuel à $pct % : dépensé $spent sur $budget ($remaining restants)';
+  }
+
+  @override
+  String monthlyBudgetExceededBanner(Object pct, Object overspent) {
+    return 'Budget mensuel dépassé ($pct %) : dépassé de $overspent';
+  }
 }

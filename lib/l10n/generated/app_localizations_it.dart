@@ -174,15 +174,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get budgetNearLimitShort => 'Quasi al limite';
 
   @override
-  String pendingBankNotificationsTitle(Object count) {
-    return '$count notifiche bancarie da confermare';
-  }
-
-  @override
-  String get pendingBankNotificationsSubtitle =>
-      'Tocca per confermare in 1 tocco e insegnare la regola';
-
-  @override
   String get upcomingFixedTitle => 'Prossime Spese Fisse';
 
   @override
@@ -569,9 +560,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get importCsvTooltip => 'Importa estratto conto CSV';
 
   @override
-  String get inboxTooltip => 'Inbox notifiche bancarie';
-
-  @override
   String get confirmCsvTitle => 'Conferma Importazione CSV';
 
   @override
@@ -723,24 +711,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get autostartBatteryBtn => 'Avvio automatico / Batteria';
 
   @override
-  String get inboxTitle => 'Notifiche Bancarie da Confermare';
-
-  @override
-  String get inboxSubtitle =>
-      'Confermando insegni all\'app a registrarle in automatico la prossima volta';
-
-  @override
-  String get inboxAllSynced => 'Tutto sincronizzato!';
-
-  @override
-  String get inboxEmpty => 'Nessuna notifica bancaria in attesa di conferma.';
-
-  @override
-  String get merchantTitleField => 'Esercente / Titolo';
-
-  @override
   String get rememberMerchantCheckbox =>
-      'Ricorda esercente (registra in automatico la prossima volta)';
+      'Ricorda categoria e nome per questo esercente';
+
+  @override
+  String get rememberMerchantEditSubtitle =>
+      'Aggiorna tutte le spese passate e future con lo stesso nome';
 
   @override
   String get editBalanceTitle => 'Riallinea Saldo';
@@ -1261,7 +1237,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String learnedRulesAutoSubtitle(Object count) {
-    return '$count esercenti registrati in automatico';
+    return '$count regole usate per categorizzare notifiche e CSV';
   }
 
   @override
@@ -1391,7 +1367,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get applePayGuideHowItWorks =>
-      'Come funziona: la spesa viene salvata in silenzio in background. Se il nome della carta coincide con uno dei tuoi conti (es. Revolut), BankTracker seleziona quel conto in automatico; gli esercenti nuovi finiscono in Inbox \"Da confermare\" e una volta appresi vengono registrati da soli.';
+      'Come funziona: ogni spesa viene salvata subito in silenzio in background. Se il nome della carta coincide con uno dei tuoi conti (es. Revolut), BankTracker seleziona quel conto in automatico; se modifichi nome o categoria di una spesa puoi salvare la regola per le volte successive.';
 
   @override
   String get gotItBtn => 'Ho capito';
@@ -1447,18 +1423,12 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get merchantRulesEmptyHint =>
-      'Quando confermi una notifica bancaria dall\'Inbox, BankTracker memorizza l\'esercente qui per registrarlo in automatico la volta successiva.';
+      'Quando modifichi nome o categoria di una spesa automatica e selezioni \"Ricorda\", BankTracker memorizza l\'esercente qui per categorizzarlo subito la volta successiva.';
 
   @override
-  String merchantRuleSubtitle(Object pattern, Object category, Object mode) {
-    return 'Match: \"$pattern\" → $category • $mode';
+  String merchantRuleSubtitle(Object pattern, Object category) {
+    return 'Match: \"$pattern\" → $category';
   }
-
-  @override
-  String get ruleModeAutoSave => 'Auto-salva';
-
-  @override
-  String get ruleModeInbox => 'Inbox';
 
   @override
   String get categoriesPageTitle => 'Categorie';
@@ -1490,4 +1460,84 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get variableBudgetHelper =>
       'Conta solo spese variabili (escluse fisse)';
+
+  @override
+  String get monthlyBudgetTitle => 'Budget Mensile Massimo';
+
+  @override
+  String get monthlyBudgetCardTitle => 'Budget Mensile';
+
+  @override
+  String get monthlyBudgetRemainingLabel => 'Rimanente spendibile';
+
+  @override
+  String monthlyBudgetOverspentLabel(Object amount) {
+    return 'Budget sforato di $amount';
+  }
+
+  @override
+  String monthlyBudgetSpentOf(Object spent, Object budget) {
+    return 'Speso $spent / $budget';
+  }
+
+  @override
+  String monthlyBudgetDailyAllowance(Object amount) {
+    return '$amount/giorno';
+  }
+
+  @override
+  String get monthlyBudgetModeAllTag => 'Incluse fisse';
+
+  @override
+  String get monthlyBudgetModeVariableTag => 'Solo variabili';
+
+  @override
+  String get monthlyBudgetNotSetSubtitle =>
+      'Non impostato · Tocca per impostare un tetto mensile in Home';
+
+  @override
+  String monthlyBudgetActiveSubtitle(Object amount, Object mode) {
+    return '$amount/mese • $mode';
+  }
+
+  @override
+  String monthlyBudgetAmountField(Object symbol) {
+    return 'Budget massimo mensile ($symbol)';
+  }
+
+  @override
+  String get monthlyBudgetIncludeFixedTitle => 'Includi spese fisse';
+
+  @override
+  String get monthlyBudgetIncludeFixedOnSubtitle =>
+      'Conta spese variabili + spese fisse già pagate questo mese';
+
+  @override
+  String get monthlyBudgetIncludeFixedOffSubtitle =>
+      'Conta solo le spese variabili di questo mese';
+
+  @override
+  String get monthlyBudgetAlertsSwitchTitle => 'Avvisi soglie (80% e 100%)';
+
+  @override
+  String get monthlyBudgetAlertsSwitchSubtitle =>
+      'Notifica a comparsa e avviso in app una volta per soglia al mese';
+
+  @override
+  String get monthlyBudgetRemoveBtn => 'Disattiva';
+
+  @override
+  String monthlyBudgetWarningBanner(
+    Object pct,
+    Object spent,
+    Object budget,
+    Object remaining,
+  ) {
+    return 'Budget mensile all\'$pct%: speso $spent su $budget (restano $remaining)';
+  }
+
+  @override
+  String monthlyBudgetExceededBanner(Object pct, Object overspent) {
+    return 'Budget mensile superato ($pct%): sforato di $overspent';
+  }
 }

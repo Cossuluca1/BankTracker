@@ -4,7 +4,6 @@ import 'package:sqflite/sqflite.dart';
 import '../models/account_item.dart';
 import '../models/category_item.dart';
 import '../models/merchant_rule.dart';
-import '../models/pending_notification_item.dart';
 import '../models/recurring_expense.dart';
 import '../models/savings_pot.dart';
 import '../models/transaction_item.dart';
@@ -42,7 +41,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       fullPath,
-      version: 6,
+      version: 7,
       onCreate: _createDB,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 3) {
@@ -59,6 +58,9 @@ class DatabaseHelper {
         }
         if (oldVersion < 6) {
           await _ensureLatestColumns(db);
+        }
+        if (oldVersion < 7) {
+          await db.execute('DROP TABLE IF EXISTS pending_notifications');
         }
       },
       onOpen: (db) async {
@@ -240,23 +242,6 @@ class DatabaseHelper {
     await db.execute(
       'CREATE INDEX idx_tx_hash ON transactions(externalHash)',
     );
-
-    await db.execute('''
-      CREATE TABLE pending_notifications (
-        id TEXT PRIMARY KEY,
-        packageName TEXT NOT NULL,
-        appName TEXT NOT NULL,
-        rawTitle TEXT NOT NULL,
-        rawBody TEXT NOT NULL,
-        parsedAmount REAL NOT NULL,
-        parsedMerchant TEXT NOT NULL,
-        suggestedCategoryId TEXT NOT NULL,
-        isExpense INTEGER NOT NULL DEFAULT 1,
-        matchedRecurringId TEXT,
-        receivedAt TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'pending'
-      )
-    ''');
 
     await db.execute('''
       CREATE TABLE merchant_rules (
@@ -734,38 +719,26 @@ class DatabaseHelper {
     return rows.isNotEmpty;
   }
 
-  // --- PENDING NOTIFICATIONS (INBOX) ---
-
-  Future<List<PendingNotificationItem>> getPendingNotifications() async {
+  /// Updates the category of all existing non-recurring transactions matching any
+  /// normalized key in [merchantKeys] and having the given [type].
+  Future<int> recategorizeTransactionsByMerchantKeys({
+    required Set<String> merchantKeys,
+    required TransactionType type,
+    required String categoryId,
+  }) async {
+    final cleanedKeys = merchantKeys
+        .map((k) => k.trim().toLowerCase())
+        .where((k) => k.isNotEmpty && k != 'altro')
+        .toSet();
+    if (cleanedKeys.isEmpty) return 0;
     final db = await database;
-    final maps = await db.query(
-      'pending_notifications',
-      where: 'status = ?',
-      whereArgs: [PendingNotificationStatus.pending.name],
-      orderBy: 'receivedAt DESC',
-    );
-    return maps.map(PendingNotificationItem.fromMap).toList();
-  }
-
-  Future<void> insertPendingNotification(PendingNotificationItem item) async {
-    final db = await database;
-    await db.insert(
-      'pending_notifications',
-      item.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-  }
-
-  Future<void> updatePendingNotificationStatus(
-    String id,
-    PendingNotificationStatus status,
-  ) async {
-    final db = await database;
-    await db.update(
-      'pending_notifications',
-      {'status': status.name},
-      where: 'id = ?',
-      whereArgs: [id],
+    final placeholders = List.filled(cleanedKeys.length, '?').join(', ');
+    return await db.update(
+      'transactions',
+      {'categoryId': categoryId},
+      where:
+          'merchantKey IN ($placeholders) AND type = ? AND recurringExpenseId IS NULL',
+      whereArgs: [...cleanedKeys, type.name],
     );
   }
 
@@ -853,11 +826,6 @@ class DatabaseHelper {
       'recurring_expenses': await db.query('recurring_expenses'),
       'transactions': await db.query('transactions'),
       'merchant_rules': await db.query('merchant_rules'),
-      'pending_notifications': await db.query(
-        'pending_notifications',
-        where: 'status = ?',
-        whereArgs: [PendingNotificationStatus.pending.name],
-      ),
     };
   }
 
@@ -871,7 +839,6 @@ class DatabaseHelper {
       await txn.delete('recurring_expenses');
       await txn.delete('transactions');
       await txn.delete('merchant_rules');
-      await txn.delete('pending_notifications');
 
       Future<void> insertList(String table, dynamic list) async {
         if (list is! List) return;
@@ -893,7 +860,6 @@ class DatabaseHelper {
       await insertList('recurring_expenses', data['recurring_expenses']);
       await insertList('transactions', data['transactions']);
       await insertList('merchant_rules', data['merchant_rules']);
-      await insertList('pending_notifications', data['pending_notifications']);
     });
 
     final cats = await getCategories();
@@ -909,7 +875,6 @@ class DatabaseHelper {
       await txn.delete('transactions');
       await txn.delete('recurring_expenses');
       await txn.delete('savings_pots');
-      await txn.delete('pending_notifications');
       await txn.delete('merchant_rules');
       await txn.delete('categories');
       await txn.delete('accounts');

@@ -147,13 +147,15 @@ class ImportExportService {
         isExpense: isExpense,
       );
       String finalTitle = title;
-      for (final rule in rules) {
-        if (merchantKey.contains(rule.merchantPattern)) {
-          categoryId = rule.categoryId;
-          if (rule.displayName.trim().isNotEmpty) {
-            finalTitle = rule.displayName.trim();
-          }
-          break;
+      final matchedRule = BankNotificationParser.matchBestRule(
+        rules: rules,
+        merchantKey: merchantKey,
+        isExpense: isExpense,
+      );
+      if (matchedRule != null) {
+        categoryId = matchedRule.categoryId;
+        if (matchedRule.displayName.trim().isNotEmpty) {
+          finalTitle = matchedRule.displayName.trim();
         }
       }
 

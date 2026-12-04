@@ -61,15 +61,6 @@
   "monthlyBudgetAlertTitle": "Avviso Budget Mensile",
   "budgetExceededShort": "Superato",
   "budgetNearLimitShort": "Quasi al limite",
-  "pendingBankNotificationsTitle": "{count} notifiche bancarie da confermare",
-  "@pendingBankNotificationsTitle": {
-    "placeholders": {
-      "count": {
-        "type": "Object"
-      }
-    }
-  },
-  "pendingBankNotificationsSubtitle": "Tocca per confermare in 1 tocco e insegnare la regola",
   "upcomingFixedTitle": "Prossime Spese Fisse",
   "noFixedConfiguredHint": "Nessuna spesa fissa impostata. Aggiungile nella tab Fisse per proteggere il saldo reale.",
   "allFixedPaidThisMonth": "Tutte le spese fisse di questo mese sono già state saldate!",
@@ -360,7 +351,6 @@
   },
   "noTxThisMonth": "Nessun movimento in questo mese",
   "importCsvTooltip": "Importa estratto conto CSV",
-  "inboxTooltip": "Inbox notifiche bancarie",
   "confirmCsvTitle": "Conferma Importazione CSV",
   "importBtn": "Importa",
   "fixedBadge": "Fissa",
@@ -430,12 +420,8 @@
   "listenerDisconnectedWarning": "Servizio notifiche scollegato",
   "reconnectBtn": "Ricollega",
   "autostartBatteryBtn": "Avvio automatico / Batteria",
-  "inboxTitle": "Notifiche Bancarie da Confermare",
-  "inboxSubtitle": "Confermando insegni all'app a registrarle in automatico la prossima volta",
-  "inboxAllSynced": "Tutto sincronizzato!",
-  "inboxEmpty": "Nessuna notifica bancaria in attesa di conferma.",
-  "merchantTitleField": "Esercente / Titolo",
-  "rememberMerchantCheckbox": "Ricorda esercente (registra in automatico la prossima volta)",
+  "rememberMerchantCheckbox": "Ricorda categoria e nome per questo esercente",
+  "rememberMerchantEditSubtitle": "Aggiorna tutte le spese passate e future con lo stesso nome",
   "editBalanceTitle": "Riallinea Saldo",
   "realBalanceToday": "Saldo Reale Oggi",
   "initialBalanceLabel": "Saldo Iniziale",
@@ -934,7 +920,7 @@
       }
     }
   },
-  "learnedRulesAutoSubtitle": "{count} esercenti registrati in automatico",
+  "learnedRulesAutoSubtitle": "{count} regole usate per categorizzare notifiche e CSV",
   "@learnedRulesAutoSubtitle": {
     "placeholders": {
       "count": {
@@ -1003,7 +989,7 @@
   "applePayGuideStep2": "Seleziona le carte Apple Wallet che vuoi monitorare, scegli Esegui immediatamente e premi Avanti.",
   "applePayGuideStep3": "Tocca Nuova automazione vuota → cerca BankTracker → aggiungi l'azione Registra spesa Apple Pay.",
   "applePayGuideStep4": "Collega i 3 campi all'input della Transazione: Importo → Importo, Esercente → Commerciante, Carta → Carta o biglietto, poi salva con Fine.",
-  "applePayGuideHowItWorks": "Come funziona: la spesa viene salvata in silenzio in background. Se il nome della carta coincide con uno dei tuoi conti (es. Revolut), BankTracker seleziona quel conto in automatico; gli esercenti nuovi finiscono in Inbox \"Da confermare\" e una volta appresi vengono registrati da soli.",
+  "applePayGuideHowItWorks": "Come funziona: ogni spesa viene salvata subito in silenzio in background. Se il nome della carta coincide con uno dei tuoi conti (es. Revolut), BankTracker seleziona quel conto in automatico; se modifichi nome o categoria di una spesa puoi salvare la regola per le volte successive.",
   "gotItBtn": "Ho capito",
   "notifSimulatorTitle": "Simulatore Notifica Bancaria",
   "notifTitleField": "Titolo notifica",
@@ -1020,8 +1006,8 @@
   "preconfiguredBanksHeader": "Banche & Wallet preconfigurati",
   "otherInstalledAppsHeader": "Altre app installate sul telefono",
   "merchantRulesPageTitle": "Regole Esercenti",
-  "merchantRulesEmptyHint": "Quando confermi una notifica bancaria dall'Inbox, BankTracker memorizza l'esercente qui per registrarlo in automatico la volta successiva.",
-  "merchantRuleSubtitle": "Match: \"{pattern}\" → {category} • {mode}",
+  "merchantRulesEmptyHint": "Quando modifichi nome o categoria di una spesa automatica e selezioni \"Ricorda\", BankTracker memorizza l'esercente qui per categorizzarlo subito la volta successiva.",
+  "merchantRuleSubtitle": "Match: \"{pattern}\" → {category}",
   "@merchantRuleSubtitle": {
     "placeholders": {
       "pattern": {
@@ -1029,14 +1015,9 @@
       },
       "category": {
         "type": "Object"
-      },
-      "mode": {
-        "type": "Object"
       }
     }
   },
-  "ruleModeAutoSave": "Auto-salva",
-  "ruleModeInbox": "Inbox",
   "categoriesPageTitle": "Categorie",
   "newCategoryBtn": "Nuova Categoria",
   "editCategoryTitle": "Modifica Categoria",
@@ -1068,5 +1049,91 @@
       }
     }
   },
-  "variableBudgetHelper": "Conta solo spese variabili (escluse fisse)"
+  "variableBudgetHelper": "Conta solo spese variabili (escluse fisse)",
+  "monthlyBudgetTitle": "Budget Mensile Massimo",
+  "monthlyBudgetCardTitle": "Budget Mensile",
+  "monthlyBudgetRemainingLabel": "Rimanente spendibile",
+  "monthlyBudgetOverspentLabel": "Budget sforato di {amount}",
+  "@monthlyBudgetOverspentLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "monthlyBudgetSpentOf": "Speso {spent} / {budget}",
+  "@monthlyBudgetSpentOf": {
+    "placeholders": {
+      "spent": {
+        "type": "Object"
+      },
+      "budget": {
+        "type": "Object"
+      }
+    }
+  },
+  "monthlyBudgetDailyAllowance": "{amount}/giorno",
+  "@monthlyBudgetDailyAllowance": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "monthlyBudgetModeAllTag": "Incluse fisse",
+  "monthlyBudgetModeVariableTag": "Solo variabili",
+  "monthlyBudgetNotSetSubtitle": "Non impostato · Tocca per impostare un tetto mensile in Home",
+  "monthlyBudgetActiveSubtitle": "{amount}/mese • {mode}",
+  "@monthlyBudgetActiveSubtitle": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      },
+      "mode": {
+        "type": "Object"
+      }
+    }
+  },
+  "monthlyBudgetAmountField": "Budget massimo mensile ({symbol})",
+  "@monthlyBudgetAmountField": {
+    "placeholders": {
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "monthlyBudgetIncludeFixedTitle": "Includi spese fisse",
+  "monthlyBudgetIncludeFixedOnSubtitle": "Conta spese variabili + spese fisse già pagate questo mese",
+  "monthlyBudgetIncludeFixedOffSubtitle": "Conta solo le spese variabili di questo mese",
+  "monthlyBudgetAlertsSwitchTitle": "Avvisi soglie (80% e 100%)",
+  "monthlyBudgetAlertsSwitchSubtitle": "Notifica a comparsa e avviso in app una volta per soglia al mese",
+  "monthlyBudgetRemoveBtn": "Disattiva",
+  "monthlyBudgetWarningBanner": "Budget mensile all'{pct}%: speso {spent} su {budget} (restano {remaining})",
+  "@monthlyBudgetWarningBanner": {
+    "placeholders": {
+      "pct": {
+        "type": "Object"
+      },
+      "spent": {
+        "type": "Object"
+      },
+      "budget": {
+        "type": "Object"
+      },
+      "remaining": {
+        "type": "Object"
+      }
+    }
+  },
+  "monthlyBudgetExceededBanner": "Budget mensile superato ({pct}%): sforato di {overspent}",
+  "@monthlyBudgetExceededBanner": {
+    "placeholders": {
+      "pct": {
+        "type": "Object"
+      },
+      "overspent": {
+        "type": "Object"
+      }
+    }
+  }
 }

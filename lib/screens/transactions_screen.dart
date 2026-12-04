@@ -1,5 +1,3 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -10,7 +8,6 @@ import '../providers/bank_tracker_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bar_actions.dart';
 import '../widgets/month_selector.dart';
-import '../widgets/pending_inbox_sheet.dart';
 import '../widgets/transaction_tile.dart';
 import 'add_transaction_screen.dart';
 
@@ -40,7 +37,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final provider = context.watch<BankTrackerProvider>();
     final l10n = context.l10n;
     final discreet = provider.discreetMode;
-    final pendingCount = provider.pendingNotifications.length;
 
     final filtered = provider.selectedMonthTransactions.where((t) {
       if (_query.isNotEmpty) {
@@ -76,16 +72,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         actions: buildGlobalAppBarActions(
           context,
           extra: [
-            if (kIsWeb || !Platform.isIOS || pendingCount > 0)
-              IconButton(
-                icon: Badge(
-                  isLabelVisible: pendingCount > 0,
-                  label: Text('$pendingCount'),
-                  child: const Icon(Icons.inbox_outlined),
-                ),
-                tooltip: l10n.inboxTooltip,
-                onPressed: () => showPendingInboxSheet(context),
-              ),
             IconButton(
               icon: const Icon(Icons.upload_file_outlined),
               tooltip: l10n.importCsvTooltip,

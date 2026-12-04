@@ -428,18 +428,6 @@ abstract class AppLocalizations {
   /// **'Quasi al limite'**
   String get budgetNearLimitShort;
 
-  /// No description provided for @pendingBankNotificationsTitle.
-  ///
-  /// In it, this message translates to:
-  /// **'{count} notifiche bancarie da confermare'**
-  String pendingBankNotificationsTitle(Object count);
-
-  /// No description provided for @pendingBankNotificationsSubtitle.
-  ///
-  /// In it, this message translates to:
-  /// **'Tocca per confermare in 1 tocco e insegnare la regola'**
-  String get pendingBankNotificationsSubtitle;
-
   /// No description provided for @upcomingFixedTitle.
   ///
   /// In it, this message translates to:
@@ -1094,12 +1082,6 @@ abstract class AppLocalizations {
   /// **'Importa estratto conto CSV'**
   String get importCsvTooltip;
 
-  /// No description provided for @inboxTooltip.
-  ///
-  /// In it, this message translates to:
-  /// **'Inbox notifiche bancarie'**
-  String get inboxTooltip;
-
   /// No description provided for @confirmCsvTitle.
   ///
   /// In it, this message translates to:
@@ -1388,41 +1370,17 @@ abstract class AppLocalizations {
   /// **'Avvio automatico / Batteria'**
   String get autostartBatteryBtn;
 
-  /// No description provided for @inboxTitle.
-  ///
-  /// In it, this message translates to:
-  /// **'Notifiche Bancarie da Confermare'**
-  String get inboxTitle;
-
-  /// No description provided for @inboxSubtitle.
-  ///
-  /// In it, this message translates to:
-  /// **'Confermando insegni all\'app a registrarle in automatico la prossima volta'**
-  String get inboxSubtitle;
-
-  /// No description provided for @inboxAllSynced.
-  ///
-  /// In it, this message translates to:
-  /// **'Tutto sincronizzato!'**
-  String get inboxAllSynced;
-
-  /// No description provided for @inboxEmpty.
-  ///
-  /// In it, this message translates to:
-  /// **'Nessuna notifica bancaria in attesa di conferma.'**
-  String get inboxEmpty;
-
-  /// No description provided for @merchantTitleField.
-  ///
-  /// In it, this message translates to:
-  /// **'Esercente / Titolo'**
-  String get merchantTitleField;
-
   /// No description provided for @rememberMerchantCheckbox.
   ///
   /// In it, this message translates to:
-  /// **'Ricorda esercente (registra in automatico la prossima volta)'**
+  /// **'Ricorda categoria e nome per questo esercente'**
   String get rememberMerchantCheckbox;
+
+  /// No description provided for @rememberMerchantEditSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Aggiorna tutte le spese passate e future con lo stesso nome'**
+  String get rememberMerchantEditSubtitle;
 
   /// No description provided for @editBalanceTitle.
   ///
@@ -2229,7 +2187,7 @@ abstract class AppLocalizations {
   /// No description provided for @learnedRulesAutoSubtitle.
   ///
   /// In it, this message translates to:
-  /// **'{count} esercenti registrati in automatico'**
+  /// **'{count} regole usate per categorizzare notifiche e CSV'**
   String learnedRulesAutoSubtitle(Object count);
 
   /// No description provided for @sectionBankSyncFull.
@@ -2433,7 +2391,7 @@ abstract class AppLocalizations {
   /// No description provided for @applePayGuideHowItWorks.
   ///
   /// In it, this message translates to:
-  /// **'Come funziona: la spesa viene salvata in silenzio in background. Se il nome della carta coincide con uno dei tuoi conti (es. Revolut), BankTracker seleziona quel conto in automatico; gli esercenti nuovi finiscono in Inbox \"Da confermare\" e una volta appresi vengono registrati da soli.'**
+  /// **'Come funziona: ogni spesa viene salvata subito in silenzio in background. Se il nome della carta coincide con uno dei tuoi conti (es. Revolut), BankTracker seleziona quel conto in automatico; se modifichi nome o categoria di una spesa puoi salvare la regola per le volte successive.'**
   String get applePayGuideHowItWorks;
 
   /// No description provided for @gotItBtn.
@@ -2535,26 +2493,14 @@ abstract class AppLocalizations {
   /// No description provided for @merchantRulesEmptyHint.
   ///
   /// In it, this message translates to:
-  /// **'Quando confermi una notifica bancaria dall\'Inbox, BankTracker memorizza l\'esercente qui per registrarlo in automatico la volta successiva.'**
+  /// **'Quando modifichi nome o categoria di una spesa automatica e selezioni \"Ricorda\", BankTracker memorizza l\'esercente qui per categorizzarlo subito la volta successiva.'**
   String get merchantRulesEmptyHint;
 
   /// No description provided for @merchantRuleSubtitle.
   ///
   /// In it, this message translates to:
-  /// **'Match: \"{pattern}\" → {category} • {mode}'**
-  String merchantRuleSubtitle(Object pattern, Object category, Object mode);
-
-  /// No description provided for @ruleModeAutoSave.
-  ///
-  /// In it, this message translates to:
-  /// **'Auto-salva'**
-  String get ruleModeAutoSave;
-
-  /// No description provided for @ruleModeInbox.
-  ///
-  /// In it, this message translates to:
-  /// **'Inbox'**
-  String get ruleModeInbox;
+  /// **'Match: \"{pattern}\" → {category}'**
+  String merchantRuleSubtitle(Object pattern, Object category);
 
   /// No description provided for @categoriesPageTitle.
   ///
@@ -2603,6 +2549,125 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Conta solo spese variabili (escluse fisse)'**
   String get variableBudgetHelper;
+
+  /// No description provided for @monthlyBudgetTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Budget Mensile Massimo'**
+  String get monthlyBudgetTitle;
+
+  /// No description provided for @monthlyBudgetCardTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Budget Mensile'**
+  String get monthlyBudgetCardTitle;
+
+  /// No description provided for @monthlyBudgetRemainingLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Rimanente spendibile'**
+  String get monthlyBudgetRemainingLabel;
+
+  /// No description provided for @monthlyBudgetOverspentLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Budget sforato di {amount}'**
+  String monthlyBudgetOverspentLabel(Object amount);
+
+  /// No description provided for @monthlyBudgetSpentOf.
+  ///
+  /// In it, this message translates to:
+  /// **'Speso {spent} / {budget}'**
+  String monthlyBudgetSpentOf(Object spent, Object budget);
+
+  /// No description provided for @monthlyBudgetDailyAllowance.
+  ///
+  /// In it, this message translates to:
+  /// **'{amount}/giorno'**
+  String monthlyBudgetDailyAllowance(Object amount);
+
+  /// No description provided for @monthlyBudgetModeAllTag.
+  ///
+  /// In it, this message translates to:
+  /// **'Incluse fisse'**
+  String get monthlyBudgetModeAllTag;
+
+  /// No description provided for @monthlyBudgetModeVariableTag.
+  ///
+  /// In it, this message translates to:
+  /// **'Solo variabili'**
+  String get monthlyBudgetModeVariableTag;
+
+  /// No description provided for @monthlyBudgetNotSetSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Non impostato · Tocca per impostare un tetto mensile in Home'**
+  String get monthlyBudgetNotSetSubtitle;
+
+  /// No description provided for @monthlyBudgetActiveSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'{amount}/mese • {mode}'**
+  String monthlyBudgetActiveSubtitle(Object amount, Object mode);
+
+  /// No description provided for @monthlyBudgetAmountField.
+  ///
+  /// In it, this message translates to:
+  /// **'Budget massimo mensile ({symbol})'**
+  String monthlyBudgetAmountField(Object symbol);
+
+  /// No description provided for @monthlyBudgetIncludeFixedTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Includi spese fisse'**
+  String get monthlyBudgetIncludeFixedTitle;
+
+  /// No description provided for @monthlyBudgetIncludeFixedOnSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Conta spese variabili + spese fisse già pagate questo mese'**
+  String get monthlyBudgetIncludeFixedOnSubtitle;
+
+  /// No description provided for @monthlyBudgetIncludeFixedOffSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Conta solo le spese variabili di questo mese'**
+  String get monthlyBudgetIncludeFixedOffSubtitle;
+
+  /// No description provided for @monthlyBudgetAlertsSwitchTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Avvisi soglie (80% e 100%)'**
+  String get monthlyBudgetAlertsSwitchTitle;
+
+  /// No description provided for @monthlyBudgetAlertsSwitchSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Notifica a comparsa e avviso in app una volta per soglia al mese'**
+  String get monthlyBudgetAlertsSwitchSubtitle;
+
+  /// No description provided for @monthlyBudgetRemoveBtn.
+  ///
+  /// In it, this message translates to:
+  /// **'Disattiva'**
+  String get monthlyBudgetRemoveBtn;
+
+  /// No description provided for @monthlyBudgetWarningBanner.
+  ///
+  /// In it, this message translates to:
+  /// **'Budget mensile all\'{pct}%: speso {spent} su {budget} (restano {remaining})'**
+  String monthlyBudgetWarningBanner(
+    Object pct,
+    Object spent,
+    Object budget,
+    Object remaining,
+  );
+
+  /// No description provided for @monthlyBudgetExceededBanner.
+  ///
+  /// In it, this message translates to:
+  /// **'Budget mensile superato ({pct}%): sforato di {overspent}'**
+  String monthlyBudgetExceededBanner(Object pct, Object overspent);
 }
 
 class _AppLocalizationsDelegate

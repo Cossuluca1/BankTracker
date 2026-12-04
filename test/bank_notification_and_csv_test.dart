@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:spese_app/l10n/generated/app_localizations.dart';
 import 'package:spese_app/models/bank_source_app.dart';
 import 'package:spese_app/models/merchant_rule.dart';
 import 'package:spese_app/models/recurring_expense.dart';
 import 'package:spese_app/providers/bank_tracker_provider.dart';
+import 'package:spese_app/screens/add_transaction_screen.dart';
 import 'package:spese_app/screens/settings_screen.dart';
 import 'package:spese_app/services/bank_notification_parser.dart';
 import 'package:spese_app/services/database_helper.dart';
@@ -134,7 +136,7 @@ class _FakeNativeBridge implements NativeBridgeService {
 
 void main() {
   group('Universal BankNotificationParser', () {
-    test('parses BPER card expense notification and sends unknown merchant to Inbox', () {
+    test('parses BPER card expense notification and suggests built-in category', () {
       final parsed = BankNotificationParser.parse(
         packageName: 'it.bper.smartbanking',
         appName: 'BPER',
@@ -152,10 +154,9 @@ void main() {
       expect(parsed.merchant, 'Conad Superstore');
       expect(parsed.suggestedCategoryId, 'spesa');
       expect(parsed.sourceApp, 'BPER Banca');
-      expect(parsed.shouldAutoSave, isFalse); // unknown -> Inbox
     });
 
-    test('auto-saves when a learned MerchantRule matches', () {
+    test('applies display name and category when a learned MerchantRule matches', () {
       final rule = MerchantRule(
         id: 'mr1',
         merchantPattern: 'conad',
@@ -179,7 +180,7 @@ void main() {
       expect(parsed!.amount, closeTo(32.40, 0.001));
       expect(parsed.merchant, 'Conad');
       expect(parsed.suggestedCategoryId, 'spesa');
-      expect(parsed.shouldAutoSave, isTrue);
+      expect(parsed.matchedRuleDisplayName, 'Conad');
     });
 
     test('parses incoming wire transfer from any bank as income', () {
@@ -238,7 +239,6 @@ void main() {
 
       expect(parsed, isNotNull);
       expect(parsed!.matchedRecurringId, 'rec_netflix');
-      expect(parsed.shouldAutoSave, isTrue);
       expect(parsed.suggestedCategoryId, 'abbonamenti');
     });
 
@@ -420,14 +420,16 @@ Data;Causale;Dare;Avere
       native.queued.add(bperNotif);
       await provider.init();
 
-      expect(provider.pendingNotifications.length, 1);
-      expect(provider.pendingNotifications.first.parsedAmount, closeTo(18.90, 0.001));
-      expect(provider.pendingNotifications.first.appName, 'BPER Banca');
+      expect(provider.allTransactions.length, 1);
+      expect(provider.allTransactions.first.amount, closeTo(18.90, 0.001));
+      expect(provider.allTransactions.first.sourceApp, 'BPER Banca');
+      expect(provider.allTransactions.first.title, 'Conad Superstore');
+      expect(provider.allTransactions.first.categoryId, 'spesa');
 
       // Simulate duplicate delivery of the exact same notification via live stream
       native.liveController.add(bperNotif);
       await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(provider.pendingNotifications.length, 1);
+      expect(provider.allTransactions.length, 1);
 
       // Simulate a new Google Wallet notification queued + live-signaled while running
       final walletNotif = RawBankNotification(
@@ -442,7 +444,7 @@ Data;Causale;Dare;Avere
       await Future<void>.delayed(const Duration(milliseconds: 50));
       await provider.onAppResumed();
 
-      expect(provider.pendingNotifications.length, 2);
+      expect(provider.allTransactions.length, 2);
 
       provider.dispose();
       await native.liveController.close();
@@ -506,7 +508,6 @@ Data;Causale;Dare;Avere
         ),
       );
       expect(provider.allTransactions.length, 1);
-      expect(provider.pendingNotifications, isEmpty);
 
       // BPER arrives 15 seconds later at 12:01:10 (different clock minute, <= 60s)
       final secondAccepted = await provider.ingestRawBankNotification(
@@ -521,13 +522,12 @@ Data;Causale;Dare;Avere
 
       expect(secondAccepted, isFalse);
       expect(provider.allTransactions.length, 1);
-      expect(provider.pendingNotifications, isEmpty);
 
       provider.dispose();
       await native.liveController.close();
     });
 
-    test('deduplicates cross-app Inbox notifications within 60s and enriches generic merchant name', () async {
+    test('deduplicates cross-app notifications within 60s and enriches generic merchant name in place', () async {
       final native = _FakeNativeBridge()..listenerConnected = true;
       final provider = BankTrackerProvider(
         notifications: NotificationService.withAdapter(_NoopDeliveryAdapter()),
@@ -536,7 +536,7 @@ Data;Causale;Dare;Avere
       );
       await provider.init();
 
-      // 1. Wallet arrives with generic title -> falls back to "Pagamento Google Wallet" in Inbox
+      // 1. Wallet arrives with generic title -> auto-saved as "Pagamento Google Wallet"
       await provider.ingestRawBankNotification(
         RawBankNotification(
           packageName: 'com.google.android.apps.walletnfcrel',
@@ -546,10 +546,10 @@ Data;Causale;Dare;Avere
           timestamp: DateTime(2026, 11, 25, 12, 0, 10),
         ),
       );
-      expect(provider.pendingNotifications.length, 1);
-      expect(provider.pendingNotifications.first.parsedMerchant, 'Pagamento Google Wallet');
+      expect(provider.allTransactions.length, 1);
+      expect(provider.allTransactions.first.title, 'Pagamento Google Wallet');
 
-      // 2. BPER arrives 15s later with real merchant "CONAD SUPERSTORE" -> enriches Inbox item, no duplicate
+      // 2. BPER arrives 15s later with real merchant "CONAD SUPERSTORE" -> enriches saved tx in place, no duplicate
       await provider.ingestRawBankNotification(
         RawBankNotification(
           packageName: 'it.gruppobper.ams.android.bper',
@@ -559,11 +559,11 @@ Data;Causale;Dare;Avere
           timestamp: DateTime(2026, 11, 25, 12, 0, 25),
         ),
       );
-      expect(provider.pendingNotifications.length, 1);
-      expect(provider.pendingNotifications.first.parsedMerchant, 'Conad Superstore');
-      expect(provider.pendingNotifications.first.suggestedCategoryId, 'spesa');
+      expect(provider.allTransactions.length, 1);
+      expect(provider.allTransactions.first.title, 'Conad Superstore');
+      expect(provider.allTransactions.first.categoryId, 'spesa');
 
-      // 3. Another purchase > 60s later (65s after first) is NOT deduplicated
+      // 3. Another purchase > 60s later (70s after first) is NOT deduplicated
       await provider.ingestRawBankNotification(
         RawBankNotification(
           packageName: 'com.paypal.android.p2pmobile',
@@ -573,7 +573,59 @@ Data;Causale;Dare;Avere
           timestamp: DateTime(2026, 11, 25, 12, 1, 20),
         ),
       );
-      expect(provider.pendingNotifications.length, 2);
+      expect(provider.allTransactions.length, 2);
+
+      provider.dispose();
+      await native.liveController.close();
+    });
+
+    test('learns merchant rule when user edits an auto-logged notification transaction', () async {
+      final native = _FakeNativeBridge()..listenerConnected = true;
+      final provider = BankTrackerProvider(
+        notifications: NotificationService.withAdapter(_NoopDeliveryAdapter()),
+        native: native,
+        autoInit: false,
+      );
+      await provider.init();
+
+      // 1. Unknown merchant arrives and auto-saves under default fallback category "altro"
+      await provider.ingestRawBankNotification(
+        RawBankNotification(
+          packageName: 'it.gruppobper.ams.android.bper',
+          appName: 'BPER Banca',
+          title: 'BPER Banca',
+          body: 'Pagamento autorizzato di 8,50 Euro presso CAFFE DA GIGI',
+          timestamp: DateTime(2026, 11, 25, 9, 0),
+        ),
+      );
+      expect(provider.allTransactions.length, 1);
+      final firstTx = provider.allTransactions.first;
+      expect(firstTx.title, 'Caffe Da Gigi');
+      expect(firstTx.categoryId, 'altro');
+
+      // 2. User edits it to "Caffè da Gigi" / "ristoranti" and chooses to remember the rule
+      await provider.learnMerchantRule(
+        rawMerchant: firstTx.title,
+        displayName: 'Caffè da Gigi',
+        categoryId: 'ristoranti',
+        isExpense: true,
+      );
+      expect(provider.merchantRules.length, 1);
+
+      // 3. Next purchase from the same merchant uses the learned display name & category automatically
+      await provider.ingestRawBankNotification(
+        RawBankNotification(
+          packageName: 'it.gruppobper.ams.android.bper',
+          appName: 'BPER Banca',
+          title: 'BPER Banca',
+          body: 'Pagamento autorizzato di 4,20 Euro presso CAFFE DA GIGI',
+          timestamp: DateTime(2026, 11, 26, 9, 10),
+        ),
+      );
+      expect(provider.allTransactions.length, 2);
+      final secondTx = provider.allTransactions.first;
+      expect(secondTx.title, 'Caffè da Gigi');
+      expect(secondTx.categoryId, 'ristoranti');
 
       provider.dispose();
       await native.liveController.close();
@@ -646,6 +698,127 @@ Data;Causale;Dare;Avere
       await provider.toggleDiscreetMode();
       expect(native.widgetUpdates.last['discreetMode'], isTrue);
       expect(native.widgetUpdates.last['forceSyncHidden'], isTrue);
+
+      provider.dispose();
+      await native.liveController.close();
+      await native.widgetActionController.close();
+    });
+
+    testWidgets('editing an auto-logged notification transaction lets user learn a merchant rule', (tester) async {
+      final native = _FakeNativeBridge()..listenerConnected = true;
+      final provider = BankTrackerProvider(
+        notifications: NotificationService.withAdapter(_NoopDeliveryAdapter()),
+        native: native,
+        autoInit: false,
+      );
+      await tester.runAsync(() async {
+        await provider.init();
+        await provider.setLanguagePreference('it');
+        await provider.ingestRawBankNotification(
+          RawBankNotification(
+            packageName: 'it.gruppobper.ams.android.bper',
+            appName: 'BPER Banca',
+            title: 'BPER Banca',
+            body: 'Pagamento autorizzato di 11,50 Euro presso PANIFICIO ROMA',
+            timestamp: DateTime(2026, 11, 25, 10, 30),
+          ),
+        );
+      });
+
+      final autoTx = provider.allTransactions.first;
+      expect(autoTx.title, 'Panificio Roma');
+      expect(autoTx.categoryId, 'altro');
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<BankTrackerProvider>.value(
+          value: provider,
+          child: MaterialApp(
+            locale: const Locale('it'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: AddTransactionScreen(initialTransaction: autoTx),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final checkboxFinder = find.byType(CheckboxListTile);
+      expect(checkboxFinder, findsOneWidget);
+      expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isFalse);
+
+      // Selecting a new category auto-checks "Ricorda categoria e nome per questo esercente"
+      await tester.tap(find.text('Spesa & Alimentari'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isTrue);
+
+      await tester.ensureVisible(find.text('Salva modifiche'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Salva modifiche'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(provider.merchantRules.length, 1);
+      expect(provider.merchantRules.first.merchantPattern, 'panificio roma');
+      expect(provider.merchantRules.first.categoryId, 'spesa');
+      expect(provider.allTransactions.first.categoryId, 'spesa');
+
+      provider.dispose();
+      await native.liveController.close();
+      await native.widgetActionController.close();
+    });
+
+    testWidgets('allows editing a merchant rule category from Settings -> Merchant Rules', (tester) async {
+      final native = _FakeNativeBridge()..listenerConnected = true;
+      final provider = BankTrackerProvider(
+        notifications: NotificationService.withAdapter(_NoopDeliveryAdapter()),
+        native: native,
+        autoInit: false,
+      );
+      await tester.runAsync(() async {
+        await provider.init();
+        await provider.setLanguagePreference('it');
+        await provider.learnMerchantRule(
+          rawMerchant: 'Bar Centrale',
+          displayName: 'Bar Centrale',
+          categoryId: 'altro',
+          isExpense: true,
+        );
+      });
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<BankTrackerProvider>.value(
+          value: provider,
+          child: const MaterialApp(
+            locale: Locale('it'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: SettingsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Regole esercenti apprese'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Regole esercenti apprese'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bar Centrale'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Ristoranti & Bar'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Salva'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(provider.merchantRules.single.categoryId, 'ristoranti');
+      expect(find.textContaining('Ristoranti & Bar'), findsOneWidget);
 
       provider.dispose();
       await native.liveController.close();

@@ -709,4 +709,38 @@ class FinanceEngine {
     });
     return statuses;
   }
+
+  /// Global monthly spending cap status across all accounts for the current calendar month.
+  /// Counts only actual expenses recorded up to end of today (`<= today`).
+  /// Excludes income, savings transfers, and account transfers.
+  static MonthlyBudgetStatus? computeMonthlyBudgetStatus({
+    required double? monthlyBudget,
+    required bool includeFixed,
+    required List<TransactionItem> allTransactions,
+    DateTime? now,
+  }) {
+    if (monthlyBudget == null || !monthlyBudget.isFinite || monthlyBudget <= 0) {
+      return null;
+    }
+    final ref = now ?? DateTime.now();
+    final endExclusive = endOfTodayExclusive(ref);
+    final daysInMonth = DateTime(ref.year, ref.month + 1, 0).day;
+    final remainingDays = max(1, daysInMonth - ref.day + 1);
+
+    double spent = 0.0;
+    for (final tx in allTransactions) {
+      if (!tx.isExpense) continue;
+      if (!includeFixed && tx.isFixed) continue;
+      if (tx.date.year != ref.year || tx.date.month != ref.month) continue;
+      if (!tx.date.isBefore(endExclusive)) continue;
+      spent += tx.amount;
+    }
+
+    return MonthlyBudgetStatus(
+      budget: monthlyBudget,
+      spent: spent,
+      includeFixed: includeFixed,
+      remainingDaysInMonth: remainingDays,
+    );
+  }
 }

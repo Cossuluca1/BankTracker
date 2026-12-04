@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'l10n/l10n_ext.dart';
+import 'models/analytics_models.dart';
 import 'models/app_locale_config.dart';
 import 'providers/bank_tracker_provider.dart';
 import 'screens/add_transaction_screen.dart';
@@ -70,6 +71,7 @@ class _BankTrackerShellState extends State<BankTrackerShell>
     with WidgetsBindingObserver {
   int _currentIndex = 0;
   StreamSubscription<String>? _widgetActionSub;
+  StreamSubscription<MonthlyBudgetAlertEvent>? _budgetAlertSub;
   bool _isAddScreenOpenFromWidget = false;
 
   @override
@@ -80,6 +82,14 @@ class _BankTrackerShellState extends State<BankTrackerShell>
       _handleWidgetAction,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final provider = context.read<BankTrackerProvider>();
+      _budgetAlertSub = provider.budgetAlertEvents.listen(_showBudgetAlertBanner);
+      final pendingAlert = provider.consumePendingInAppBudgetAlert();
+      if (pendingAlert != null) {
+        _showBudgetAlertBanner(pendingAlert);
+      }
+
       final initialAction =
           await NativeBridgeService.instance.consumeInitialWidgetAction();
       if (initialAction != null) {
@@ -91,8 +101,72 @@ class _BankTrackerShellState extends State<BankTrackerShell>
   @override
   void dispose() {
     _widgetActionSub?.cancel();
+    _budgetAlertSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _showBudgetAlertBanner(MonthlyBudgetAlertEvent event) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    final provider = context.read<BankTrackerProvider>();
+    // Clear pending slot so it is not re-displayed
+    provider.consumePendingInAppBudgetAlert();
+
+    final l10n = context.l10n;
+    final discreet = provider.discreetMode;
+    final isExceeded = event.threshold == MonthlyBudgetThreshold.exceeded100;
+    final pct = (event.status.ratio * 100).round();
+    final accent = isExceeded ? AppColors.expense : AppColors.warning;
+    final message = isExceeded
+        ? l10n.monthlyBudgetExceededBanner(
+            pct,
+            MoneyFormatter.format(event.status.overspent, discreet: discreet),
+          )
+        : l10n.monthlyBudgetWarningBanner(
+            pct,
+            MoneyFormatter.format(event.status.spent, discreet: discreet),
+            MoneyFormatter.format(event.status.budget, discreet: discreet),
+            MoneyFormatter.format(event.status.remaining, discreet: discreet),
+          );
+
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 5),
+          backgroundColor: accent,
+          content: Row(
+            children: [
+              Icon(
+                isExceeded
+                    ? Icons.warning_rounded
+                    : Icons.track_changes_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          action: SnackBarAction(
+            label: l10n.ok,
+            textColor: Colors.white,
+            onPressed: () {},
+          ),
+        ),
+      );
   }
 
   Future<void> _handleWidgetAction(String action) async {
@@ -117,8 +191,6 @@ class _BankTrackerShellState extends State<BankTrackerShell>
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<BankTrackerProvider>();
-    final pendingCount = provider.pendingNotifications.length;
     final isWide = MediaQuery.sizeOf(context).width >= 840;
 
     final screens = [
@@ -133,11 +205,11 @@ class _BankTrackerShellState extends State<BankTrackerShell>
 
     final l10n = context.l10n;
     final navItems = [
-      (Icons.dashboard_outlined, Icons.dashboard_rounded, l10n.navHome, 0),
-      (Icons.repeat_rounded, Icons.repeat_on_rounded, l10n.navFixed, 0),
-      (Icons.receipt_long_outlined, Icons.receipt_long_rounded, l10n.navTransactions, pendingCount),
-      (Icons.savings_outlined, Icons.savings_rounded, l10n.navSavings, 0),
-      (Icons.insights_outlined, Icons.insights_rounded, l10n.navAnalytics, 0),
+      (Icons.dashboard_outlined, Icons.dashboard_rounded, l10n.navHome),
+      (Icons.repeat_rounded, Icons.repeat_on_rounded, l10n.navFixed),
+      (Icons.receipt_long_outlined, Icons.receipt_long_rounded, l10n.navTransactions),
+      (Icons.savings_outlined, Icons.savings_rounded, l10n.navSavings),
+      (Icons.insights_outlined, Icons.insights_rounded, l10n.navAnalytics),
     ];
 
     if (isWide) {
@@ -170,8 +242,8 @@ class _BankTrackerShellState extends State<BankTrackerShell>
               ),
               destinations: navItems.map((item) {
                 return NavigationRailDestination(
-                  icon: _badgedIcon(item.$1, item.$4),
-                  selectedIcon: _badgedIcon(item.$2, item.$4),
+                  icon: Icon(item.$1),
+                  selectedIcon: Icon(item.$2),
                   label: Text(item.$3),
                 );
               }).toList(),
@@ -214,21 +286,13 @@ class _BankTrackerShellState extends State<BankTrackerShell>
           },
           destinations: navItems.map((item) {
             return NavigationDestination(
-              icon: _badgedIcon(item.$1, item.$4),
-              selectedIcon: _badgedIcon(item.$2, item.$4),
+              icon: Icon(item.$1),
+              selectedIcon: Icon(item.$2),
               label: item.$3,
             );
           }).toList(),
         ),
       ),
-    );
-  }
-
-  Widget _badgedIcon(IconData icon, int count) {
-    if (count <= 0) return Icon(icon);
-    return Badge(
-      label: Text('$count'),
-      child: Icon(icon),
     );
   }
 }

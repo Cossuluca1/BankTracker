@@ -530,4 +530,63 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.runAsync(() => DatabaseHelper.instance.close());
   });
+
+  testWidgets('Home upcoming fixed section includes active installment plans even after 3 bills or after paying current month installment', (tester) async {
+    await DatabaseHelper.setTestDatabasePath(inMemoryDatabasePath);
+    final provider = BankTrackerProvider(autoInit: false);
+    final now = DateTime.now();
+
+    await tester.runAsync(() async {
+      await provider.reloadAll();
+      await provider.setLanguagePreference('it');
+      // 3 unpaid monthly bills earlier in the month
+      for (int i = 1; i <= 3; i++) {
+        await provider.saveRecurringExpense(
+          RecurringExpense(
+            id: '',
+            title: 'Spesa Fissa $i',
+            amount: 50.0 * i,
+            categoryId: 'casa',
+            dayOfMonth: i,
+          ),
+          isNew: true,
+        );
+      }
+      // An active 3-installment plan whose 1st installment was ALREADY paid this month (1/3)
+      await provider.createFixedExpenseFromTransaction(
+        title: 'PayPal 3 Rate',
+        amount: 90.0,
+        categoryId: 'shopping',
+        date: now,
+        totalInstallments: 3,
+        reserveAllRemaining: true,
+        alreadyPaidThisMonth: true,
+      );
+      // Another active installment plan not yet paid this month (0/4)
+      await provider.saveRecurringExpense(
+        RecurringExpense(
+          id: '',
+          title: 'Klarna 4 Rate',
+          amount: 45.0,
+          categoryId: 'shopping',
+          dayOfMonth: 28,
+          totalInstallments: 4,
+        ),
+        isNew: true,
+      );
+    });
+
+    await tester.pumpWidget(BankTrackerApp(providerOverride: provider));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('PayPal 3 Rate'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('PayPal 3 Rate'), findsWidgets);
+    expect(find.text('1/3'), findsOneWidget);
+    expect(find.text('Klarna 4 Rate'), findsOneWidget);
+    expect(find.text('0/4'), findsOneWidget);
+  });
 }

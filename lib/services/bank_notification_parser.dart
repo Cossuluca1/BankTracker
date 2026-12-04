@@ -11,7 +11,6 @@ class ParsedBankNotification {
   final String suggestedCategoryId;
   final String sourceApp;
   final String? matchedRecurringId;
-  final bool shouldAutoSave;
   final String? matchedRuleDisplayName;
 
   const ParsedBankNotification({
@@ -22,7 +21,6 @@ class ParsedBankNotification {
     required this.suggestedCategoryId,
     required this.sourceApp,
     this.matchedRecurringId,
-    required this.shouldAutoSave,
     this.matchedRuleDisplayName,
   });
 }
@@ -107,7 +105,7 @@ class BankNotificationParser {
     'pos ',
   ];
 
-  /// Built-in Italian merchant hints (used for category suggestion; only user rules trigger autoSave).
+  /// Built-in Italian merchant hints used for automatic category suggestion (word-boundary matched).
   static const Map<String, String> _builtInCategoryHints = {
     // Spesa & Alimentari
     'conad': 'spesa',
@@ -116,7 +114,7 @@ class BankNotificationParser {
     'lidl': 'spesa',
     'eurospin': 'spesa',
     'carrefour': 'spesa',
-    'pam ': 'spesa',
+    'pam': 'spesa',
     'despar': 'spesa',
     'aldi': 'spesa',
     'md spa': 'spesa',
@@ -134,7 +132,7 @@ class BankNotificationParser {
     'pizzeria': 'ristoranti',
     'ristorante': 'ristoranti',
     'trattoria': 'ristoranti',
-    'bar ': 'ristoranti',
+    'bar': 'ristoranti',
     'caffetteria': 'ristoranti',
     'sushi': 'ristoranti',
     // Utenze & Bollette
@@ -143,7 +141,7 @@ class BankNotificationParser {
     'a2a': 'utenze',
     'hera': 'utenze',
     'iren': 'utenze',
-    'tim ': 'utenze',
+    'tim': 'utenze',
     'vodafone': 'utenze',
     'fastweb': 'utenze',
     'windtre': 'utenze',
@@ -166,7 +164,7 @@ class BankNotificationParser {
     'steam': 'abbonamenti',
     // Trasporti & Auto
     'q8': 'trasporti',
-    'ip ': 'trasporti',
+    'ip': 'trasporti',
     'eni station': 'trasporti',
     'tamoil': 'trasporti',
     'esso': 'trasporti',
@@ -174,7 +172,7 @@ class BankNotificationParser {
     'autostrade': 'trasporti',
     'trenitalia': 'trasporti',
     'italo': 'trasporti',
-    'atm ': 'trasporti',
+    'atm': 'trasporti',
     'atac': 'trasporti',
     'uber': 'trasporti',
     'parking': 'trasporti',
@@ -201,6 +199,19 @@ class BankNotificationParser {
     'condominio': 'casa',
     'mutuo': 'casa',
   };
+
+  static final List<(RegExp, String)> _compiledCategoryHints =
+      _builtInCategoryHints.entries
+          .map(
+            (e) => (
+              RegExp(
+                '(?<![a-z0-9àèéìòù])${RegExp.escape(e.key)}(?![a-z0-9àèéìòù])',
+                caseSensitive: false,
+              ),
+              e.value,
+            ),
+          )
+          .toList(growable: false);
 
   static ParsedBankNotification? parse({
     required String packageName,
@@ -267,39 +278,36 @@ class BankNotificationParser {
       matchedRecurringId = matchedRecurring?.id;
     }
 
-    // 6. Check user-learned merchant rules
-    MerchantRule? matchedRule;
-    for (final rule in rules) {
-      final pat = rule.merchantPattern.trim().toLowerCase();
-      if (pat.isEmpty) continue;
-      if (merchantKey.contains(pat) || lower.contains(pat)) {
-        matchedRule = rule;
-        break;
-      }
-    }
+    // 6. Check user-learned merchant rules (most specific same-direction word-boundary match)
+    final matchedRule = matchBestRule(
+      rules: rules,
+      merchantKey: merchantKey,
+      isExpense: isExpense,
+      fallbackText: lower,
+    );
 
-    // 7. Determine suggested category & auto-save decision (hybrid smart mode)
+    // 7. Determine suggested category & display name
     String suggestedCategoryId;
-    bool shouldAutoSave = false;
     String finalMerchant = merchant;
 
     if (matchedRecurring != null) {
       suggestedCategoryId = matchedRecurring.categoryId;
       finalMerchant = matchedRecurring.title;
-      // Auto-link & save if amount is essentially identical (within 2%)
-      final diffRatio = (amountMatch.amount - matchedRecurring.amount).abs() /
-          (matchedRecurring.amount > 0 ? matchedRecurring.amount : 1);
-      shouldAutoSave = diffRatio <= 0.02;
     } else if (matchedRule != null) {
       suggestedCategoryId = matchedRule.categoryId;
       if (matchedRule.displayName.trim().isNotEmpty) {
         finalMerchant = matchedRule.displayName.trim();
       }
-      shouldAutoSave = matchedRule.autoSave;
+    } else if (!isExpense) {
+      suggestedCategoryId = guessCategory('$merchantKey $lower', isExpense: false);
     } else {
-      suggestedCategoryId = guessCategory(merchantKey, isExpense: isExpense);
-      // Unknown merchant -> send to Inbox "Da confermare" so user verifies in 1 tap & teaches the app!
-      shouldAutoSave = false;
+      suggestedCategoryId = guessCategory(merchantKey, isExpense: true);
+      if (suggestedCategoryId == 'altro' || isGenericMerchantName(merchant)) {
+        final bodyGuess = guessCategory(lower, isExpense: true);
+        if (bodyGuess != 'altro') {
+          suggestedCategoryId = bodyGuess;
+        }
+      }
     }
 
     return ParsedBankNotification(
@@ -310,7 +318,6 @@ class BankNotificationParser {
       suggestedCategoryId: suggestedCategoryId,
       sourceApp: BankSourceApp.resolveAppName(packageName, appName),
       matchedRecurringId: matchedRecurringId,
-      shouldAutoSave: shouldAutoSave,
       matchedRuleDisplayName: matchedRule?.displayName,
     );
   }
@@ -353,7 +360,8 @@ class BankNotificationParser {
   }) {
     if (!amount.isFinite || amount <= 0) return null;
 
-    final cleanedMerchant = merchant.trim().isEmpty ? 'Apple Pay' : merchant.trim();
+    final cleanedRaw = _cleanMerchantName(merchant.trim());
+    final cleanedMerchant = cleanedRaw.isEmpty ? 'Apple Pay' : cleanedRaw;
     final merchantKey = TransactionItem.normalizeMerchantKey(cleanedMerchant);
     final lower = cleanedMerchant.toLowerCase();
 
@@ -366,35 +374,26 @@ class BankNotificationParser {
       paidRecurringIdsThisMonth: paidRecurringIdsThisMonth,
     );
 
-    MerchantRule? matchedRule;
-    for (final rule in rules) {
-      final pat = rule.merchantPattern.trim().toLowerCase();
-      if (pat.isEmpty) continue;
-      if (merchantKey.contains(pat) || lower.contains(pat)) {
-        matchedRule = rule;
-        break;
-      }
-    }
+    final matchedRule = matchBestRule(
+      rules: rules,
+      merchantKey: merchantKey,
+      isExpense: true,
+      fallbackText: lower,
+    );
 
     String suggestedCategoryId;
-    bool shouldAutoSave = false;
     String finalMerchant = cleanedMerchant;
 
     if (matchedRecurring != null) {
       suggestedCategoryId = matchedRecurring.categoryId;
       finalMerchant = matchedRecurring.title;
-      final diffRatio = (amount - matchedRecurring.amount).abs() /
-          (matchedRecurring.amount > 0 ? matchedRecurring.amount : 1);
-      shouldAutoSave = diffRatio <= 0.02;
     } else if (matchedRule != null) {
       suggestedCategoryId = matchedRule.categoryId;
       if (matchedRule.displayName.trim().isNotEmpty) {
         finalMerchant = matchedRule.displayName.trim();
       }
-      shouldAutoSave = matchedRule.autoSave;
     } else {
       suggestedCategoryId = guessCategory(merchantKey, isExpense: true);
-      shouldAutoSave = false;
     }
 
     final cleanCard = cardName?.trim() ?? '';
@@ -408,9 +407,56 @@ class BankNotificationParser {
       suggestedCategoryId: suggestedCategoryId,
       sourceApp: sourceApp,
       matchedRecurringId: matchedRecurring?.id,
-      shouldAutoSave: shouldAutoSave,
       matchedRuleDisplayName: matchedRule?.displayName,
     );
+  }
+
+  /// Finds the most specific learned [MerchantRule] matching [merchantKey] in the same
+  /// transaction direction ([isExpense]), preferring exact matches and longer word-boundary patterns.
+  static MerchantRule? matchBestRule({
+    required List<MerchantRule> rules,
+    required String merchantKey,
+    required bool isExpense,
+    String? fallbackText,
+  }) {
+    MerchantRule? best;
+    int bestScore = -1;
+    final normKey = TransactionItem.normalizeMerchantKey(merchantKey);
+    final normFallback = fallbackText != null
+        ? TransactionItem.normalizeMerchantKey(fallbackText)
+        : null;
+
+    for (final rule in rules) {
+      if (rule.isExpense != isExpense) continue;
+      final pat = TransactionItem.normalizeMerchantKey(rule.merchantPattern);
+      if (pat.isEmpty || pat == 'altro') continue;
+
+      int score = -1;
+      if (normKey == pat) {
+        score = 3000 + pat.length;
+      } else if (_hasWordBoundaryMatch(normKey, pat)) {
+        score = 2000 + pat.length;
+      } else if (normFallback != null &&
+          isGenericMerchantName(merchantKey) &&
+          _hasWordBoundaryMatch(normFallback, pat)) {
+        score = 1000 + pat.length;
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = rule;
+      }
+    }
+    return best;
+  }
+
+  static bool _hasWordBoundaryMatch(String haystack, String needle) {
+    if (needle.isEmpty || haystack.isEmpty) return false;
+    final reg = RegExp(
+      '(?<![a-z0-9àèéìòù])${RegExp.escape(needle)}(?![a-z0-9àèéìòù])',
+      caseSensitive: false,
+    );
+    return reg.hasMatch(haystack);
   }
 
   static String guessCategory(String text, {required bool isExpense}) {
@@ -426,9 +472,9 @@ class BankNotificationParser {
     }
 
     final lower = text.toLowerCase();
-    for (final entry in _builtInCategoryHints.entries) {
-      if (lower.contains(entry.key)) {
-        return entry.value;
+    for (final (pattern, categoryId) in _compiledCategoryHints) {
+      if (pattern.hasMatch(lower)) {
+        return categoryId;
       }
     }
     return 'altro';
@@ -482,11 +528,11 @@ class BankNotificationParser {
     // Common Italian/English prepositions before merchant name (word-boundary anchored!)
     final patterns = [
       RegExp(
-        r'\b(?:presso|esercente|beneficiario|a favore di|in favore di|da parte di|ordinante|at|from|to)\b\s+([A-Za-z0-9À-ÿ&.\-\x27 ]{2,45})',
+        r'\b(?:presso|esercente|beneficiario|a favore di|in favore di|da parte di|ordinante|at|from|to)\b\s+([A-Za-z0-9À-ÿ&.\-\*\x27# ]{2,55})',
         caseSensitive: false,
       ),
       RegExp(
-        r'\b(?:pagato a|inviato a|ricevuto da|paid to|sent to|received from)\b\s+([A-Za-z0-9À-ÿ&.\-\x27 ]{2,45})',
+        r'\b(?:pagato a|inviato a|ricevuto da|paid to|sent to|received from)\b\s+([A-Za-z0-9À-ÿ&.\-\*\x27# ]{2,55})',
         caseSensitive: false,
       ),
     ];
@@ -532,7 +578,19 @@ class BankNotificationParser {
   }
 
   static String _cleanMerchantName(String raw) {
-    var s = raw;
+    var s = raw.trim();
+    // Strip common POS / payment gateway prefixes (e.g. "SUMUP *BAR ROSSI", "SQ *CAFE", "POS CONAD")
+    s = s.replaceFirst(
+      RegExp(
+        r'^(?:sumup|sq|square|paypal|iz|izettle|zettle|nexi|stripe|mypos|satispay)\s*[\*\-]\s*',
+        caseSensitive: false,
+      ),
+      '',
+    );
+    s = s.replaceFirst(
+      RegExp(r'^(?:pos|pagobancomat|bancomat)\s+', caseSensitive: false),
+      '',
+    );
     // Cut off trailing noise like "con carta", "il 12/05", "****", "di €", "per €"
     s = s.replaceAll(
       RegExp(
@@ -541,6 +599,8 @@ class BankNotificationParser {
       ),
       '',
     );
+    // Strip trailing terminal / store numeric codes (e.g. "BAR ROSSI 042" or "CONAD #1234")
+    s = s.replaceAll(RegExp(r'(?:\s+#?\d{2,6})+$'), '');
     s = s.replaceAll(RegExp(r'[\.,;:\-\s]+$'), '').trim();
     if (s.isEmpty) return '';
     // Title-case ALL CAPS merchant strings like "CONAD SUPERSTORE" -> "Conad Superstore"
@@ -572,18 +632,21 @@ class BankNotificationParser {
           .where((t) => t.length >= 3)
           .toList();
 
-      final nameMatched = merchantKey.contains(pattern) ||
-          combinedLower.contains(pattern) ||
+      final nameMatched = _hasWordBoundaryMatch(merchantKey, pattern) ||
+          _hasWordBoundaryMatch(combinedLower, pattern) ||
           (tokens.isNotEmpty &&
-              tokens.any((tok) => merchantKey.contains(tok) || combinedLower.contains(tok)));
+              tokens.any((tok) =>
+                  _hasWordBoundaryMatch(merchantKey, tok) ||
+                  _hasWordBoundaryMatch(combinedLower, tok)));
 
       final amountDiffRatio = (amount - rec.amount).abs() / (rec.amount > 0 ? rec.amount : 1);
       final dueDate = rec.dueDateForMonth(receivedAt.year, receivedAt.month);
       final daysApart = (receivedAt.difference(dueDate).inDays).abs();
+      final isGeneric = isGenericMerchantName(merchantKey);
 
-      // Match if (name matches AND amount within 15%) OR (exact amount within 2 days of dueDate)
+      // Match if (name matches AND amount within 15%) OR (generic merchant with exact amount within 2 days of dueDate)
       if ((nameMatched && amountDiffRatio <= 0.15) ||
-          (amountDiffRatio <= 0.005 && daysApart <= 2)) {
+          (isGeneric && amountDiffRatio <= 0.005 && daysApart <= 2)) {
         return rec;
       }
     }

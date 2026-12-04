@@ -139,7 +139,7 @@ void main() {
       expect(raw.isStructuredApplePay, isTrue);
     });
 
-    test('parseApplePay suggests category for unknown merchant and auto-saves when a learned rule matches', () {
+    test('parseApplePay suggests category for unknown merchant and applies learned rule display name', () {
       final unknown = BankNotificationParser.parseApplePay(
         amount: 24.80,
         merchant: 'Esselunga Milano',
@@ -154,7 +154,6 @@ void main() {
       expect(unknown.merchant, 'Esselunga Milano');
       expect(unknown.isExpense, isTrue);
       expect(unknown.suggestedCategoryId, 'spesa');
-      expect(unknown.shouldAutoSave, isFalse);
       expect(unknown.sourceApp, 'Apple Pay · Revolut Visa');
 
       final learned = BankNotificationParser.parseApplePay(
@@ -176,7 +175,7 @@ void main() {
       );
       expect(learned, isNotNull);
       expect(learned!.merchant, 'Esselunga');
-      expect(learned.shouldAutoSave, isTrue);
+      expect(learned.matchedRuleDisplayName, 'Esselunga');
       expect(learned.sourceApp, 'Apple Pay');
     });
 
@@ -200,7 +199,6 @@ void main() {
       );
       expect(parsed, isNotNull);
       expect(parsed!.matchedRecurringId, 'rec-netflix');
-      expect(parsed.shouldAutoSave, isTrue);
 
       final invalid = BankNotificationParser.parseApplePay(
         amount: 0,
@@ -226,7 +224,7 @@ void main() {
       await DatabaseHelper.instance.close();
     });
 
-    test('drains iOS Apple Pay queue, matches card to account, uses hybrid Inbox -> auto-save, and deduplicates', () async {
+    test('drains iOS Apple Pay queue, auto-saves directly onto matched account, learns rules, and deduplicates', () async {
       await DatabaseHelper.instance.resetAllData();
       final bridge = _FakeIosApplePayBridge();
       final provider = BankTrackerProvider(
@@ -253,7 +251,7 @@ void main() {
       expect(provider.resolveAccountIdForCardName('Carta Sconosciuta'), provider.defaultAccount.id);
       expect(provider.resolveAccountIdForCardName(null), provider.defaultAccount.id);
 
-      // 1. Unknown merchant from Apple Pay -> queued in Inbox with matched account suggestion
+      // 1. Unknown merchant from Apple Pay -> auto-saved directly onto matched account
       final t1 = DateTime(2026, 12, 2, 10, 15);
       bridge.queued.add(
         RawBankNotification(
@@ -270,28 +268,22 @@ void main() {
 
       final drained = await provider.drainBackgroundBankNotifications();
       expect(drained, 1);
-      expect(provider.pendingNotifications.length, 1);
-      final pending = provider.pendingNotifications.first;
-      expect(pending.parsedMerchant, 'Bar Centrale');
-      expect(pending.parsedAmount, 3.50);
-      expect(pending.appName, 'Apple Pay · Revolut Visa');
-      expect(provider.resolveSuggestedAccountIdForPending(pending), revolut.id);
+      expect(provider.allTransactions.length, 1);
+      final firstTx = provider.allTransactions.first;
+      expect(firstTx.title, 'Bar Centrale');
+      expect(firstTx.amount, 3.50);
+      expect(firstTx.sourceApp, 'Apple Pay · Revolut Visa');
+      expect(firstTx.accountId, revolut.id);
 
-      // Confirm & learn merchant rule
-      await provider.confirmPendingNotification(
-        item: pending,
-        title: 'Bar Centrale',
-        amount: 3.50,
+      // Learn custom merchant rule (e.g. from editing the auto-logged transaction)
+      await provider.learnMerchantRule(
+        rawMerchant: firstTx.title,
+        displayName: 'Bar Centrale Colazione',
         categoryId: 'ristoranti',
         isExpense: true,
-        accountId: provider.resolveSuggestedAccountIdForPending(pending),
-        learnRuleForAutoSave: true,
       );
-      expect(provider.pendingNotifications, isEmpty);
-      expect(provider.allTransactions.length, 1);
-      expect(provider.allTransactions.first.accountId, revolut.id);
 
-      // 2. Learned merchant from Apple Pay -> auto-saves directly onto matched account
+      // 2. Subsequent Apple Pay payment uses learned rule name/category & deduplicates within same minute
       final t2 = DateTime(2026, 12, 2, 11, 20);
       bridge.queued.add(
         RawBankNotification(
@@ -321,10 +313,10 @@ void main() {
 
       final drained2 = await provider.drainBackgroundBankNotifications();
       expect(drained2, 1);
-      expect(provider.pendingNotifications, isEmpty);
       expect(provider.allTransactions.length, 2);
       final latestTx = provider.allTransactions.first;
-      expect(latestTx.title, 'Bar Centrale');
+      expect(latestTx.title, 'Bar Centrale Colazione');
+      expect(latestTx.categoryId, 'ristoranti');
       expect(latestTx.amount, 4.20);
       expect(latestTx.accountId, revolut.id);
 

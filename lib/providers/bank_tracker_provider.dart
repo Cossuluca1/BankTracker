@@ -10,7 +10,6 @@ import '../models/app_locale_config.dart';
 import '../models/bank_source_app.dart';
 import '../models/category_item.dart';
 import '../models/merchant_rule.dart';
-import '../models/pending_notification_item.dart';
 import '../models/recurring_expense.dart';
 import '../models/savings_pot.dart';
 import '../models/transaction_item.dart';
@@ -49,6 +48,16 @@ class BankTrackerProvider extends ChangeNotifier {
   int _reminderHour = 9;
   int _reminderMinute = 0;
 
+  // Global Monthly Spending Budget
+  double? _monthlySpendingBudget;
+  bool _monthlyBudgetIncludeFixed = true;
+  bool _monthlyBudgetAlertsEnabled = true;
+  String? _monthlyBudgetAlerted80Month;
+  String? _monthlyBudgetAlerted100Month;
+  MonthlyBudgetAlertEvent? _pendingInAppBudgetAlert;
+  final StreamController<MonthlyBudgetAlertEvent> _budgetAlertController =
+      StreamController<MonthlyBudgetAlertEvent>.broadcast();
+
   // Data
   List<AccountItem> _accounts = [];
   String? _selectedHomeAccountId;
@@ -56,7 +65,6 @@ class BankTrackerProvider extends ChangeNotifier {
   List<SavingsPot> _savingsPots = [];
   List<RecurringExpense> _recurringExpenses = [];
   List<TransactionItem> _allTransactions = [];
-  List<PendingNotificationItem> _pendingNotifications = [];
   List<MerchantRule> _merchantRules = [];
 
   // Analytics period (6 or 12 months)
@@ -139,6 +147,28 @@ class BankTrackerProvider extends ChangeNotifier {
       TimeOfDay(hour: _reminderHour, minute: _reminderMinute);
   int get analyticsMonths => _analyticsMonths;
 
+  double? get monthlySpendingBudget => _monthlySpendingBudget;
+  bool get hasMonthlySpendingBudget =>
+      _monthlySpendingBudget != null && _monthlySpendingBudget! > 0;
+  bool get monthlyBudgetIncludeFixed => _monthlyBudgetIncludeFixed;
+  bool get monthlyBudgetAlertsEnabled => _monthlyBudgetAlertsEnabled;
+  Stream<MonthlyBudgetAlertEvent> get budgetAlertEvents =>
+      _budgetAlertController.stream;
+
+  MonthlyBudgetAlertEvent? consumePendingInAppBudgetAlert() {
+    final event = _pendingInAppBudgetAlert;
+    _pendingInAppBudgetAlert = null;
+    return event;
+  }
+
+  MonthlyBudgetStatus? get currentMonthBudgetStatus =>
+      FinanceEngine.computeMonthlyBudgetStatus(
+        monthlyBudget: _monthlySpendingBudget,
+        includeFixed: _monthlyBudgetIncludeFixed,
+        allTransactions: _allTransactions,
+        now: DateTime.now(),
+      );
+
   List<CategoryItem> get categories => _categories;
   List<CategoryItem> get expenseCategories =>
       _categories.where((c) => !c.isIncome && c.id != 'risparmi').toList();
@@ -147,7 +177,6 @@ class BankTrackerProvider extends ChangeNotifier {
   List<SavingsPot> get savingsPots => _savingsPots;
   List<RecurringExpense> get recurringExpenses => _recurringExpenses;
   List<TransactionItem> get allTransactions => _allTransactions;
-  List<PendingNotificationItem> get pendingNotifications => _pendingNotifications;
   List<MerchantRule> get merchantRules => _merchantRules;
 
   CategoryItem categoryById(String id) {
@@ -414,6 +443,7 @@ class BankTrackerProvider extends ChangeNotifier {
             await _native.isNotificationListenerConnected();
       }
       await drainBackgroundBankNotifications();
+      await _evaluateMonthlyBudgetThresholds();
 
       _liveNotifSub?.cancel();
       _liveNotifSub = _native.liveNotifications.listen((raw) async {
@@ -434,11 +464,13 @@ class BankTrackerProvider extends ChangeNotifier {
     await refreshAndroidPermissionState();
     await drainBackgroundBankNotifications();
     await checkAndApplyAutoRecurring();
+    await _evaluateMonthlyBudgetThresholds();
   }
 
   @override
   void dispose() {
     _liveNotifSub?.cancel();
+    _budgetAlertController.close();
     super.dispose();
   }
 
@@ -450,6 +482,21 @@ class BankTrackerProvider extends ChangeNotifier {
     _bankSyncEnabled = settings['bank_sync_enabled'] != 'false';
     _reminderHour = int.tryParse(settings['reminder_hour'] ?? '9') ?? 9;
     _reminderMinute = int.tryParse(settings['reminder_minute'] ?? '0') ?? 0;
+    final rawMonthlyBudget =
+        double.tryParse(settings['monthly_spending_budget'] ?? '');
+    _monthlySpendingBudget =
+        (rawMonthlyBudget != null && rawMonthlyBudget > 0)
+            ? rawMonthlyBudget
+            : null;
+    _monthlyBudgetIncludeFixed =
+        settings['monthly_budget_include_fixed'] != 'false';
+    _monthlyBudgetAlertsEnabled =
+        settings['monthly_budget_alerts_enabled'] != 'false';
+    final alerted80 = settings['monthly_budget_alerted_80_month']?.trim() ?? '';
+    _monthlyBudgetAlerted80Month = alerted80.isEmpty ? null : alerted80;
+    final alerted100 =
+        settings['monthly_budget_alerted_100_month']?.trim() ?? '';
+    _monthlyBudgetAlerted100Month = alerted100.isEmpty ? null : alerted100;
     _themeMode = switch (settings['theme_mode']) {
       'light' => ThemeMode.light,
       'dark' => ThemeMode.dark,
@@ -491,7 +538,6 @@ class BankTrackerProvider extends ChangeNotifier {
     _savingsPots = await _db.getSavingsPots();
     _recurringExpenses = await _db.getRecurringExpenses();
     _allTransactions = await _db.getAllTransactions();
-    _pendingNotifications = await _db.getPendingNotifications();
     _merchantRules = await _db.getMerchantRules();
 
     if (_native.supportsBankNotificationListener) {
@@ -689,6 +735,114 @@ class BankTrackerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Sets, updates, or clears (when [amount] is null or <= 0) the global monthly
+  /// spending budget, its fixed-expense inclusion mode, and threshold alert toggle.
+  Future<void> setMonthlySpendingBudget({
+    required double? amount,
+    bool? includeFixed,
+    bool? alertsEnabled,
+  }) async {
+    final normalized =
+        (amount != null && amount.isFinite && amount > 0) ? amount : null;
+    _monthlySpendingBudget = normalized;
+    if (includeFixed != null) {
+      _monthlyBudgetIncludeFixed = includeFixed;
+    }
+    if (alertsEnabled != null) {
+      _monthlyBudgetAlertsEnabled = alertsEnabled;
+    }
+
+    await _db.setSetting(
+      'monthly_spending_budget',
+      normalized == null ? '' : normalized.toStringAsFixed(2),
+    );
+    await _db.setSetting(
+      'monthly_budget_include_fixed',
+      _monthlyBudgetIncludeFixed.toString(),
+    );
+    await _db.setSetting(
+      'monthly_budget_alerts_enabled',
+      _monthlyBudgetAlertsEnabled.toString(),
+    );
+
+    if (normalized == null) {
+      _monthlyBudgetAlerted80Month = null;
+      _monthlyBudgetAlerted100Month = null;
+      _pendingInAppBudgetAlert = null;
+      await _db.setSetting('monthly_budget_alerted_80_month', '');
+      await _db.setSetting('monthly_budget_alerted_100_month', '');
+      notifyListeners();
+      return;
+    }
+
+    notifyListeners();
+    await _evaluateMonthlyBudgetThresholds();
+  }
+
+  Future<void> _evaluateMonthlyBudgetThresholds({DateTime? now}) async {
+    final ref = now ?? DateTime.now();
+    final status = FinanceEngine.computeMonthlyBudgetStatus(
+      monthlyBudget: _monthlySpendingBudget,
+      includeFixed: _monthlyBudgetIncludeFixed,
+      allTransactions: _allTransactions,
+      now: ref,
+    );
+    if (status == null) return;
+
+    final monthKey = '${ref.year}-${ref.month.toString().padLeft(2, '0')}';
+
+    // Reset fired markers if user raised the budget or deleted expenses so they are back below threshold
+    if (!status.isExceeded && _monthlyBudgetAlerted100Month == monthKey) {
+      _monthlyBudgetAlerted100Month = null;
+      await _db.setSetting('monthly_budget_alerted_100_month', '');
+    }
+    if (!status.needsAlert && _monthlyBudgetAlerted80Month == monthKey) {
+      _monthlyBudgetAlerted80Month = null;
+      await _db.setSetting('monthly_budget_alerted_80_month', '');
+    }
+
+    if (!_monthlyBudgetAlertsEnabled) return;
+
+    if (status.isExceeded && _monthlyBudgetAlerted100Month != monthKey) {
+      _monthlyBudgetAlerted100Month = monthKey;
+      _monthlyBudgetAlerted80Month = monthKey;
+      await _db.setSetting('monthly_budget_alerted_100_month', monthKey);
+      await _db.setSetting('monthly_budget_alerted_80_month', monthKey);
+      final event = MonthlyBudgetAlertEvent(
+        threshold: MonthlyBudgetThreshold.exceeded100,
+        status: status,
+        monthKey: monthKey,
+      );
+      _pendingInAppBudgetAlert = event;
+      if (!_budgetAlertController.isClosed) {
+        _budgetAlertController.add(event);
+      }
+      await _notifications.showBudgetThresholdAlert(
+        event: event,
+        languageCode: effectiveLanguageCode,
+      );
+      return;
+    }
+
+    if (status.isWarning && _monthlyBudgetAlerted80Month != monthKey) {
+      _monthlyBudgetAlerted80Month = monthKey;
+      await _db.setSetting('monthly_budget_alerted_80_month', monthKey);
+      final event = MonthlyBudgetAlertEvent(
+        threshold: MonthlyBudgetThreshold.warning80,
+        status: status,
+        monthKey: monthKey,
+      );
+      _pendingInAppBudgetAlert = event;
+      if (!_budgetAlertController.isClosed) {
+        _budgetAlertController.add(event);
+      }
+      await _notifications.showBudgetThresholdAlert(
+        event: event,
+        languageCode: effectiveLanguageCode,
+      );
+    }
+  }
+
   // --- WI-FI LAN SYNC ---
 
   Future<void> setCurrentMainBalance(double desiredCurrent) async {
@@ -735,6 +889,9 @@ class BankTrackerProvider extends ChangeNotifier {
     if (recurringExpenseId != null || remindDaysBefore != null) {
       await _syncActiveReminders();
     }
+    if (item.isExpense) {
+      await _evaluateMonthlyBudgetThresholds();
+    }
   }
 
   /// Transfers money between two own accounts (excluded from expenses/income/budgets).
@@ -765,6 +922,7 @@ class BankTrackerProvider extends ChangeNotifier {
     await _db.updateTransaction(item);
     await reloadAll();
     await _syncActiveReminders();
+    await _evaluateMonthlyBudgetThresholds();
   }
 
   Future<void> dismissOneOffReminder(TransactionItem item) async {
@@ -777,6 +935,7 @@ class BankTrackerProvider extends ChangeNotifier {
     await _db.deleteTransaction(id);
     await reloadAll();
     await _syncActiveReminders();
+    await _evaluateMonthlyBudgetThresholds();
   }
 
   // --- RECURRING EXPENSES ---
@@ -829,6 +988,7 @@ class BankTrackerProvider extends ChangeNotifier {
 
     if (changed) {
       await reloadAll();
+      await _evaluateMonthlyBudgetThresholds();
     }
     await _syncActiveReminders();
   }
@@ -1151,16 +1311,6 @@ class BankTrackerProvider extends ChangeNotifier {
     return defaultAccount.id;
   }
 
-  /// Resolves the best initial account for a Pending Inbox item (including Apple Pay cards).
-  String resolveSuggestedAccountIdForPending(PendingNotificationItem item) {
-    final appName = item.appName.trim();
-    const prefix = 'Apple Pay · ';
-    if (appName.startsWith(prefix)) {
-      return resolveAccountIdForCardName(appName.substring(prefix.length));
-    }
-    return defaultAccount.id;
-  }
-
   String _normalizeCardMatchText(String? raw) {
     if (raw == null) return '';
     final cleaned = raw
@@ -1192,8 +1342,8 @@ class BankTrackerProvider extends ChangeNotifier {
     return processed;
   }
 
-  /// Processes a raw bank/wallet notification (real Android event or Settings simulator).
-  /// Returns true if a transaction was auto-saved or queued in Inbox.
+  /// Processes a raw bank/wallet notification (real Android event, Apple Pay Shortcut, or Settings simulator).
+  /// Returns true if a transaction was saved.
   Future<bool> ingestRawBankNotification(RawBankNotification raw) async {
     final paidInMonth = FinanceEngine.paidRecurringIdsForMonth(
       _allTransactions,
@@ -1263,26 +1413,18 @@ class BankTrackerProvider extends ChangeNotifier {
     if (await _db.hasTransactionWithExternalHash(extHash)) {
       return false;
     }
-    final alreadyInInbox = _pendingNotifications.any(
-      (p) =>
-          p.packageName == raw.packageName &&
-          (p.parsedAmount - parsed.amount).abs() < 0.005 &&
-          (p.receivedAt.millisecondsSinceEpoch ~/ 60000) == minuteKey,
-    );
-    if (alreadyInInbox) {
-      return false;
-    }
 
     // Cross-app deduplication (e.g. Google Wallet + BPER, PayPal + BPER) within ±60 seconds
     const crossAppWindow = Duration(seconds: 60);
-    final matchingCrossAppTx = _allTransactions.any((tx) {
-      if (tx.source != TransactionSource.notification) return false;
+    TransactionItem? matchingCrossAppTx;
+    for (final tx in _allTransactions) {
+      if (tx.source != TransactionSource.notification) continue;
       final sameDirection = (parsed.isExpense && tx.isExpense) ||
           (!parsed.isExpense && tx.isIncome);
-      if (!sameDirection) return false;
-      if ((tx.amount - parsed.amount).abs() >= 0.005) return false;
+      if (!sameDirection) continue;
+      if ((tx.amount - parsed.amount).abs() >= 0.005) continue;
       if (tx.date.difference(raw.timestamp).abs() > crossAppWindow) {
-        return false;
+        continue;
       }
       final hashParts = tx.externalHash?.split('|');
       final txPkg = (hashParts != null &&
@@ -1290,142 +1432,120 @@ class BankTrackerProvider extends ChangeNotifier {
               hashParts[0] == 'notif')
           ? hashParts[1]
           : null;
-      if (txPkg != null) {
-        return txPkg != raw.packageName;
+      final isDifferentApp = txPkg != null
+          ? txPkg != raw.packageName
+          : (tx.sourceApp != null && tx.sourceApp != parsed.sourceApp);
+      if (isDifferentApp) {
+        matchingCrossAppTx = tx;
+        break;
       }
-      return tx.sourceApp != null && tx.sourceApp != parsed.sourceApp;
-    });
-    if (matchingCrossAppTx) {
-      return false;
     }
-
-    PendingNotificationItem? matchingCrossAppInbox;
-    for (final p in _pendingNotifications) {
-      if (p.packageName == raw.packageName) continue;
-      if (p.isExpense != parsed.isExpense) continue;
-      if ((p.parsedAmount - parsed.amount).abs() >= 0.005) continue;
-      if (p.receivedAt.difference(raw.timestamp).abs() > crossAppWindow) {
-        continue;
-      }
-      matchingCrossAppInbox = p;
-      break;
-    }
-    if (matchingCrossAppInbox != null) {
+    if (matchingCrossAppTx != null) {
       final existingIsGeneric = BankNotificationParser.isGenericMerchantName(
-        matchingCrossAppInbox.parsedMerchant,
+        matchingCrossAppTx.title,
       );
       final incomingIsGeneric = BankNotificationParser.isGenericMerchantName(
         parsed.merchant,
       );
       if (existingIsGeneric && !incomingIsGeneric) {
-        final enriched = matchingCrossAppInbox.copyWith(
-          parsedMerchant: parsed.merchant,
-          suggestedCategoryId: parsed.suggestedCategoryId,
-          matchedRecurringId: parsed.matchedRecurringId ??
-              matchingCrossAppInbox.matchedRecurringId,
+        await updateTransaction(
+          matchingCrossAppTx.copyWith(
+            title: parsed.merchant,
+            categoryId: parsed.suggestedCategoryId,
+            isFixed: matchingCrossAppTx.isFixed || parsed.matchedRecurringId != null,
+            recurringExpenseId:
+                parsed.matchedRecurringId ?? matchingCrossAppTx.recurringExpenseId,
+          ),
         );
-        await _db.insertPendingNotification(enriched);
-        await reloadAll();
       }
       return false;
     }
 
-    if (parsed.shouldAutoSave) {
-      await addTransaction(
-        title: parsed.merchant,
-        amount: parsed.amount,
-        type: parsed.isExpense ? TransactionType.expense : TransactionType.income,
-        categoryId: parsed.suggestedCategoryId,
-        date: raw.timestamp,
-        accountId: resolvedAccountId,
-        isFixed: parsed.matchedRecurringId != null,
-        recurringExpenseId: parsed.matchedRecurringId,
-        source: TransactionSource.notification,
-        sourceApp: parsed.sourceApp,
-        notes: 'Sincronizzato da ${parsed.sourceApp}',
-        externalHash: extHash,
-      );
-      return true;
-    }
-
-    // Queue in Inbox "Da confermare"
-    final pending = PendingNotificationItem(
-      id: _uuid.v4(),
-      packageName: raw.packageName,
-      appName: parsed.sourceApp,
-      rawTitle: raw.title,
-      rawBody: raw.body,
-      parsedAmount: parsed.amount,
-      parsedMerchant: parsed.merchant,
-      suggestedCategoryId: parsed.suggestedCategoryId,
-      isExpense: parsed.isExpense,
-      matchedRecurringId: parsed.matchedRecurringId,
-      receivedAt: raw.timestamp,
+    await addTransaction(
+      title: parsed.merchant,
+      amount: parsed.amount,
+      type: parsed.isExpense ? TransactionType.expense : TransactionType.income,
+      categoryId: parsed.suggestedCategoryId,
+      date: raw.timestamp,
+      accountId: resolvedAccountId,
+      isFixed: parsed.matchedRecurringId != null,
+      recurringExpenseId: parsed.matchedRecurringId,
+      source: TransactionSource.notification,
+      sourceApp: parsed.sourceApp,
+      notes: 'Sincronizzato da ${parsed.sourceApp}',
+      externalHash: extHash,
     );
-    await _db.insertPendingNotification(pending);
-    await reloadAll();
     return true;
   }
 
-  /// Confirms an Inbox notification, creates the transaction, and optionally teaches the app
-  /// so future notifications from the same merchant are auto-saved!
-  Future<void> confirmPendingNotification({
-    required PendingNotificationItem item,
-    required String title,
-    required double amount,
+  /// Learns or updates a merchant rule so future transactions for the same merchant
+  /// automatically use the chosen display name and category, and backfills all past
+  /// matching transactions of the same type to the same category.
+  Future<void> learnMerchantRule({
+    required String rawMerchant,
+    required String displayName,
     required String categoryId,
     required bool isExpense,
-    String? accountId,
-    bool learnRuleForAutoSave = true,
   }) async {
-    final isFixed = item.matchedRecurringId != null;
-    await addTransaction(
-      title: title,
-      amount: amount,
-      type: isExpense ? TransactionType.expense : TransactionType.income,
-      categoryId: categoryId,
-      date: item.receivedAt,
-      accountId: accountId ?? defaultAccount.id,
-      isFixed: isFixed,
-      recurringExpenseId: item.matchedRecurringId,
-      source: TransactionSource.notification,
-      sourceApp: item.appName,
-      notes: 'Confermato da ${item.appName}',
-    );
+    final cleanedDisplay =
+        displayName.trim().isEmpty ? rawMerchant.trim() : displayName.trim();
+    final patternSource = BankNotificationParser.isGenericMerchantName(rawMerchant)
+        ? cleanedDisplay
+        : rawMerchant;
+    final pattern = TransactionItem.normalizeMerchantKey(patternSource);
+    final displayKey = TransactionItem.normalizeMerchantKey(cleanedDisplay);
+    if (pattern.length < 3 ||
+        pattern == 'altro' ||
+        BankNotificationParser.isGenericMerchantName(pattern)) {
+      return;
+    }
 
-    await _db.updatePendingNotificationStatus(
-      item.id,
-      PendingNotificationStatus.confirmed,
-    );
-
-    if (learnRuleForAutoSave && item.matchedRecurringId == null) {
-      final pattern = TransactionItem.normalizeMerchantKey(item.parsedMerchant);
-      if (pattern.length >= 3 && pattern != 'altro') {
-        final existing = _merchantRules.where((r) => r.merchantPattern == pattern).firstOrNull;
-        final rule = MerchantRule(
-          id: existing?.id ?? _uuid.v4(),
-          merchantPattern: pattern,
-          displayName: title.trim(),
-          categoryId: categoryId,
-          isExpense: isExpense,
-          autoSave: true,
-        );
-        await _db.upsertMerchantRule(rule);
+    MerchantRule? existing;
+    for (final r in _merchantRules) {
+      if (r.isExpense != isExpense) continue;
+      final ruleDisplayKey = TransactionItem.normalizeMerchantKey(r.displayName);
+      if (r.merchantPattern == pattern ||
+          ruleDisplayKey == pattern ||
+          r.merchantPattern == displayKey ||
+          ruleDisplayKey == displayKey) {
+        existing = r;
+        break;
       }
     }
 
-    await reloadAll();
-  }
+    final rule = MerchantRule(
+      id: existing?.id ?? _uuid.v4(),
+      merchantPattern: existing?.merchantPattern ?? pattern,
+      displayName: cleanedDisplay,
+      categoryId: categoryId,
+      isExpense: isExpense,
+      autoSave: true,
+    );
+    await _db.upsertMerchantRule(rule);
 
-  Future<void> dismissPendingNotification(String id) async {
-    await _db.updatePendingNotificationStatus(
-      id,
-      PendingNotificationStatus.dismissed,
+    final keysToBackfill = <String>{
+      rule.merchantPattern,
+      pattern,
+      displayKey,
+      if (existing != null) existing.merchantPattern,
+      if (existing != null)
+        TransactionItem.normalizeMerchantKey(existing.displayName),
+    }..removeWhere(
+        (k) => k.length < 3 || k == 'altro' || BankNotificationParser.isGenericMerchantName(k),
+      );
+
+    await _db.recategorizeTransactionsByMerchantKeys(
+      merchantKeys: keysToBackfill,
+      type: isExpense ? TransactionType.expense : TransactionType.income,
+      categoryId: categoryId,
     );
     await reloadAll();
   }
 
   Future<void> saveMerchantRule(MerchantRule rule, {bool isNew = false}) async {
+    final previous = isNew
+        ? null
+        : _merchantRules.where((r) => r.id == rule.id).firstOrNull;
     final toSave = isNew
         ? MerchantRule(
             id: _uuid.v4(),
@@ -1437,7 +1557,49 @@ class BankTrackerProvider extends ChangeNotifier {
           )
         : rule;
     await _db.upsertMerchantRule(toSave);
+
+    final keysToBackfill = <String>{
+      TransactionItem.normalizeMerchantKey(toSave.merchantPattern),
+      TransactionItem.normalizeMerchantKey(toSave.displayName),
+      if (previous != null)
+        TransactionItem.normalizeMerchantKey(previous.merchantPattern),
+      if (previous != null)
+        TransactionItem.normalizeMerchantKey(previous.displayName),
+    }..removeWhere(
+        (k) => k.length < 3 || k == 'altro' || BankNotificationParser.isGenericMerchantName(k),
+      );
+
+    await _db.recategorizeTransactionsByMerchantKeys(
+      merchantKeys: keysToBackfill,
+      type: toSave.isExpense ? TransactionType.expense : TransactionType.income,
+      categoryId: toSave.categoryId,
+    );
     await reloadAll();
+  }
+
+  /// Suggests a category for a merchant name using learned rules first, then built-in hints.
+  /// Returns null when no specific match is found.
+  String? suggestedCategoryForMerchant(
+    String merchant, {
+    required bool isExpense,
+  }) {
+    final trimmed = merchant.trim();
+    if (trimmed.length < 2) return null;
+    final key = TransactionItem.normalizeMerchantKey(trimmed);
+    if (key == 'altro') return null;
+
+    final matched = BankNotificationParser.matchBestRule(
+      rules: _merchantRules,
+      merchantKey: key,
+      isExpense: isExpense,
+    );
+    if (matched != null) return matched.categoryId;
+
+    if (isExpense) {
+      final guessed = BankNotificationParser.guessCategory(key, isExpense: true);
+      return guessed == 'altro' ? null : guessed;
+    }
+    return null;
   }
 
   Future<void> deleteMerchantRule(String id) async {
@@ -1488,6 +1650,7 @@ class BankTrackerProvider extends ChangeNotifier {
     if (items.isEmpty) return 0;
     await _db.insertTransactionsBatch(items);
     await reloadAll();
+    await _evaluateMonthlyBudgetThresholds();
     return items.length;
   }
 

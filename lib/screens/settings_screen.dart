@@ -6,12 +6,13 @@ import '../models/app_locale_config.dart';
 import '../models/bank_source_app.dart';
 import '../models/category_item.dart';
 import '../models/icon_catalog.dart';
+import '../models/merchant_rule.dart';
 import '../providers/bank_tracker_provider.dart';
 import '../services/native_bridge_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/balance_edit_dialog.dart';
-import '../widgets/pending_inbox_sheet.dart';
+import '../widgets/monthly_budget_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -133,6 +134,37 @@ class SettingsScreen extends StatelessWidget {
                         onTap: () => showAccountTransferDialog(context),
                       ),
                     ],
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(
+                        Icons.track_changes_rounded,
+                        color: provider.currentMonthBudgetStatus?.isExceeded == true
+                            ? AppColors.expense
+                            : (provider.currentMonthBudgetStatus?.isWarning == true
+                                ? AppColors.warning
+                                : AppColors.emerald),
+                      ),
+                      title: Text(
+                        l10n.monthlyBudgetTitle,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        provider.hasMonthlySpendingBudget
+                            ? l10n.monthlyBudgetActiveSubtitle(
+                                MoneyFormatter.format(
+                                  provider.monthlySpendingBudget!,
+                                  discreet: provider.discreetMode,
+                                ),
+                                provider.monthlyBudgetIncludeFixed
+                                    ? l10n.monthlyBudgetModeAllTag
+                                    : l10n.monthlyBudgetModeVariableTag,
+                              )
+                            : l10n.monthlyBudgetNotSetSubtitle,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => showMonthlyBudgetDialog(context),
+                    ),
                   ],
                 ),
               ),
@@ -748,16 +780,12 @@ class SettingsScreen extends StatelessWidget {
                 if (!ctx.mounted) return;
                 Navigator.of(ctx).pop();
                 if (ok && context.mounted) {
-                  if (provider.pendingNotifications.isNotEmpty) {
-                    showPendingInboxSheet(context);
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(l10n.notifAutoLoggedSnack),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                  }
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(l10n.notifAutoLoggedSnack),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
                 } else if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
@@ -1016,18 +1044,124 @@ class _MerchantRulesScreen extends StatelessWidget {
                       l10n.merchantRuleSubtitle(
                         r.merchantPattern,
                         l10n.localizedCategoryName(cat),
-                        r.autoSave ? l10n.ruleModeAutoSave : l10n.ruleModeInbox,
                       ),
                       style: const TextStyle(fontSize: 12),
                     ),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, color: AppColors.expense),
-                      onPressed: () => provider.deleteMerchantRule(r.id),
+                    onTap: () => _openEditCategoryDialog(context, r),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined, size: 20),
+                          tooltip: l10n.edit,
+                          onPressed: () => _openEditCategoryDialog(context, r),
+                        ),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 20,
+                            color: AppColors.expense,
+                          ),
+                          tooltip: l10n.delete,
+                          onPressed: () => provider.deleteMerchantRule(r.id),
+                        ),
+                      ],
                     ),
                   ),
                 );
               },
             ),
+    );
+  }
+
+  Future<void> _openEditCategoryDialog(
+    BuildContext context,
+    MerchantRule rule,
+  ) async {
+    final provider = context.read<BankTrackerProvider>();
+    final categories =
+        rule.isExpense ? provider.expenseCategories : provider.incomeCategories;
+    if (categories.isEmpty) return;
+
+    String selectedCategoryId = categories.any((c) => c.id == rule.categoryId)
+        ? rule.categoryId
+        : categories.first.id;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) {
+          final dlgL10n = ctx.l10n;
+          final theme = Theme.of(ctx);
+          return AlertDialog(
+            title: Text(rule.displayName),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Match: "${rule.merchantPattern}"',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    dlgL10n.category,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: categories.map((cat) {
+                      final selected = cat.id == selectedCategoryId;
+                      return ChoiceChip(
+                        avatar: Icon(
+                          cat.icon,
+                          size: 16,
+                          color: selected ? Colors.white : cat.color,
+                        ),
+                        label: Text(dlgL10n.localizedCategoryName(cat)),
+                        selected: selected,
+                        selectedColor: cat.color,
+                        labelStyle: TextStyle(
+                          color: selected ? Colors.white : null,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                          fontSize: 12.5,
+                        ),
+                        onSelected: (_) =>
+                            setState(() => selectedCategoryId = cat.id),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(dlgL10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  await context.read<BankTrackerProvider>().saveMerchantRule(
+                        rule.copyWith(categoryId: selectedCategoryId),
+                      );
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                },
+                child: Text(dlgL10n.save),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

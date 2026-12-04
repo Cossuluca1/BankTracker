@@ -3,8 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import '../models/analytics_models.dart';
 import '../models/recurring_expense.dart';
 import '../models/transaction_item.dart';
+import '../theme/app_theme.dart';
 import 'reminder_planner.dart';
 
 /// Seam 2 delivery boundary so NotificationService can be verified in TDD without Android OS alarms.
@@ -63,13 +65,22 @@ class NotificationService {
   static final NotificationService instance = NotificationService._init();
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   final NotificationDeliveryAdapter? _customAdapter;
+  final Future<void> Function({
+    required int id,
+    required String title,
+    required String body,
+  })? onImmediateNotification;
   bool _isInitialized = false;
 
-  NotificationService._init() : _customAdapter = null;
+  NotificationService._init()
+      : _customAdapter = null,
+        onImmediateNotification = null;
 
   /// Test-friendly constructor injecting a custom delivery seam.
-  NotificationService.withAdapter(NotificationDeliveryAdapter adapter)
-      : _customAdapter = adapter,
+  NotificationService.withAdapter(
+    NotificationDeliveryAdapter adapter, {
+    this.onImmediateNotification,
+  })  : _customAdapter = adapter,
         _isInitialized = true;
 
   Future<void> init() async {
@@ -177,5 +188,129 @@ class NotificationService {
     } catch (e) {
       debugPrint('showTestNotification error: $e');
     }
+  }
+
+  /// Sends a high-priority heads-up local notification when the monthly spending
+  /// budget crosses 80% (warning) or 100% (exceeded).
+  Future<void> showBudgetThresholdAlert({
+    required MonthlyBudgetAlertEvent event,
+    required String languageCode,
+  }) async {
+    final isExceeded = event.threshold == MonthlyBudgetThreshold.exceeded100;
+    final pct = (event.status.ratio * 100).round();
+    final spentStr = MoneyFormatter.format(event.status.spent);
+    final budgetStr = MoneyFormatter.format(event.status.budget);
+    final overspentStr = MoneyFormatter.format(event.status.overspent);
+    final remainingStr = MoneyFormatter.format(event.status.remaining);
+
+    final (title, body) = _formatBudgetAlertCopy(
+      languageCode: languageCode,
+      isExceeded: isExceeded,
+      pct: pct,
+      spentStr: spentStr,
+      budgetStr: budgetStr,
+      overspentStr: overspentStr,
+      remainingStr: remainingStr,
+    );
+
+    final notifId = isExceeded ? 2002 : 2001;
+
+    if (_customAdapter != null) {
+      await onImmediateNotification?.call(
+        id: notifId,
+        title: title,
+        body: body,
+      );
+      return;
+    }
+
+    if (!_isInitialized || kIsWeb) return;
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+
+    try {
+      const androidDetails = AndroidNotificationDetails(
+        'banktracker_budget_alerts',
+        'Avvisi Budget Mensile',
+        channelDescription:
+            'Notifiche a comparsa al raggiungimento dell\'80% o del 100% del budget mensile',
+        importance: Importance.max,
+        priority: Priority.high,
+      );
+      const darwinDetails = DarwinNotificationDetails(
+        presentAlert: true,
+        presentBanner: true,
+        presentList: true,
+        presentSound: true,
+      );
+      await _plugin.show(
+        id: notifId,
+        title: title,
+        body: body,
+        notificationDetails: const NotificationDetails(
+          android: androidDetails,
+          iOS: darwinDetails,
+        ),
+      );
+    } catch (e) {
+      debugPrint('showBudgetThresholdAlert error: $e');
+    }
+  }
+
+  static (String, String) _formatBudgetAlertCopy({
+    required String languageCode,
+    required bool isExceeded,
+    required int pct,
+    required String spentStr,
+    required String budgetStr,
+    required String overspentStr,
+    required String remainingStr,
+  }) {
+    final code = languageCode.toLowerCase();
+    if (isExceeded) {
+      return switch (code) {
+        'en' => (
+            'Monthly budget exceeded ($pct%)',
+            'Spent $spentStr of $budgetStr (over by $overspentStr).',
+          ),
+        'es' => (
+            'Presupuesto mensual superado ($pct%)',
+            'Gastado $spentStr de $budgetStr (excedido en $overspentStr).',
+          ),
+        'fr' => (
+            'Budget mensuel dépassé ($pct%)',
+            'Dépensé $spentStr sur $budgetStr (dépassé de $overspentStr).',
+          ),
+        'de' => (
+            'Monatsbudget überschritten ($pct%)',
+            'Ausgegeben $spentStr von $budgetStr (überzogen um $overspentStr).',
+          ),
+        _ => (
+            'Budget mensile superato ($pct%)',
+            'Hai speso $spentStr su $budgetStr (sforato di $overspentStr).',
+          ),
+      };
+    }
+    return switch (code) {
+      'en' => (
+          'Monthly budget at $pct%',
+          'Spent $spentStr of $budgetStr ($remainingStr remaining).',
+        ),
+      'es' => (
+          'Presupuesto mensual al $pct%',
+          'Gastado $spentStr de $budgetStr (quedan $remainingStr).',
+        ),
+      'fr' => (
+          'Budget mensuel à $pct%',
+          'Dépensé $spentStr sur $budgetStr ($remainingStr restants).',
+        ),
+      'de' => (
+          'Monatsbudget bei $pct%',
+          'Ausgegeben $spentStr von $budgetStr ($remainingStr verbleibend).',
+        ),
+      _ => (
+          'Budget mensile all\'$pct%',
+          'Hai speso $spentStr su $budgetStr (restano $remainingStr).',
+        ),
+    };
   }
 }

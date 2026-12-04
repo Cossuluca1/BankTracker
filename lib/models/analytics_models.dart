@@ -113,3 +113,43 @@ class CategoryBudgetStatus {
   bool get isExceeded => ratio >= 1.0;
   bool get needsAlert => ratio >= 0.8;
 }
+
+class MonthlyBudgetStatus {
+  final double budget;
+  final double spent;
+  final bool includeFixed;
+  final int remainingDaysInMonth;
+
+  const MonthlyBudgetStatus({
+    required this.budget,
+    required this.spent,
+    required this.includeFixed,
+    required this.remainingDaysInMonth,
+  });
+
+  double get remaining => budget - spent;
+  double get overspent => spent > budget ? spent - budget : 0.0;
+  double get ratio => budget > 0 ? spent / budget : 0.0;
+  double get clampedProgress => ratio.clamp(0.0, 1.0);
+  bool get isWarning => ratio >= 0.8 && ratio < 1.0;
+  bool get isExceeded => ratio >= 1.0;
+  bool get needsAlert => ratio >= 0.8;
+  double get dailyAllowance =>
+      remaining > 0 && remainingDaysInMonth > 0
+          ? remaining / remainingDaysInMonth
+          : 0.0;
+}
+
+enum MonthlyBudgetThreshold { warning80, exceeded100 }
+
+class MonthlyBudgetAlertEvent {
+  final MonthlyBudgetThreshold threshold;
+  final MonthlyBudgetStatus status;
+  final String monthKey;
+
+  const MonthlyBudgetAlertEvent({
+    required this.threshold,
+    required this.status,
+    required this.monthKey,
+  });
+}

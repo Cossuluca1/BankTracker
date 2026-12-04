@@ -1,4 +1,4 @@
-# <img src="assets/icon/banktracker_icon.png" width="38" height="38" align="absmiddle" alt="BankTracker logo" /> BankTracker
+# BankTracker
 
 [🇮🇹 Italiano](README.md) | 🇬🇧 English
 
@@ -20,75 +20,45 @@ It works completely offline. There are no accounts, no cloud sync, and the Andro
 
 You don't need to download the source code or install developer tools. Just tap the file for your phone below (or browse the [Releases](https://github.com/Cossuluca1/BankTracker/releases/latest) page).
 
-| Device | Direct download | What's different |
-| :--- | :--- | :--- |
-| Android (recommended) | [BankTracker-android-autobank-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-autobank-arm64.apk) | Full version: reads bank notifications locally to log transactions automatically |
-| Android (no warnings) | [BankTracker-android-public-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-public-arm64.apk) | Same app without notification permission (manual entry or CSV import): installs with zero Play Protect alerts |
-| iPhone (iOS) | [BankTracker-ios-unsigned.ipa](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-ios-unsigned.ipa) | Free sideload via Sideloadly, SideStore, or AltStore |
+| Device                | Direct download                                                                                                                                    | What's different                                                                                              |
+| :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| Android (recommended) | [BankTracker-android-autobank-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-autobank-arm64.apk) | Full version: reads bank notifications locally to log transactions automatically                              |
+| Android (no warnings) | [BankTracker-android-public-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-public-arm64.apk)     | Same app without notification permission (manual entry or CSV import): installs with zero Play Protect alerts |
+| iPhone (iOS)          | [BankTracker-ios-unsigned.ipa](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-ios-unsigned.ipa)                     | Free sideload via Sideloadly, SideStore, or AltStore                                                          |
 
 Both Android editions have separate Package IDs (`com.lucacossu.banktracker.autobank` and `com.lucacossu.banktracker`), so pick and install only the one you want to use.
 
-### Android installation
+### Installation guides
 
-#### Directly on your phone
-1. Download [BankTracker-android-autobank-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-autobank-arm64.apk).
-2. Tap the downloaded file, allow installing unknown apps if prompted, and tap Install.
-3. If Google Play Protect shows a warning (common for sideloaded apps that read bank notifications):
-   - Tap *More details → Install anyway*, if shown.
-   - If Play Protect blocks browser installs on your device, the recommended way is the USB `adb` method below (or [BankTracker-android-public-arm64.apk](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-android-public-arm64.apk) for a warning-free install). If you don't have a computer handy, you can alternatively pause Play Protect scanning in the Play Store settings just while installing and turn it right back on afterward—at your own risk; installing via `adb` is still recommended.
-
-#### Over USB with `adb` (skips Play Protect & Restricted Settings blocks)
-1. On your phone enable *Developer options* (tap *Build number* 7 times in *About phone*) and turn on *USB debugging* (on Xiaomi/MIUI also enable *Install via USB*).
-2. On your computer install `adb` (`sudo apt install adb`, `sudo dnf install android-tools`, `brew install android-platform-tools`, or [Windows Platform-Tools](https://developer.android.com/tools/releases/platform-tools)).
-3. Plug in your phone, accept the authorization prompt on screen, and run:
-   ```bash
-   adb install -r BankTracker-android-autobank-arm64.apk
-   ```
-   The `-r` flag also lets you update the app later while keeping all your data.
-
-#### First launch (`autobank` only)
-1. Allow notifications on first launch so BankTracker can remind you about upcoming bills.
-2. Open *Settings → Bank Notification Sync* and enable *BankTracker Bank Notification Sync* in Android's notification access screen.
-   - On Android 13, 14, and 15+, if the toggle is greyed out (*Restricted setting*), open *Android Settings → Apps → BankTracker → `⋮` (top right) → Allow restricted settings*, then come back and enable it.
-   - On Xiaomi, Samsung, Oppo, and Huawei devices, turn on *Autostart* and set battery usage to *No restrictions* in app info so the background service stays alive.
-3. If you like, add the 4×1 Home widget (long-press your home screen → *Widgets* → *BankTracker*) to glance at your Real Spendable Balance, toggle privacy mode, or log a quick expense with `+`.
-
-### Free iPhone installation
-
-1. Download [BankTracker-ios-unsigned.ipa](https://github.com/Cossuluca1/BankTracker/releases/latest/download/BankTracker-ios-unsigned.ipa).
-2. Install it with your free Apple ID using Sideloadly on Windows/macOS (drag the `.ipa`, enter your Apple ID, and click Start) or on-device with SideStore or AltStore (which refresh signing automatically every 7 days).
-3. On iPhone go to *Settings → General → VPN & Device Management*, tap your Apple ID, and tap *Trust* (on iOS 16+ you may also be prompted to enable *Developer Mode* under *Privacy & Security*).
-
-#### Automatic tracking on iPhone with Apple Pay (Shortcuts)
-
-iOS doesn't allow apps to read third-party bank notifications like Android does, but you can still log every Apple Pay purchase automatically in the background (from both iPhone and Apple Watch) using Apple's *Shortcuts* app on iOS 17+:
-
-1. Open the *Shortcuts* app on your iPhone, go to the *Automation* tab, tap `+`, and choose *Transaction*.
-2. Pick the Apple Wallet cards you want to track, select *Run Immediately* (no confirmation prompt), and tap *Next*.
-3. Tap *New Blank Automation*, search for *BankTracker*, and add the *Registra spesa Apple Pay* action.
-4. Connect the 3 fields to the Transaction input: *Importo* → *Amount*, *Esercente* → *Merchant*, *Carta* → *Card or Pass*, then tap *Done*.
-
-Every time you pay with Apple Pay, BankTracker records the expense quietly in the background without even opening: if the card name matches one of your accounts (e.g. Revolut) it picks that account automatically, sends new merchants to your *To Confirm* inbox, and auto-logs learned ones. You can also view this guide anytime inside *Settings* on iPhone.
+- 🤖 **[Android installation guide](docs/install-android.en.md)** — direct phone install, Play Protect, USB `adb`, `autobank` first launch, and Home widget
+- 🍎 **[Free iPhone (iOS) installation guide](docs/install-ios.en.md)** — Sideloadly / SideStore / AltStore and Apple Pay Shortcuts automation
 
 ---
 
 ## How the app works
 
 ### Your actual balance vs. what you can really spend
+
 When you first open BankTracker, enter how much money you currently have on each card, bank account, or in cash (tap the balance on Home, or go to *Settings → Accounts / Cards*). Moving money between your own accounts is handled with Transfers (*Giroconti*), so internal moves never distort your expenses or charts.
 
 From there the app separates two numbers that make everyday budgeting much clearer: the actual balance sitting on your card today, and your **Real Spendable Balance**—what's genuinely left once upcoming bills and commitments are set aside.
 
 ### Fixed bills, periodic expenses & installments
+
 In the *Fixed* tab you can add rent, monthly subscriptions, installment plans (1 to 60 installments, choosing whether to reserve all remaining payments upfront or just this month's), and periodic bills like car tax or insurance (bi-monthly, quarterly, semi-annual, or annual). Monthly fixed bills are held out of your Spendable balance until you mark them paid; periodic bills and future one-off expenses trigger early reminders and are reserved from Spendable once they fall within 40 days, without touching today's real card balance.
 
 ### Automatic or manual tracking
-With the `autobank` edition on Android, BankTracker reads notifications locally from 38+ banks and wallets (including Revolut, N26, BBVA, PayPal, Google Wallet, Intesa, UniCredit, BPER, and PostePay), ignoring OTP codes and deduplicating overlapping alerts within 60 seconds. On iPhone, you can set up the Apple Pay Shortcuts automation above for hands-free tracking, while on `public` (or for non-Apple Pay moves) you can log expenses manually with `+` or import them from a CSV file. Whenever an automatic expense comes from a new merchant, it lands in your *To Confirm* inbox: pick a category and account once, save the rule, and next time it logs itself.
 
-### Budgets, savings pots & analytics
-To keep everyday spending in check, you can set optional monthly caps per category on variable expenses only (fixed bills and transfers don't count), with clear visual cues at 80% and 100%. The *Savings* tab lets you set money aside in separate pots with optional goals without skewing monthly spending charts, while *Analytics* shows month-over-month comparisons, 6- and 12-month trends, top merchants, and your net worth over time.
+With the `autobank` edition on Android, BankTracker reads notifications locally from 38+ banks and wallets (including Revolut, N26, BBVA, PayPal, Google Wallet, Intesa, UniCredit, BPER, and PostePay), ignoring OTP codes and deduplicating overlapping alerts within 60 seconds. On iPhone, you can set up the [Apple Pay Shortcuts automation](docs/install-ios.en.md#2-automatic-tracking-on-iphone-with-apple-pay-shortcuts) for hands-free tracking, while on `public` (or for non-Apple Pay moves) you can log expenses manually with `+` or import them from a CSV file. All automatic expenses are logged immediately into *Transactions* with a guessed category (no confirmation inbox needed); if you ever edit a merchant's name or category, you can save the rule for future payments, and you can edit any learned rule's category or remove it anytime under *Settings → Learned merchant rules*.
+
+### Monthly budget, savings pots & analytics
+
+From *Settings* you can set an optional global **Monthly Spending Budget** across all accounts, choosing whether to include fixed expenses paid this month or count variable expenses only (future-dated expenses, income, savings transfers, and account transfers are always excluded). When active, a dedicated card appears on Home showing your **remaining spendable budget** (or overspent amount), a color-coded progress bar, and your remaining daily allowance for the rest of the month; it resets automatically every month, can be edited or disabled with a tap, and can trigger both a heads-up system notification and an in-app alert once at 80% and 100%.
+
+You can also set optional per-category monthly caps on variable expenses only, with clear visual cues at 80% and 100%. The *Savings* tab lets you set money aside in separate pots with optional goals without skewing monthly spending charts, while *Analytics* shows month-over-month comparisons, 6- and 12-month trends, top merchants, and your net worth over time.
 
 ### Languages, privacy & backups
+
 BankTracker supports five languages (Italian, English, Spanish, French, and German), four currencies (EUR, USD, GBP, CHF), light/dark themes, and a quick eye icon at the top to hide amounts whenever someone is nearby. From *Settings* you can export a full JSON backup anytime and restore it on a new phone—just make sure to grab a copy before switching devices or uninstalling.
 
 ---
