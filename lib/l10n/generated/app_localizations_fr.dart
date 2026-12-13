@@ -1544,4 +1544,34 @@ class AppLocalizationsFr extends AppLocalizations {
   String monthlyBudgetExceededBanner(Object pct, Object overspent) {
     return 'Budget mensuel dépassé ($pct %) : dépassé de $overspent';
   }
+
+  @override
+  String get notifDiagnosticsTitle => 'Diagnostic des notifications';
+
+  @override
+  String get notifDiagnosticsSubtitle =>
+      'Dernières notifications bancaires/wallet vues par le téléphone (local)';
+
+  @override
+  String get notifDiagnosticsEmpty =>
+      'Aucune notification bancaire ou wallet reçue. Sur Samsung One UI, réglez la batterie sur « Non restreinte » et vérifiez l\'accès aux notifications.';
+
+  @override
+  String get notifDiagRedactedBadge => 'Masquée par Android 15';
+
+  @override
+  String get notifDiagUnmonitoredBadge => 'Non surveillée';
+
+  @override
+  String get notifDiagParsedOkBadge => 'Reconnue';
+
+  @override
+  String get notifDiagParserRejectedBadge => 'Ignorée';
+
+  @override
+  String get notifDiagRedactedHint =>
+      'Android 15 / Samsung One UI 7 masque le contenu sensible aux apps hors Play Store. Débloquez via adb (RECEIVE_SENSITIVE_NOTIFICATIONS) ou utilisez Google Wallet / CSV.';
+
+  @override
+  String get notifDiagEnableAppBtn => 'Surveiller cette app';
 }

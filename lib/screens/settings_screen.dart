@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../l10n/l10n_ext.dart';
 import '../models/app_locale_config.dart';
@@ -8,6 +9,7 @@ import '../models/category_item.dart';
 import '../models/icon_catalog.dart';
 import '../models/merchant_rule.dart';
 import '../providers/bank_tracker_provider.dart';
+import '../services/bank_notification_parser.dart';
 import '../services/native_bridge_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
@@ -325,6 +327,23 @@ class SettingsScreen extends StatelessWidget {
                         trailing: const Icon(Icons.play_arrow_rounded),
                         onTap: () => _openNotificationSimulator(context),
                       ),
+                      if (provider.supportsAndroidBankSync) ...[
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(Icons.bug_report_outlined),
+                          title: Text(l10n.notifDiagnosticsTitle),
+                          subtitle: Text(
+                            l10n.notifDiagnosticsSubtitle,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const _NotificationDiagnosticsScreen(),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -999,6 +1018,223 @@ class _MonitoredAppsScreenState extends State<_MonitoredAppsScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+// --- SUB-SCREEN: NOTIFICATION DIAGNOSTICS (ANDROID) ---
+
+class _NotificationDiagnosticsScreen extends StatefulWidget {
+  const _NotificationDiagnosticsScreen();
+
+  @override
+  State<_NotificationDiagnosticsScreen> createState() =>
+      _NotificationDiagnosticsScreenState();
+}
+
+class _NotificationDiagnosticsScreenState
+    extends State<_NotificationDiagnosticsScreen> {
+  List<NotificationDiagnosticEntry> _entries = const [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    setState(() => _loading = true);
+    final provider = context.read<BankTrackerProvider>();
+    await provider.refreshAndroidPermissionState();
+    final items = await provider.loadNotificationDiagnostics();
+    if (mounted) {
+      setState(() {
+        _entries = items;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<BankTrackerProvider>();
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.notifDiagnosticsTitle),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _reload,
+          ),
+          if (_entries.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.delete_sweep_outlined),
+              onPressed: () async {
+                await provider.clearNotificationDiagnostics();
+                await _reload();
+              },
+            ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _entries.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      l10n.notifDiagnosticsEmpty,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _entries.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (_, idx) {
+                    final e = _entries[idx];
+                    final isRedacted = e.status == 'redacted' ||
+                        BankNotificationParser.isRedactedSensitiveNotification(
+                          '${e.title} ${e.body}',
+                        );
+                    final isUnmonitored = e.status == 'unmonitored';
+                    final parsed = e.status == 'captured' && !isRedacted
+                        ? BankNotificationParser.parse(
+                            packageName: e.packageName,
+                            appName: e.appName,
+                            title: e.title,
+                            body: e.body,
+                            receivedAt: e.timestamp,
+                            rules: provider.merchantRules,
+                            activeRecurring: const [],
+                            paidRecurringIdsThisMonth: const {},
+                          )
+                        : null;
+
+                    final String badgeText;
+                    final Color finalColor;
+                    if (isRedacted) {
+                      badgeText = l10n.notifDiagRedactedBadge;
+                      finalColor = AppColors.expense;
+                    } else if (isUnmonitored) {
+                      badgeText = l10n.notifDiagUnmonitoredBadge;
+                      finalColor = AppColors.warning;
+                    } else if (e.status == 'captured') {
+                      if (parsed != null) {
+                        badgeText =
+                            '${l10n.notifDiagParsedOkBadge} (${MoneyFormatter.format(parsed.amount)})';
+                        finalColor = AppColors.emerald;
+                      } else {
+                        badgeText = l10n.notifDiagParserRejectedBadge;
+                        finalColor = AppColors.warning;
+                      }
+                    } else {
+                      badgeText = e.status;
+                      finalColor = theme.colorScheme.onSurfaceVariant;
+                    }
+
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${e.appName} • ${DateFormat('dd/MM HH:mm:ss').format(e.timestamp)}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: finalColor.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    badgeText,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: finalColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              e.packageName,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            if (e.title.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                e.title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ],
+                            if (e.body.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                e.body,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ],
+                            if (isRedacted) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                l10n.notifDiagRedactedHint,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.expense,
+                                ),
+                              ),
+                            ],
+                            if (isUnmonitored &&
+                                !provider.monitoredPackages.contains(e.packageName)) ...[
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: FilledButton.tonal(
+                                  onPressed: () async {
+                                    await provider.toggleMonitoredPackage(
+                                      e.packageName,
+                                      true,
+                                    );
+                                    await _reload();
+                                  },
+                                  child: Text(l10n.notifDiagEnableAppBtn),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
     );
   }
 }

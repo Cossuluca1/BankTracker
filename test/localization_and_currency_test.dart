@@ -102,6 +102,12 @@ class _RecordingNativeBridge implements NativeBridgeService {
   Future<List<RawBankNotification>> drainPendingNotifications() async => const [];
 
   @override
+  Future<List<NotificationDiagnosticEntry>> getNotificationDiagnosticLog() async => const [];
+
+  @override
+  Future<void> clearNotificationDiagnosticLog() async {}
+
+  @override
   Future<List<InstalledAppInfo>> getInstalledApps() async => const [];
 
   @override

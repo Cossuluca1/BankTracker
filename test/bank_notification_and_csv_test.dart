@@ -118,6 +118,12 @@ class _FakeNativeBridge implements NativeBridgeService {
   }
 
   @override
+  Future<List<NotificationDiagnosticEntry>> getNotificationDiagnosticLog() async => const [];
+
+  @override
+  Future<void> clearNotificationDiagnosticLog() async {}
+
+  @override
   Stream<RawBankNotification> get liveNotifications => liveController.stream;
 
   @override
@@ -303,6 +309,72 @@ void main() {
       );
       expect(pinNoise, isNull);
     });
+
+    test('includes unified Poste Italiane (com.posteitaliane.spim) & Samsung Wallet and parses PostePay formats', () {
+      expect(
+        BankSourceApp.defaultMonitoredPackages,
+        containsAll(['com.posteitaliane.spim', 'com.samsung.android.spay']),
+      );
+
+      // 1. Standard Poste Italiane / PostePay notification using "su <MERCHANT>"
+      final poste = BankNotificationParser.parse(
+        packageName: 'com.posteitaliane.spim',
+        appName: 'Poste Italiane',
+        title: 'Poste Italiane',
+        body: 'Operazione di € 15,90 su AMAZON effettuata il 13/12/26 con la tua carta Postepay *1234',
+        receivedAt: DateTime(2026, 12, 13, 18, 0),
+        rules: const [],
+        activeRecurring: const [],
+        paidRecurringIdsThisMonth: const {},
+      );
+      expect(poste, isNotNull);
+      expect(poste!.amount, closeTo(15.90, 0.001));
+      expect(poste.merchant, 'Amazon');
+      expect(poste.suggestedCategoryId, 'shopping');
+
+      // 2. Currencyless payment-verb notification ("importo 12,50")
+      final noSymbol = BankNotificationParser.parse(
+        packageName: 'com.posteitaliane.spim',
+        appName: 'Poste Italiane',
+        title: 'Poste Italiane',
+        body: 'Pagamento importo 12,50 presso CONAD CITY',
+        receivedAt: DateTime(2026, 12, 13, 19, 0),
+        rules: const [],
+        activeRecurring: const [],
+        paidRecurringIdsThisMonth: const {},
+      );
+      expect(noSymbol, isNotNull);
+      expect(noSymbol!.amount, closeTo(12.50, 0.001));
+      expect(noSymbol.merchant, 'Conad City');
+      expect(noSymbol.suggestedCategoryId, 'spesa');
+
+      // 3. Declined PostePay operation must be ignored
+      final declined = BankNotificationParser.parse(
+        packageName: 'com.posteitaliane.spim',
+        appName: 'Poste Italiane',
+        title: 'Poste Italiane',
+        body: 'Gentile cliente, l\'operazione di € 20,00 su AMAZON non è andata a buon fine per saldo insufficiente.',
+        receivedAt: DateTime(2026, 12, 13, 19, 5),
+        rules: const [],
+        activeRecurring: const [],
+        paidRecurringIdsThisMonth: const {},
+      );
+      expect(declined, isNull);
+
+      // 4. Android 15 redacted sensitive notification detection
+      expect(
+        BankNotificationParser.isRedactedSensitiveNotification(
+          'Poste Italiane — Contenuto sensibile nascosto',
+        ),
+        isTrue,
+      );
+      expect(
+        BankNotificationParser.isRedactedSensitiveNotification(
+          'Sensitive notification content hidden',
+        ),
+        isTrue,
+      );
+    });
   });
 
   group('ImportExportService CSV & JSON', () {
@@ -448,6 +520,68 @@ Data;Causale;Dare;Avere
 
       provider.dispose();
       await native.liveController.close();
+    });
+
+    test('drains recovered active notification on app resume and deduplicates repeat delivery by postTime', () async {
+      final native = _FakeNativeBridge()..listenerConnected = false;
+      final provider = BankTrackerProvider(
+        notifications: NotificationService.withAdapter(_NoopDeliveryAdapter()),
+        native: native,
+        autoInit: false,
+      );
+      await provider.init();
+
+      final postTime = DateTime(2026, 12, 4, 21, 4, 9);
+      final caughtUpBper = RawBankNotification(
+        packageName: 'it.gruppobper.ams.android.bper',
+        appName: 'BPER Banca',
+        title: 'BPER Banca',
+        body: 'Pagamento autorizzato di -5,00 € presso AYAD SUPER MARKET DI MIA PISA',
+        timestamp: postTime,
+      );
+
+      // Simulate notification recovered from activeNotifications when app resumes after background kill
+      native.queued.add(caughtUpBper);
+      await provider.onAppResumed();
+
+      expect(provider.allTransactions.length, 1);
+      final saved = provider.allTransactions.single;
+      expect(saved.amount, closeTo(5.0, 0.001));
+      expect(saved.date, postTime);
+      expect(saved.sourceApp, 'BPER Banca');
+
+      // Re-delivering the exact same notification with same postTime must NOT duplicate in SQLite
+      native.queued.add(caughtUpBper);
+      await provider.onAppResumed();
+      expect(provider.allTransactions.length, 1);
+
+      // An empty reconnect wake-up signal on liveNotifications drains new items without creating garbage
+      final secondPostTime = DateTime(2026, 12, 5, 11, 47, 20);
+      native.queued.add(
+        RawBankNotification(
+          packageName: 'it.gruppobper.ams.android.bper',
+          appName: 'BPER Banca',
+          title: 'BPER Banca',
+          body: 'Pagamento autorizzato di 19,90 € presso AMAZON',
+          timestamp: secondPostTime,
+        ),
+      );
+      native.liveController.add(
+        RawBankNotification(
+          packageName: '',
+          appName: '',
+          title: '',
+          body: '',
+          timestamp: secondPostTime,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(provider.allTransactions.length, 2);
+
+      provider.dispose();
+      await native.liveController.close();
+      await native.widgetActionController.close();
     });
 
     test('auto-merges real BPER package into existing saved monitored_packages', () async {

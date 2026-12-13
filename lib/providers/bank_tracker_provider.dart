@@ -513,10 +513,26 @@ class BankTrackerProvider extends ChangeNotifier {
         final decoded = jsonDecode(savedPkgs);
         if (decoded is List) {
           final loaded = decoded.map((e) => e.toString()).toSet();
-          // Ensure real BPER Android package is included for users who already had legacy BPER saved
+          bool migrated = false;
+          // Auto-merge new official packages for users who already had legacy ones saved
           if (loaded.contains('it.bper.smartbanking') &&
               !loaded.contains('it.gruppobper.ams.android.bper')) {
             loaded.add('it.gruppobper.ams.android.bper');
+            migrated = true;
+          }
+          if ((loaded.contains('posteitaliane.posteapp.apppostepay') ||
+                  loaded.contains('posteitaliane.posteapp.appbpol') ||
+                  loaded.contains('it.poste.postepay')) &&
+              !loaded.contains('com.posteitaliane.spim')) {
+            loaded.add('com.posteitaliane.spim');
+            migrated = true;
+          }
+          if (loaded.contains('com.google.android.apps.walletnfcrel') &&
+              !loaded.contains('com.samsung.android.spay')) {
+            loaded.add('com.samsung.android.spay');
+            migrated = true;
+          }
+          if (migrated) {
             await _db.setSetting('monitored_packages', jsonEncode(loaded.toList()));
           }
           _monitoredPackages = loaded;
@@ -1291,6 +1307,14 @@ class BankTrackerProvider extends ChangeNotifier {
 
   Future<List<InstalledAppInfo>> loadInstalledAndroidApps() {
     return _native.getInstalledApps();
+  }
+
+  Future<List<NotificationDiagnosticEntry>> loadNotificationDiagnostics() {
+    return _native.getNotificationDiagnosticLog();
+  }
+
+  Future<void> clearNotificationDiagnostics() {
+    return _native.clearNotificationDiagnosticLog();
   }
 
   /// Matches an Apple Pay card name (e.g. "Revolut Visa") to a local account by name,

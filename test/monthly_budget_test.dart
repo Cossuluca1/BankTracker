@@ -334,10 +334,11 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField), '1000');
-      await tester.runAsync(() async {
-        await tester.tap(find.text('Salva'));
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
+      await tester.tap(find.text('Salva'));
+      for (var i = 0; i < 40 && find.byType(AlertDialog).evaluate().isNotEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump();
+      }
       await tester.pumpAndSettle();
 
       // Navigate back to Home
@@ -355,10 +356,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Includi spese fisse'));
       await tester.pumpAndSettle();
-      await tester.runAsync(() async {
-        await tester.tap(find.text('Salva'));
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
+      await tester.tap(find.text('Salva'));
+      for (var i = 0; i < 40 && find.byType(AlertDialog).evaluate().isNotEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump();
+      }
       await tester.pumpAndSettle();
 
       expect(find.text('Solo variabili'), findsOneWidget);
@@ -387,10 +389,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Budget Mensile'));
       await tester.pumpAndSettle();
-      await tester.runAsync(() async {
-        await tester.tap(find.text('Disattiva'));
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
+      await tester.tap(find.text('Disattiva'));
+      for (var i = 0; i < 40 && find.byType(AlertDialog).evaluate().isNotEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump();
+      }
       await tester.pumpAndSettle();
 
       expect(find.text('Budget Mensile'), findsNothing);

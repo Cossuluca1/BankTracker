@@ -89,6 +89,12 @@ class _FakeIosApplePayBridge implements NativeBridgeService {
   }
 
   @override
+  Future<List<NotificationDiagnosticEntry>> getNotificationDiagnosticLog() async => const [];
+
+  @override
+  Future<void> clearNotificationDiagnosticLog() async {}
+
+  @override
   Future<List<InstalledAppInfo>> getInstalledApps() async => const [];
 
   @override

@@ -2668,6 +2668,60 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Budget mensile superato ({pct}%): sforato di {overspent}'**
   String monthlyBudgetExceededBanner(Object pct, Object overspent);
+
+  /// No description provided for @notifDiagnosticsTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Diagnostica notifiche'**
+  String get notifDiagnosticsTitle;
+
+  /// No description provided for @notifDiagnosticsSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Ultime notifiche bancarie/wallet viste dal telefono (solo in locale)'**
+  String get notifDiagnosticsSubtitle;
+
+  /// No description provided for @notifDiagnosticsEmpty.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna notifica bancaria o wallet ricevuta finora. Se usi Samsung One UI, imposta Batteria su \"Senza restrizioni\" e verifica che il permesso notifiche sia attivo.'**
+  String get notifDiagnosticsEmpty;
+
+  /// No description provided for @notifDiagRedactedBadge.
+  ///
+  /// In it, this message translates to:
+  /// **'Oscurata da Android 15'**
+  String get notifDiagRedactedBadge;
+
+  /// No description provided for @notifDiagUnmonitoredBadge.
+  ///
+  /// In it, this message translates to:
+  /// **'Non monitorata'**
+  String get notifDiagUnmonitoredBadge;
+
+  /// No description provided for @notifDiagParsedOkBadge.
+  ///
+  /// In it, this message translates to:
+  /// **'Riconosciuta'**
+  String get notifDiagParsedOkBadge;
+
+  /// No description provided for @notifDiagParserRejectedBadge.
+  ///
+  /// In it, this message translates to:
+  /// **'Scartata dal parser'**
+  String get notifDiagParserRejectedBadge;
+
+  /// No description provided for @notifDiagRedactedHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Android 15 / Samsung One UI 7 sta nascondendo il testo di questa notifica alle app esterne al Play Store. Puoi sbloccarlo via adb (RECEIVE_SENSITIVE_NOTIFICATIONS) oppure usare Google Wallet / CSV.'**
+  String get notifDiagRedactedHint;
+
+  /// No description provided for @notifDiagEnableAppBtn.
+  ///
+  /// In it, this message translates to:
+  /// **'Monitora questa app'**
+  String get notifDiagEnableAppBtn;
 }
 
 class _AppLocalizationsDelegate

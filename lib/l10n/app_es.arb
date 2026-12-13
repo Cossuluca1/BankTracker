@@ -424,5 +424,14 @@
   "monthlyBudgetAlertsSwitchSubtitle": "Notificación emergente y aviso en la app una vez por umbral al mes",
   "monthlyBudgetRemoveBtn": "Desactivar",
   "monthlyBudgetWarningBanner": "Presupuesto al {pct}%: gastado {spent} de {budget} (quedan {remaining})",
-  "monthlyBudgetExceededBanner": "Presupuesto superado ({pct}%): excedido en {overspent}"
+  "monthlyBudgetExceededBanner": "Presupuesto superado ({pct}%): excedido en {overspent}",
+  "notifDiagnosticsTitle": "Diagnóstico de notificaciones",
+  "notifDiagnosticsSubtitle": "Últimas notificaciones bancarias/wallet vistas por el teléfono (solo local)",
+  "notifDiagnosticsEmpty": "Aún no se recibieron notificaciones bancarias o de wallet. En Samsung One UI, pon Batería en \"Sin restricciones\" y comprueba el acceso a notificaciones.",
+  "notifDiagRedactedBadge": "Oculta por Android 15",
+  "notifDiagUnmonitoredBadge": "No supervisada",
+  "notifDiagParsedOkBadge": "Reconocida",
+  "notifDiagParserRejectedBadge": "Descartada",
+  "notifDiagRedactedHint": "Android 15 / Samsung One UI 7 está ocultando el texto sensible a apps externas. Puedes desbloquearlo vía adb (RECEIVE_SENSITIVE_NOTIFICATIONS) o usar Google Wallet / CSV.",
+  "notifDiagEnableAppBtn": "Supervisar esta app"
 }

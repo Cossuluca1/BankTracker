@@ -55,6 +55,38 @@ class RawBankNotification {
   }
 }
 
+class NotificationDiagnosticEntry {
+  final String packageName;
+  final String appName;
+  final String title;
+  final String body;
+  final DateTime timestamp;
+  final String status;
+
+  const NotificationDiagnosticEntry({
+    required this.packageName,
+    required this.appName,
+    required this.title,
+    required this.body,
+    required this.timestamp,
+    required this.status,
+  });
+
+  factory NotificationDiagnosticEntry.fromMap(Map<dynamic, dynamic> map) {
+    final ts = (map['timestamp'] as num?)?.toInt();
+    return NotificationDiagnosticEntry(
+      packageName: map['packageName']?.toString() ?? '',
+      appName: map['appName']?.toString() ?? '',
+      title: map['title']?.toString() ?? '',
+      body: map['body']?.toString() ?? '',
+      timestamp: ts != null
+          ? DateTime.fromMillisecondsSinceEpoch(ts)
+          : DateTime.now(),
+      status: map['status']?.toString() ?? 'captured',
+    );
+  }
+}
+
 /// Mobile platform bridge for Android NotificationListenerService + Android/iOS file pick & save.
 class NativeBridgeService {
   static final NativeBridgeService instance = NativeBridgeService._init();
@@ -202,6 +234,28 @@ class NativeBridgeService {
     } catch (_) {
       return [];
     }
+  }
+
+  Future<List<NotificationDiagnosticEntry>> getNotificationDiagnosticLog() async {
+    if (!supportsBankNotificationListener) return [];
+    try {
+      final res = await _methodChannel
+          .invokeMethod<List<dynamic>>('getNotificationDiagnosticLog');
+      if (res == null) return [];
+      return res
+          .whereType<Map>()
+          .map(NotificationDiagnosticEntry.fromMap)
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> clearNotificationDiagnosticLog() async {
+    if (!supportsBankNotificationListener) return;
+    try {
+      await _methodChannel.invokeMethod('clearNotificationDiagnosticLog');
+    } catch (_) {}
   }
 
   Future<List<InstalledAppInfo>> getInstalledApps() async {

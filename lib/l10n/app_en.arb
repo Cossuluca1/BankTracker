@@ -424,5 +424,14 @@
   "monthlyBudgetAlertsSwitchSubtitle": "Heads-up notification and in-app alert once per threshold per month",
   "monthlyBudgetRemoveBtn": "Remove",
   "monthlyBudgetWarningBanner": "Monthly budget at {pct}%: spent {spent} of {budget} ({remaining} left)",
-  "monthlyBudgetExceededBanner": "Monthly budget exceeded ({pct}%): over by {overspent}"
+  "monthlyBudgetExceededBanner": "Monthly budget exceeded ({pct}%): over by {overspent}",
+  "notifDiagnosticsTitle": "Notification diagnostics",
+  "notifDiagnosticsSubtitle": "Recent bank/wallet notifications seen by your phone (local only)",
+  "notifDiagnosticsEmpty": "No bank or wallet notifications received yet. On Samsung One UI, set Battery to \"Unrestricted\" and check that Notification Access is enabled.",
+  "notifDiagRedactedBadge": "Hidden by Android 15",
+  "notifDiagUnmonitoredBadge": "Not monitored",
+  "notifDiagParsedOkBadge": "Parsed OK",
+  "notifDiagParserRejectedBadge": "Ignored by parser",
+  "notifDiagRedactedHint": "Android 15 / Samsung One UI 7 is hiding sensitive notification text from sideloaded apps. You can unlock it via adb (RECEIVE_SENSITIVE_NOTIFICATIONS) or use Google Wallet / CSV.",
+  "notifDiagEnableAppBtn": "Monitor this app"
 }

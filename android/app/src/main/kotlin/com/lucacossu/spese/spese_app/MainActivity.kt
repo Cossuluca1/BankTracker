@@ -2,7 +2,6 @@ package com.lucacossu.spese.spese_app
 
 import android.app.Activity
 import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -110,22 +109,24 @@ class MainActivity : FlutterActivity() {
                     "setNotificationConfig" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: true
                         val packages = call.argument<List<String>>("packages") ?: emptyList()
-                        val prefs = getSharedPreferences(
-                            BankNotificationListenerService.PREFS_NAME,
-                            Context.MODE_PRIVATE
+                        BankNotificationListenerService.updateConfig(
+                            context = this,
+                            enabled = enabled,
+                            monitoredPackages = packages.toSet(),
                         )
-                        prefs.edit()
-                            .putBoolean(BankNotificationListenerService.KEY_ENABLED, enabled)
-                            .putStringSet(
-                                BankNotificationListenerService.KEY_PACKAGES,
-                                packages.toSet()
-                            )
-                            .apply()
                         result.success(true)
                     }
                     "drainPendingNotifications" -> {
                         val drained = BankNotificationListenerService.drainQueue(this)
                         result.success(drained)
+                    }
+                    "getNotificationDiagnosticLog" -> {
+                        val log = BankNotificationListenerService.getDiagnosticLog(this)
+                        result.success(log)
+                    }
+                    "clearNotificationDiagnosticLog" -> {
+                        BankNotificationListenerService.clearDiagnosticLog(this)
+                        result.success(true)
                     }
                     "getInstalledApps" -> {
                         result.success(loadLaunchableApps())

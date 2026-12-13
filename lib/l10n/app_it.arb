@@ -1135,5 +1135,14 @@
         "type": "Object"
       }
     }
-  }
+  },
+  "notifDiagnosticsTitle": "Diagnostica notifiche",
+  "notifDiagnosticsSubtitle": "Ultime notifiche bancarie/wallet viste dal telefono (solo in locale)",
+  "notifDiagnosticsEmpty": "Nessuna notifica bancaria o wallet ricevuta finora. Se usi Samsung One UI, imposta Batteria su \"Senza restrizioni\" e verifica che il permesso notifiche sia attivo.",
+  "notifDiagRedactedBadge": "Oscurata da Android 15",
+  "notifDiagUnmonitoredBadge": "Non monitorata",
+  "notifDiagParsedOkBadge": "Riconosciuta",
+  "notifDiagParserRejectedBadge": "Scartata dal parser",
+  "notifDiagRedactedHint": "Android 15 / Samsung One UI 7 sta nascondendo il testo di questa notifica alle app esterne al Play Store. Puoi sbloccarlo via adb (RECEIVE_SENSITIVE_NOTIFICATIONS) oppure usare Google Wallet / CSV.",
+  "notifDiagEnableAppBtn": "Monitora questa app"
 }

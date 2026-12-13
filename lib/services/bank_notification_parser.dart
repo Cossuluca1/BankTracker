@@ -50,7 +50,28 @@ class BankNotificationParser {
     'promozione',
     'invita un amico',
     'password',
+    'non è andata a buon fine',
+    'non andata a buon fine',
+    'operazione negata',
+    'pagamento negato',
+    'transazione negata',
+    'operazione rifiutata',
+    'pagamento rifiutato',
+    'transazione rifiutata',
+    'saldo insufficiente',
+    'non autorizzata',
+    'non autorizzato',
   ];
+
+  /// True when Android 15+ (e.g. Samsung One UI 7) redacted a banking notification's text
+  /// for a sideloaded listener lacking `RECEIVE_SENSITIVE_NOTIFICATIONS`.
+  static bool isRedactedSensitiveNotification(String text) {
+    final lower = text.toLowerCase();
+    return lower.contains('contenuto sensibile nascosto') ||
+        lower.contains('sensitive notification content hidden') ||
+        lower.contains('contenuto nascosto') ||
+        lower.contains('contents hidden');
+  }
 
   static final RegExp _otpWordRegex = RegExp(r'\botp\b', caseSensitive: false);
 
@@ -506,6 +527,19 @@ class BankNotificationParser {
       if (value != null) return _AmountExtraction(value, sign);
     }
 
+    // Pattern 3: currencyless fallback ONLY when preceded by an explicit payment verb
+    // and having mandatory 2 decimal digits (e.g. "PostePay: importo 14,50 presso Bar Centrale").
+    final verbRegex = RegExp(
+      r'''\b(?:importo|pagamento|spesa|addebito|operazione|acquisto|prelievo|accredito|bonifico|speso|pagato|ricevuto)\b(?:\s+(?:di|pari\s+a|:))?\s*([+-])?\s*(\d{1,3}(?:[.,'\s]\d{3})+|\d+)([.,])(\d{2})(?!\s*%|\d)''',
+      caseSensitive: false,
+    );
+    final m3 = verbRegex.firstMatch(text);
+    if (m3 != null) {
+      final sign = m3.group(1);
+      final value = _parseLocalizedNumber(m3.group(2)!, m3.group(4));
+      if (value != null) return _AmountExtraction(value, sign);
+    }
+
     return null;
   }
 
@@ -535,6 +569,11 @@ class BankNotificationParser {
         r'\b(?:pagato a|inviato a|ricevuto da|paid to|sent to|received from)\b\s+([A-Za-z0-9À-ÿ&.\-\*\x27# ]{2,55})',
         caseSensitive: false,
       ),
+      // PostePay / Italian card notifications often use "su <ESERCENTE>" (excluding "su carta/postepay/conto/mastercard/visa")
+      RegExp(
+        r'\bsu\b\s+(?!(?:carta|la\s+carta|postepay|bancoposta|conto|circuito|mastercard|visa)\b)([A-Za-z0-9À-ÿ&.\-\*\x27# ]{2,55})',
+        caseSensitive: false,
+      ),
     ];
 
     for (final reg in patterns) {
@@ -545,7 +584,7 @@ class BankNotificationParser {
       }
     }
 
-    // Google Wallet often puts the merchant directly as notification title!
+    // Google Wallet / Samsung Wallet often put the merchant directly as notification title!
     final lowerTitle = title.toLowerCase();
     final isGenericTitle = lowerTitle.isEmpty ||
         lowerTitle.contains('bper') ||
@@ -553,9 +592,15 @@ class BankNotificationParser {
         lowerTitle.contains('unicredit') ||
         lowerTitle.contains('revolut') ||
         lowerTitle.contains('postepay') ||
+        lowerTitle.contains('poste italiane') ||
+        lowerTitle == 'poste' ||
+        lowerTitle.contains('bancoposta') ||
         lowerTitle.contains('fineco') ||
+        lowerTitle.contains('samsung wallet') ||
+        lowerTitle.contains('samsung pay') ||
         lowerTitle.contains('pagamento') ||
         lowerTitle.contains('addebito') ||
+        lowerTitle.contains('operazione') ||
         lowerTitle.contains('transazione') ||
         lowerTitle.contains('notifica') ||
         lowerTitle.contains('avviso') ||
@@ -591,10 +636,10 @@ class BankNotificationParser {
       RegExp(r'^(?:pos|pagobancomat|bancomat)\s+', caseSensitive: false),
       '',
     );
-    // Cut off trailing noise like "con carta", "il 12/05", "****", "di €", "per €"
+    // Cut off trailing noise like "con carta", "il 12/05", "effettuata il", "in data", "****", "di €", "per €"
     s = s.replaceAll(
       RegExp(
-        r'\s+(?:con\s+carta|con\s+la\s+carta|carta\s+\*|su\s+carta|il\s+\d{1,2}[/-]\d{1,2}|del\s+\d{1,2}|di\s+€|per\s+€|€|\*\*\*\*).*$',
+        r'\s+(?:con\s+carta|con\s+la\s+(?:tua\s+)?carta|con\s+postepay|carta\s+\*|su\s+carta|effettuat[oa]\s+il|in\s+data|alle\s+ore|il\s+\d{1,2}[/-]\d{1,2}|del\s+\d{1,2}|di\s+€|per\s+€|€|\*\*\*\*).*$',
         caseSensitive: false,
       ),
       '',

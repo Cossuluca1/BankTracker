@@ -424,5 +424,14 @@
   "monthlyBudgetAlertsSwitchSubtitle": "Notification pop-up et alerte dans l'app une fois par seuil et par mois",
   "monthlyBudgetRemoveBtn": "Désactiver",
   "monthlyBudgetWarningBanner": "Budget mensuel à {pct} % : dépensé {spent} sur {budget} ({remaining} restants)",
-  "monthlyBudgetExceededBanner": "Budget mensuel dépassé ({pct} %) : dépassé de {overspent}"
+  "monthlyBudgetExceededBanner": "Budget mensuel dépassé ({pct} %) : dépassé de {overspent}",
+  "notifDiagnosticsTitle": "Diagnostic des notifications",
+  "notifDiagnosticsSubtitle": "Dernières notifications bancaires/wallet vues par le téléphone (local)",
+  "notifDiagnosticsEmpty": "Aucune notification bancaire ou wallet reçue. Sur Samsung One UI, réglez la batterie sur « Non restreinte » et vérifiez l'accès aux notifications.",
+  "notifDiagRedactedBadge": "Masquée par Android 15",
+  "notifDiagUnmonitoredBadge": "Non surveillée",
+  "notifDiagParsedOkBadge": "Reconnue",
+  "notifDiagParserRejectedBadge": "Ignorée",
+  "notifDiagRedactedHint": "Android 15 / Samsung One UI 7 masque le contenu sensible aux apps hors Play Store. Débloquez via adb (RECEIVE_SENSITIVE_NOTIFICATIONS) ou utilisez Google Wallet / CSV.",
+  "notifDiagEnableAppBtn": "Surveiller cette app"
 }

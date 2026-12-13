@@ -1531,4 +1531,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String monthlyBudgetExceededBanner(Object pct, Object overspent) {
     return 'Monthly budget exceeded ($pct%): over by $overspent';
   }
+
+  @override
+  String get notifDiagnosticsTitle => 'Notification diagnostics';
+
+  @override
+  String get notifDiagnosticsSubtitle =>
+      'Recent bank/wallet notifications seen by your phone (local only)';
+
+  @override
+  String get notifDiagnosticsEmpty =>
+      'No bank or wallet notifications received yet. On Samsung One UI, set Battery to \"Unrestricted\" and check that Notification Access is enabled.';
+
+  @override
+  String get notifDiagRedactedBadge => 'Hidden by Android 15';
+
+  @override
+  String get notifDiagUnmonitoredBadge => 'Not monitored';
+
+  @override
+  String get notifDiagParsedOkBadge => 'Parsed OK';
+
+  @override
+  String get notifDiagParserRejectedBadge => 'Ignored by parser';
+
+  @override
+  String get notifDiagRedactedHint =>
+      'Android 15 / Samsung One UI 7 is hiding sensitive notification text from sideloaded apps. You can unlock it via adb (RECEIVE_SENSITIVE_NOTIFICATIONS) or use Google Wallet / CSV.';
+
+  @override
+  String get notifDiagEnableAppBtn => 'Monitor this app';
 }
