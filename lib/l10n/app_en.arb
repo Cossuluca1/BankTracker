@@ -433,5 +433,8 @@
   "notifDiagParsedOkBadge": "Parsed OK",
   "notifDiagParserRejectedBadge": "Ignored by parser",
   "notifDiagRedactedHint": "Android 15 / Samsung One UI 7 is hiding sensitive notification text from sideloaded apps. You can unlock it via adb (RECEIVE_SENSITIVE_NOTIFICATIONS) or use Google Wallet / CSV.",
-  "notifDiagEnableAppBtn": "Monitor this app"
+  "notifDiagEnableAppBtn": "Monitor this app",
+  "promptMissingAmountTitle": "Prompt when amount is missing",
+  "promptMissingAmountSubtitle": "Send a quick-reply notification when a payment alert (e.g. PostePay) omits the amount",
+  "notifDiagAmountlessPromptBadge": "Missing amount (prompted)"
 }

@@ -105,6 +105,8 @@ class _FakeNativeBridge implements NativeBridgeService {
   Future<void> syncNotificationConfig({
     required bool enabled,
     required Set<String> monitoredPackages,
+    bool promptWhenAmountMissing = true,
+    String languageCode = 'it',
   }) async {
     lastSyncedEnabled = enabled;
     lastSyncedPackages = Set<String>.from(monitoredPackages);

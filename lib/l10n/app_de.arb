@@ -433,5 +433,8 @@
   "notifDiagParsedOkBadge": "Erkannt",
   "notifDiagParserRejectedBadge": "Vom Parser ignoriert",
   "notifDiagRedactedHint": "Android 15 / Samsung One UI 7 verbirgt sensible Inhalte vor Sideload-Apps. Per adb (RECEIVE_SENSITIVE_NOTIFICATIONS) freischaltbar oder Google Wallet / CSV nutzen.",
-  "notifDiagEnableAppBtn": "Diese App überwachen"
+  "notifDiagEnableAppBtn": "Diese App überwachen",
+  "promptMissingAmountTitle": "Hinweis bei fehlendem Betrag",
+  "promptMissingAmountSubtitle": "Sendet eine Schnellantwort-Benachrichtigung, wenn eine Zahlungsbenachrichtigung keinen Betrag enthält",
+  "notifDiagAmountlessPromptBadge": "Ohne Betrag (Hinweis)"
 }

@@ -433,5 +433,8 @@
   "notifDiagParsedOkBadge": "Reconocida",
   "notifDiagParserRejectedBadge": "Descartada",
   "notifDiagRedactedHint": "Android 15 / Samsung One UI 7 está ocultando el texto sensible a apps externas. Puedes desbloquearlo vía adb (RECEIVE_SENSITIVE_NOTIFICATIONS) o usar Google Wallet / CSV.",
-  "notifDiagEnableAppBtn": "Supervisar esta app"
+  "notifDiagEnableAppBtn": "Supervisar esta app",
+  "promptMissingAmountTitle": "Avisar si falta el importe",
+  "promptMissingAmountSubtitle": "Envía un aviso con respuesta rápida cuando una notificación de pago no incluye el importe",
+  "notifDiagAmountlessPromptBadge": "Sin importe (aviso)"
 }

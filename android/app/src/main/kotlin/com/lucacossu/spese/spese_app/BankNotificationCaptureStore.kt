@@ -33,6 +33,11 @@ class BankNotificationCaptureStore(
         const val KEY_RECENT_HASHES_ORDERED = "recent_hashes_ordered"
         const val KEY_ENABLED_SINCE_MS = "capture_enabled_since_ms"
         const val KEY_DIAGNOSTIC_LOG = "diagnostic_log"
+        const val KEY_PROMPT_MISSING_AMOUNT = "prompt_missing_amount"
+        const val KEY_LANGUAGE_CODE = "language_code"
+        const val KEY_NEXT_PROMPT_ID = "next_quick_prompt_id"
+        const val QUICK_PROMPT_ID_MIN = 41_000
+        const val QUICK_PROMPT_ID_MAX = 49_999
         const val MAX_QUEUE_SIZE = 100
         const val MAX_RECENT_HASHES = 100
         const val MAX_DIAGNOSTIC_LOG = 25
@@ -49,15 +54,86 @@ class BankNotificationCaptureStore(
         enabled: Boolean,
         monitoredPackages: Set<String>,
         nowMs: Long,
+        promptWhenAmountMissing: Boolean = true,
+        languageCode: String = "it",
     ) {
         val wasEnabled = backing.getBoolean(KEY_ENABLED, false)
         backing.putBoolean(KEY_ENABLED, enabled)
         backing.putStringSet(KEY_PACKAGES, monitoredPackages)
+        backing.putBoolean(KEY_PROMPT_MISSING_AMOUNT, promptWhenAmountMissing)
+        backing.putString(KEY_LANGUAGE_CODE, languageCode.ifBlank { "it" })
         if (!enabled) {
             backing.remove(KEY_ENABLED_SINCE_MS)
         } else if (!wasEnabled || backing.getLong(KEY_ENABLED_SINCE_MS, 0L) <= 0L) {
             backing.putLong(KEY_ENABLED_SINCE_MS, nowMs)
         }
+    }
+
+    fun isAmountlessPromptEnabled(): Boolean =
+        backing.getBoolean(KEY_PROMPT_MISSING_AMOUNT, true)
+
+    fun getLanguageCode(): String =
+        backing.getString(KEY_LANGUAGE_CODE, "it") ?: "it"
+
+    fun allocateQuickPromptNotificationId(): Int {
+        val current = backing.getLong(KEY_NEXT_PROMPT_ID, QUICK_PROMPT_ID_MIN.toLong()).toInt()
+        val id = if (current in QUICK_PROMPT_ID_MIN..QUICK_PROMPT_ID_MAX) current else QUICK_PROMPT_ID_MIN
+        val next = if (id >= QUICK_PROMPT_ID_MAX) QUICK_PROMPT_ID_MIN else id + 1
+        backing.putLong(KEY_NEXT_PROMPT_ID, next.toLong())
+        return id
+    }
+
+    fun recordAmountlessPromptDiagnostic(record: CapturedNotificationRecord) {
+        val log = getDiagnosticLog().toMutableList()
+        val idx = log.indexOfFirst {
+            it["packageName"] == record.packageName &&
+                (it["timestamp"] as? Number)?.toLong() == record.postTimeMs
+        }
+        val entry = mapOf<String, Any>(
+            "packageName" to record.packageName,
+            "appName" to record.appName,
+            "title" to record.title.trim().take(120),
+            "body" to record.body.trim().take(240),
+            "timestamp" to record.postTimeMs,
+            "status" to "amountless_prompt",
+        )
+        if (idx >= 0) {
+            log[idx] = entry
+        } else {
+            log.add(0, entry)
+        }
+        while (log.size > MAX_DIAGNOSTIC_LOG) {
+            log.removeAt(log.lastIndex)
+        }
+        backing.putString(KEY_DIAGNOSTIC_LOG, encodeQueueJson(log))
+    }
+
+    fun enqueueQuickReplyTransaction(
+        packageName: String,
+        appName: String,
+        merchant: String,
+        amount: Double,
+        isExpense: Boolean,
+        originalText: String,
+        timestampMs: Long,
+    ): Map<String, Any> {
+        val item = mapOf<String, Any>(
+            "packageName" to packageName,
+            "appName" to appName,
+            "title" to merchant,
+            "body" to originalText,
+            "timestamp" to timestampMs,
+            "structuredAmount" to amount,
+            "structuredMerchant" to merchant,
+            "structuredIsExpense" to isExpense,
+        )
+        val queue = loadQueue().toMutableList()
+        queue.add(item)
+        while (queue.size > MAX_QUEUE_SIZE) {
+            queue.removeAt(0)
+        }
+        saveQueue(queue)
+        return item
     }
 
     fun captureNotification(record: CapturedNotificationRecord): Boolean {
@@ -251,6 +327,18 @@ class BankNotificationCaptureStore(
             if (status != null) {
                 sb.append(",\"status\":").append(quoteJson(status))
             }
+            val structuredAmount = (item["structuredAmount"] as? Number)?.toDouble()
+            if (structuredAmount != null) {
+                sb.append(",\"structuredAmount\":").append(structuredAmount)
+            }
+            val structuredMerchant = item["structuredMerchant"]?.toString()
+            if (structuredMerchant != null) {
+                sb.append(",\"structuredMerchant\":").append(quoteJson(structuredMerchant))
+            }
+            val structuredIsExpense = item["structuredIsExpense"] as? Boolean
+            if (structuredIsExpense != null) {
+                sb.append(",\"structuredIsExpense\":").append(structuredIsExpense)
+            }
             sb.append('}')
         }
         sb.append(']')
@@ -293,11 +381,21 @@ class BankNotificationCaptureStore(
                     val (value, afterVal) = readJsonString(trimmed, i) ?: return out
                     map[key] = value
                     i = afterVal
+                } else if (trimmed.startsWith("true", i)) {
+                    map[key] = true
+                    i += 4
+                } else if (trimmed.startsWith("false", i)) {
+                    map[key] = false
+                    i += 5
                 } else {
                     val startNum = i
-                    while (i < end && (trimmed[i].isDigit() || trimmed[i] == '-')) i++
-                    val num = trimmed.substring(startNum, i).toLongOrNull() ?: 0L
-                    map[key] = num
+                    while (i < end && (trimmed[i].isDigit() || trimmed[i] == '-' || trimmed[i] == '.')) i++
+                    val rawNum = trimmed.substring(startNum, i)
+                    map[key] = if (rawNum.contains('.')) {
+                        rawNum.toDoubleOrNull() ?: 0.0
+                    } else {
+                        rawNum.toLongOrNull() ?: 0L
+                    }
                 }
             }
             out.add(map)

@@ -96,6 +96,8 @@ class _RecordingNativeBridge implements NativeBridgeService {
   Future<void> syncNotificationConfig({
     required bool enabled,
     required Set<String> monitoredPackages,
+    bool promptWhenAmountMissing = true,
+    String languageCode = 'it',
   }) async {}
 
   @override

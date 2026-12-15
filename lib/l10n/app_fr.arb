@@ -433,5 +433,8 @@
   "notifDiagParsedOkBadge": "Reconnue",
   "notifDiagParserRejectedBadge": "Ignorée",
   "notifDiagRedactedHint": "Android 15 / Samsung One UI 7 masque le contenu sensible aux apps hors Play Store. Débloquez via adb (RECEIVE_SENSITIVE_NOTIFICATIONS) ou utilisez Google Wallet / CSV.",
-  "notifDiagEnableAppBtn": "Surveiller cette app"
+  "notifDiagEnableAppBtn": "Surveiller cette app",
+  "promptMissingAmountTitle": "Rappel si le montant manque",
+  "promptMissingAmountSubtitle": "Envoie une notification avec réponse rapide quand une alerte de paiement n'indique pas le montant",
+  "notifDiagAmountlessPromptBadge": "Sans montant (rappel)"
 }

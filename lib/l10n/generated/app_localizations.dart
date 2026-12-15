@@ -2722,6 +2722,24 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Monitora questa app'**
   String get notifDiagEnableAppBtn;
+
+  /// No description provided for @promptMissingAmountTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Promemoria se manca l\'importo'**
+  String get promptMissingAmountTitle;
+
+  /// No description provided for @promptMissingAmountSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Avvisa con risposta rapida quando una notifica di pagamento (es. PostePay) non contiene la cifra'**
+  String get promptMissingAmountSubtitle;
+
+  /// No description provided for @notifDiagAmountlessPromptBadge.
+  ///
+  /// In it, this message translates to:
+  /// **'Senza importo (promemoria)'**
+  String get notifDiagAmountlessPromptBadge;
 }
 
 class _AppLocalizationsDelegate

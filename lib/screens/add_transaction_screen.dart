@@ -13,11 +13,19 @@ import '../widgets/multiplier_stepper.dart';
 class AddTransactionScreen extends StatefulWidget {
   final bool initialIsExpense;
   final TransactionItem? initialTransaction;
+  final String? initialTitle;
+  final String? initialNotes;
+  final DateTime? initialDate;
+  final bool autofocusAmount;
 
   const AddTransactionScreen({
     super.key,
     this.initialIsExpense = true,
     this.initialTransaction,
+    this.initialTitle,
+    this.initialNotes,
+    this.initialDate,
+    this.autofocusAmount = false,
   });
 
   @override
@@ -110,11 +118,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     } else {
       _mode = widget.initialIsExpense ? _EntryMode.expense : _EntryMode.income;
       _amountCtrl = TextEditingController();
-      _titleCtrl = TextEditingController();
-      _notesCtrl = TextEditingController();
-      _categoryId = _isExpense ? 'spesa' : 'stipendio';
+      _titleCtrl = TextEditingController(text: widget.initialTitle ?? '');
+      _notesCtrl = TextEditingController(text: widget.initialNotes ?? '');
+      final suggestedCat = (widget.initialTitle != null && widget.initialTitle!.trim().isNotEmpty)
+          ? provider.suggestedCategoryForMerchant(
+              widget.initialTitle!,
+              isExpense: _isExpense,
+            )
+          : null;
+      _categoryId = suggestedCat ?? (_isExpense ? 'spesa' : 'stipendio');
       _accountId = provider.selectedHomeAccountId ?? provider.defaultAccount.id;
-      _selectedDate = DateTime.now();
+      _selectedDate = widget.initialDate ?? DateTime.now();
       _isFixed = false;
       _enableFutureReminder = true;
     }
@@ -216,7 +230,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   const SizedBox(height: 20),
                   TextFormField(
                     controller: _amountCtrl,
-                    autofocus: !_isEditing,
+                    autofocus: widget.autofocusAmount || !_isEditing,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: [
                       FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),

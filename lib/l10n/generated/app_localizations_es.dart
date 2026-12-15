@@ -1573,4 +1573,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get notifDiagEnableAppBtn => 'Supervisar esta app';
+
+  @override
+  String get promptMissingAmountTitle => 'Avisar si falta el importe';
+
+  @override
+  String get promptMissingAmountSubtitle =>
+      'Envía un aviso con respuesta rápida cuando una notificación de pago no incluye el importe';
+
+  @override
+  String get notifDiagAmountlessPromptBadge => 'Sin importe (aviso)';
 }

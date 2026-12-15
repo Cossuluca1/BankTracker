@@ -109,10 +109,15 @@ class MainActivity : FlutterActivity() {
                     "setNotificationConfig" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: true
                         val packages = call.argument<List<String>>("packages") ?: emptyList()
+                        val promptWhenAmountMissing =
+                            call.argument<Boolean>("promptWhenAmountMissing") ?: true
+                        val languageCode = call.argument<String>("languageCode") ?: "it"
                         BankNotificationListenerService.updateConfig(
                             context = this,
                             enabled = enabled,
                             monitoredPackages = packages.toSet(),
+                            promptWhenAmountMissing = promptWhenAmountMissing,
+                            languageCode = languageCode,
                         )
                         result.success(true)
                     }

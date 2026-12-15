@@ -291,6 +291,18 @@ class SettingsScreen extends StatelessWidget {
                         onChanged: provider.setBankSyncEnabled,
                       ),
                       const Divider(height: 1),
+                      SwitchListTile(
+                        title: Text(l10n.promptMissingAmountTitle),
+                        subtitle: Text(
+                          l10n.promptMissingAmountSubtitle,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        value: provider.promptWhenAmountMissing,
+                        onChanged: provider.bankSyncEnabled
+                            ? provider.setPromptWhenAmountMissing
+                            : null,
+                      ),
+                      const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.apps_rounded),
                         title: Text(l10n.monitoredAppsTitle),
@@ -1125,6 +1137,9 @@ class _NotificationDiagnosticsScreenState
                     } else if (isUnmonitored) {
                       badgeText = l10n.notifDiagUnmonitoredBadge;
                       finalColor = AppColors.warning;
+                    } else if (e.status == 'amountless_prompt') {
+                      badgeText = l10n.notifDiagAmountlessPromptBadge;
+                      finalColor = AppColors.info;
                     } else if (e.status == 'captured') {
                       if (parsed != null) {
                         badgeText =

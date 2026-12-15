@@ -10,6 +10,11 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- Inline quick-amount reply receiver for bank notifications omitting amounts (e.g. PostePay) -->
+        <receiver
+            android:name=".QuickAmountReplyReceiver"
+            android:exported="false" />
     </application>
 
     <queries>

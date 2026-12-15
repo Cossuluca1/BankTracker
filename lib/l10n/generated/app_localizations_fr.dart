@@ -1574,4 +1574,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get notifDiagEnableAppBtn => 'Surveiller cette app';
+
+  @override
+  String get promptMissingAmountTitle => 'Rappel si le montant manque';
+
+  @override
+  String get promptMissingAmountSubtitle =>
+      'Envoie une notification avec réponse rapide quand une alerte de paiement n\'indique pas le montant';
+
+  @override
+  String get notifDiagAmountlessPromptBadge => 'Sans montant (rappel)';
 }

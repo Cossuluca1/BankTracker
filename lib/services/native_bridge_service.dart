@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ class RawBankNotification {
   final DateTime timestamp;
   final double? structuredAmount;
   final String? structuredMerchant;
+  final bool? structuredIsExpense;
   final String? cardName;
 
   const RawBankNotification({
@@ -23,6 +25,7 @@ class RawBankNotification {
     required this.timestamp,
     this.structuredAmount,
     this.structuredMerchant,
+    this.structuredIsExpense,
     this.cardName,
   });
 
@@ -30,7 +33,15 @@ class RawBankNotification {
       structuredAmount != null &&
       structuredAmount! > 0 &&
       structuredMerchant != null &&
-      structuredMerchant!.trim().isNotEmpty;
+      structuredMerchant!.trim().isNotEmpty &&
+      structuredIsExpense == null;
+
+  bool get isStructuredQuickReply =>
+      structuredAmount != null &&
+      structuredAmount! > 0 &&
+      structuredMerchant != null &&
+      structuredMerchant!.trim().isNotEmpty &&
+      structuredIsExpense != null;
 
   factory RawBankNotification.fromMap(Map<dynamic, dynamic> map) {
     final ts = (map['timestamp'] as num?)?.toInt();
@@ -38,6 +49,8 @@ class RawBankNotification {
       map['structuredAmount'],
     );
     final rawMerchant = map['structuredMerchant']?.toString().trim();
+    final rawIsExpense = map['structuredIsExpense'];
+    final parsedIsExpense = rawIsExpense is bool ? rawIsExpense : null;
     final rawCard = map['cardName']?.toString().trim();
     return RawBankNotification(
       packageName: map['packageName']?.toString() ?? '',
@@ -50,8 +63,48 @@ class RawBankNotification {
       structuredAmount: parsedAmount,
       structuredMerchant:
           (rawMerchant != null && rawMerchant.isNotEmpty) ? rawMerchant : null,
+      structuredIsExpense: parsedIsExpense,
       cardName: (rawCard != null && rawCard.isNotEmpty) ? rawCard : null,
     );
+  }
+}
+
+class QuickEntryPayload {
+  final bool isExpense;
+  final String title;
+  final String notes;
+  final DateTime timestamp;
+  final String sourceApp;
+
+  const QuickEntryPayload({
+    required this.isExpense,
+    required this.title,
+    required this.notes,
+    required this.timestamp,
+    required this.sourceApp,
+  });
+
+  static const String actionPrefix = 'quick_entry:';
+
+  static QuickEntryPayload? tryParseAction(String action) {
+    if (!action.startsWith(actionPrefix)) return null;
+    final rawJson = action.substring(actionPrefix.length);
+    try {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is! Map) return null;
+      final ts = (decoded['timestamp'] as num?)?.toInt();
+      return QuickEntryPayload(
+        isExpense: decoded['isExpense'] != false,
+        title: decoded['title']?.toString().trim() ?? '',
+        notes: decoded['notes']?.toString().trim() ?? '',
+        timestamp: ts != null
+            ? DateTime.fromMillisecondsSinceEpoch(ts)
+            : DateTime.now(),
+        sourceApp: decoded['sourceApp']?.toString().trim() ?? '',
+      );
+    } catch (_) {
+      return null;
+    }
   }
 }
 
@@ -210,12 +263,16 @@ class NativeBridgeService {
   Future<void> syncNotificationConfig({
     required bool enabled,
     required Set<String> monitoredPackages,
+    bool promptWhenAmountMissing = true,
+    String languageCode = 'it',
   }) async {
     if (!supportsBankNotificationListener) return;
     try {
       await _methodChannel.invokeMethod('setNotificationConfig', {
         'enabled': enabled,
         'packages': monitoredPackages.toList(),
+        'promptWhenAmountMissing': promptWhenAmountMissing,
+        'languageCode': languageCode,
       });
     } catch (_) {}
   }

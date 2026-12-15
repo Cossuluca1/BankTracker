@@ -369,6 +369,72 @@ class BankNotificationParser {
     return (value != null && value > 0) ? value : null;
   }
 
+  /// Parses a structured transaction entered via the Android inline RemoteInput quick-reply
+  /// for an amountless bank notification (e.g. PostePay).
+  static ParsedBankNotification? parseQuickReply({
+    required double amount,
+    required String merchant,
+    required bool isExpense,
+    required String sourceApp,
+    required DateTime receivedAt,
+    required List<MerchantRule> rules,
+    required List<RecurringExpense> activeRecurring,
+    required Set<String> paidRecurringIdsThisMonth,
+  }) {
+    if (!amount.isFinite || amount <= 0) return null;
+
+    final cleanedRaw = _cleanMerchantName(merchant.trim());
+    final cleanedMerchant =
+        cleanedRaw.isEmpty ? (sourceApp.isNotEmpty ? sourceApp : 'Banca') : cleanedRaw;
+    final merchantKey = TransactionItem.normalizeMerchantKey(cleanedMerchant);
+    final lower = cleanedMerchant.toLowerCase();
+
+    RecurringExpense? matchedRecurring;
+    if (isExpense) {
+      matchedRecurring = _matchRecurringExpense(
+        merchantKey: merchantKey,
+        combinedLower: lower,
+        amount: amount,
+        receivedAt: receivedAt,
+        activeRecurring: activeRecurring,
+        paidRecurringIdsThisMonth: paidRecurringIdsThisMonth,
+      );
+    }
+
+    final matchedRule = matchBestRule(
+      rules: rules,
+      merchantKey: merchantKey,
+      isExpense: isExpense,
+      fallbackText: lower,
+    );
+
+    String suggestedCategoryId;
+    String finalMerchant = cleanedMerchant;
+
+    if (matchedRecurring != null) {
+      suggestedCategoryId = matchedRecurring.categoryId;
+      finalMerchant = matchedRecurring.title;
+    } else if (matchedRule != null) {
+      suggestedCategoryId = matchedRule.categoryId;
+      if (matchedRule.displayName.trim().isNotEmpty) {
+        finalMerchant = matchedRule.displayName.trim();
+      }
+    } else {
+      suggestedCategoryId = guessCategory(merchantKey, isExpense: isExpense);
+    }
+
+    return ParsedBankNotification(
+      amount: amount,
+      merchant: finalMerchant,
+      merchantKey: TransactionItem.normalizeMerchantKey(finalMerchant),
+      isExpense: isExpense,
+      suggestedCategoryId: suggestedCategoryId,
+      sourceApp: sourceApp.isNotEmpty ? sourceApp : 'Banca',
+      matchedRecurringId: matchedRecurring?.id,
+      matchedRuleDisplayName: matchedRule?.displayName,
+    );
+  }
+
   /// Parses a structured Apple Pay transaction received from iOS Shortcuts App Intent.
   static ParsedBankNotification? parseApplePay({
     required double amount,

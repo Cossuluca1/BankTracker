@@ -1144,5 +1144,8 @@
   "notifDiagParsedOkBadge": "Riconosciuta",
   "notifDiagParserRejectedBadge": "Scartata dal parser",
   "notifDiagRedactedHint": "Android 15 / Samsung One UI 7 sta nascondendo il testo di questa notifica alle app esterne al Play Store. Puoi sbloccarlo via adb (RECEIVE_SENSITIVE_NOTIFICATIONS) oppure usare Google Wallet / CSV.",
-  "notifDiagEnableAppBtn": "Monitora questa app"
+  "notifDiagEnableAppBtn": "Monitora questa app",
+  "promptMissingAmountTitle": "Promemoria se manca l'importo",
+  "promptMissingAmountSubtitle": "Avvisa con risposta rapida quando una notifica di pagamento (es. PostePay) non contiene la cifra",
+  "notifDiagAmountlessPromptBadge": "Senza importo (promemoria)"
 }

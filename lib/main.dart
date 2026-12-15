@@ -171,6 +171,21 @@ class _BankTrackerShellState extends State<BankTrackerShell>
 
   Future<void> _handleWidgetAction(String action) async {
     if (!mounted) return;
+    final quickEntry = QuickEntryPayload.tryParseAction(action);
+    if (quickEntry != null) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AddTransactionScreen(
+            initialIsExpense: quickEntry.isExpense,
+            initialTitle: quickEntry.title,
+            initialNotes: quickEntry.notes,
+            initialDate: quickEntry.timestamp,
+            autofocusAmount: true,
+          ),
+        ),
+      );
+      return;
+    }
     if (action == 'add_expense' && !_isAddScreenOpenFromWidget) {
       _isAddScreenOpenFromWidget = true;
       await Navigator.of(context).push(

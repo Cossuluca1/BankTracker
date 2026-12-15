@@ -70,13 +70,55 @@ class BankNotificationListenerService : NotificationListenerService() {
             context: Context,
             enabled: Boolean,
             monitoredPackages: Set<String>,
+            promptWhenAmountMissing: Boolean = true,
+            languageCode: String = "it",
         ) {
             synchronized(queueLock) {
                 createStore(context).updateConfig(
                     enabled = enabled,
                     monitoredPackages = monitoredPackages,
                     nowMs = System.currentTimeMillis(),
+                    promptWhenAmountMissing = promptWhenAmountMissing,
+                    languageCode = languageCode,
                 )
+            }
+        }
+
+        fun getLanguageCode(context: Context): String {
+            synchronized(queueLock) {
+                return createStore(context).getLanguageCode()
+            }
+        }
+
+        fun enqueueQuickReplyAndNotifyLive(
+            context: Context,
+            packageName: String,
+            appName: String,
+            merchant: String,
+            amount: Double,
+            isExpense: Boolean,
+            originalText: String,
+            timestampMs: Long,
+        ) {
+            val payload = synchronized(queueLock) {
+                createStore(context).enqueueQuickReplyTransaction(
+                    packageName = packageName,
+                    appName = appName,
+                    merchant = merchant,
+                    amount = amount,
+                    isExpense = isExpense,
+                    originalText = originalText,
+                    timestampMs = timestampMs,
+                )
+            }
+            val callback = liveCallback
+            if (callback != null) {
+                Handler(Looper.getMainLooper()).post {
+                    try {
+                        callback(payload)
+                    } catch (_: Exception) {
+                    }
+                }
             }
         }
 
@@ -161,6 +203,45 @@ class BankNotificationListenerService : NotificationListenerService() {
             createStore(this).captureNotification(record)
         }
         if (!captured) return
+
+        // If the bank notification indicates a payment/credit WITHOUT an amount (e.g. PostePay),
+        // fire an immediate heads-up prompt with RemoteInput + tap-to-open prefill.
+        val amountlessMatch = AmountlessPaymentDetector.detect(
+            packageName = record.packageName,
+            appName = record.appName,
+            title = record.title,
+            body = record.body,
+        )
+        if (amountlessMatch != null) {
+            var shouldPrompt = false
+            var notificationId = 41_000
+            var languageCode = "it"
+            synchronized(queueLock) {
+                val store = createStore(this)
+                if (store.isAmountlessPromptEnabled()) {
+                    shouldPrompt = true
+                    notificationId = store.allocateQuickPromptNotificationId()
+                    languageCode = store.getLanguageCode()
+                    store.recordAmountlessPromptDiagnostic(record)
+                }
+            }
+            if (shouldPrompt) {
+                val originalText = listOf(record.title, record.body)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" — ")
+                AmountlessPromptNotifier.showPrompt(
+                    context = this,
+                    notificationId = notificationId,
+                    packageName = record.packageName,
+                    sourceApp = amountlessMatch.sourceApp,
+                    suggestedMerchant = amountlessMatch.suggestedMerchant,
+                    isExpense = amountlessMatch.isExpense,
+                    originalText = originalText,
+                    timestampMs = record.postTimeMs,
+                    languageCode = languageCode,
+                )
+            }
+        }
 
         val payload = mapOf<String, Any>(
             "packageName" to record.packageName,

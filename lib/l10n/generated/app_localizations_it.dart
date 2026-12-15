@@ -1570,4 +1570,14 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get notifDiagEnableAppBtn => 'Monitora questa app';
+
+  @override
+  String get promptMissingAmountTitle => 'Promemoria se manca l\'importo';
+
+  @override
+  String get promptMissingAmountSubtitle =>
+      'Avvisa con risposta rapida quando una notifica di pagamento (es. PostePay) non contiene la cifra';
+
+  @override
+  String get notifDiagAmountlessPromptBadge => 'Senza importo (promemoria)';
 }

@@ -41,6 +41,7 @@ class BankTrackerProvider extends ChangeNotifier {
   AppCurrency _currency = AppCurrency.eur;
   bool _discreetMode = false;
   bool _bankSyncEnabled = true;
+  bool _promptWhenAmountMissing = true;
   bool _hasAndroidBankSync = false;
   bool _androidListenerGranted = false;
   bool _androidListenerConnected = false;
@@ -136,6 +137,7 @@ class BankTrackerProvider extends ChangeNotifier {
           : Locale(_languagePreference);
   bool get discreetMode => _discreetMode;
   bool get bankSyncEnabled => _bankSyncEnabled;
+  bool get promptWhenAmountMissing => _promptWhenAmountMissing;
   bool get androidListenerGranted => _androidListenerGranted;
   bool get androidListenerConnected => _androidListenerConnected;
   bool get supportsAndroidBankSync => _hasAndroidBankSync;
@@ -480,6 +482,7 @@ class BankTrackerProvider extends ChangeNotifier {
     _initialBalance = double.tryParse(settings['initial_balance'] ?? '0') ?? 0.0;
     _discreetMode = settings['discreet_mode'] == 'true';
     _bankSyncEnabled = settings['bank_sync_enabled'] != 'false';
+    _promptWhenAmountMissing = settings['prompt_when_amount_missing'] != 'false';
     _reminderHour = int.tryParse(settings['reminder_hour'] ?? '9') ?? 9;
     _reminderMinute = int.tryParse(settings['reminder_minute'] ?? '0') ?? 0;
     final rawMonthlyBudget =
@@ -659,6 +662,7 @@ class BankTrackerProvider extends ChangeNotifier {
     await _db.setSetting('app_language', _languagePreference);
     await _syncActiveReminders();
     await _syncHomeWidget(forceSyncHidden: false);
+    await syncNativeNotificationListener();
   }
 
   Future<void> setCurrency(AppCurrency currency) async {
@@ -1284,6 +1288,13 @@ class BankTrackerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setPromptWhenAmountMissing(bool enabled) async {
+    _promptWhenAmountMissing = enabled;
+    await _db.setSetting('prompt_when_amount_missing', enabled.toString());
+    await syncNativeNotificationListener();
+    notifyListeners();
+  }
+
   Future<void> toggleMonitoredPackage(String packageName, bool enabled) async {
     final updated = Set<String>.from(_monitoredPackages);
     if (enabled) {
@@ -1302,6 +1313,8 @@ class BankTrackerProvider extends ChangeNotifier {
     await _native.syncNotificationConfig(
       enabled: _bankSyncEnabled,
       monitoredPackages: _monitoredPackages,
+      promptWhenAmountMissing: _promptWhenAmountMissing,
+      languageCode: effectiveLanguageCode,
     );
   }
 
@@ -1405,26 +1418,37 @@ class BankTrackerProvider extends ChangeNotifier {
           );
     }).toList();
 
-    final parsed = raw.isStructuredApplePay
-        ? BankNotificationParser.parseApplePay(
+    final parsed = raw.isStructuredQuickReply
+        ? BankNotificationParser.parseQuickReply(
             amount: raw.structuredAmount!,
             merchant: raw.structuredMerchant!,
-            cardName: raw.cardName,
+            isExpense: raw.structuredIsExpense!,
+            sourceApp: BankSourceApp.resolveAppName(raw.packageName, raw.appName),
             receivedAt: raw.timestamp,
             rules: _merchantRules,
             activeRecurring: eligibleRecurring,
             paidRecurringIdsThisMonth: paidInMonth,
           )
-        : BankNotificationParser.parse(
-            packageName: raw.packageName,
-            appName: raw.appName,
-            title: raw.title,
-            body: raw.body,
-            receivedAt: raw.timestamp,
-            rules: _merchantRules,
-            activeRecurring: eligibleRecurring,
-            paidRecurringIdsThisMonth: paidInMonth,
-          );
+        : raw.isStructuredApplePay
+            ? BankNotificationParser.parseApplePay(
+                amount: raw.structuredAmount!,
+                merchant: raw.structuredMerchant!,
+                cardName: raw.cardName,
+                receivedAt: raw.timestamp,
+                rules: _merchantRules,
+                activeRecurring: eligibleRecurring,
+                paidRecurringIdsThisMonth: paidInMonth,
+              )
+            : BankNotificationParser.parse(
+                packageName: raw.packageName,
+                appName: raw.appName,
+                title: raw.title,
+                body: raw.body,
+                receivedAt: raw.timestamp,
+                rules: _merchantRules,
+                activeRecurring: eligibleRecurring,
+                paidRecurringIdsThisMonth: paidInMonth,
+              );
 
     if (parsed == null) return false;
 

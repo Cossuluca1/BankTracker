@@ -344,4 +344,47 @@ class BankNotificationCaptureStoreTest {
         store.clearDiagnosticLog()
         assertTrue(store.getDiagnosticLog().isEmpty())
     }
+
+    @Test
+    fun persistsAmountlessPromptConfigAllocatesUniqueIdsAndQueuesQuickReply() {
+        val store = BankNotificationCaptureStore(InMemoryNotificationStateBacking())
+        // Defaults to promptWhenAmountMissing = true and language = "it"
+        assertTrue(store.isAmountlessPromptEnabled())
+        assertEquals("it", store.getLanguageCode())
+
+        store.updateConfig(
+            enabled = true,
+            monitoredPackages = setOf("com.posteitaliane.spim"),
+            nowMs = baseTimeMs,
+            promptWhenAmountMissing = false,
+            languageCode = "en",
+        )
+        assertFalse(store.isAmountlessPromptEnabled())
+        assertEquals("en", store.getLanguageCode())
+
+        val id1 = store.allocateQuickPromptNotificationId()
+        val id2 = store.allocateQuickPromptNotificationId()
+        assertTrue(id1 in 41_000..49_999)
+        assertTrue(id2 in 41_000..49_999)
+        assertTrue(id1 != id2)
+
+        store.enqueueQuickReplyTransaction(
+            packageName = "com.posteitaliane.spim",
+            appName = "PostePay",
+            merchant = "Bar Roma",
+            amount = 4.50,
+            isExpense = true,
+            originalText = "Hai effettuato un pagamento con la tua carta Postepay",
+            timestampMs = baseTimeMs + 120_000L,
+        )
+
+        val drained = store.drainQueue()
+        assertEquals(1, drained.size)
+        assertEquals("com.posteitaliane.spim", drained[0]["packageName"])
+        assertEquals("PostePay", drained[0]["appName"])
+        assertEquals(4.50, (drained[0]["structuredAmount"] as Number).toDouble(), 0.001)
+        assertEquals("Bar Roma", drained[0]["structuredMerchant"])
+        assertEquals(true, drained[0]["structuredIsExpense"])
+        assertEquals(baseTimeMs + 120_000L, drained[0]["timestamp"])
+    }
 }
